@@ -10,7 +10,7 @@ import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, 
 import { itemsView } from './itemsView.js';
 import { profileView } from './profileView.js';
 import { tierListView } from './tierListView.js';
-import { treeView } from './treeView.js';
+import { hasTree, treeView } from './treeView.js';
 import { applyRandomTheme, nextTheme } from './theme.js';
 
 applyRandomTheme();
@@ -430,6 +430,12 @@ async function onLcu(state: LcuState) {
     }
   }
 
+  // T332 (owner 2026-11-30 «خل الشجرة تختار اوتوماتيك اذا اخترت شخصيه باللعبه»): on the tree page, the champion he picks in the
+  // client becomes the tree's champion; the page stays the tree page instead of jumping to the champion page.
+  if (location.hash.startsWith('#/tree')) {
+    if (state.championId && hasTree(state.championId) && location.hash !== `#/tree/${state.championId}`) location.hash = `#/tree/${state.championId}`;
+    return;
+  }
   // Open the page once per (champion, mode, lane) so the user can still browse elsewhere.
   if (state.phase !== 'ChampSelect' || !state.championId || !autoOpen) return;
   const key = `${state.championId}/${state.mode}/${state.position}`;

@@ -12,6 +12,9 @@ const GROUP: Record<string, string> = { prismatic: 'منشورية', gold: 'ذه
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 const magicItems = /Rabadon|Void Staff|Shadowflame|Nashor|Luden|Liandry|Zhonya|Stormsurge|Malignance|Blackfire|Rylai|Riftmaker|Lich Bane|Archangel|Banshee|Cryptbloom/;
 
+/** True when the champion has an augment tree (the tree page can show it). */
+export const hasTree = (championId: number) => !!AUGMENT_TREES[String(championId)];
+
 export async function treeView(root: HTMLElement, alive: () => boolean, championId?: number) {
   root.innerHTML = '<p class="status loading">جاري تحميل الشجرة…</p>';
   const [augs, champs] = await Promise.all([window.lolh.getAugments(), window.lolh.listChampions()]);

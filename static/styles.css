@@ -552,7 +552,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
   border-inline-start: 4px solid var(--rc, var(--line)); background: var(--panel-2); border-radius: 0 8px 8px 0; }
 .tv-row.held { opacity: .45; }
 .tv-num { font-size: 24px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
-.tv-name { color: var(--rc, var(--text)); font-weight: 500; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tv-name { color: var(--rc, var(--text)); font-weight: 500; direction: ltr; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tv-delta { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
 .tv-delta.up { color: var(--heal); } .tv-delta.down { color: var(--status); }
 .tv-pair { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
