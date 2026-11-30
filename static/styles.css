@@ -542,6 +542,10 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .tv-items { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; direction: ltr; justify-content: flex-end; }
 .tv-item { border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; font-size: 15px; }
 .tv-item.swapped { border-color: var(--goldtxt); color: var(--goldtxt); }
+.tv-item.pic { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; padding: 6px 4px; text-align: center; }
+.tv-item.pic img { width: 52px; height: 52px; border-radius: 8px; }
+.tv-item.pic small { font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
+.tv-item.swapped.pic img { outline: 2px solid var(--goldtxt); }
 .tv-target { border: 1px solid var(--goldtxt); border-radius: 8px; padding: 6px 10px; margin-top: 8px; font-size: 14px; }
 .tv-legend { display: flex; gap: 12px; font-size: 13px; margin-bottom: 8px; }
 .tv-legend span { color: var(--rc); } .tv-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--rc); margin-inline-end: 4px; }

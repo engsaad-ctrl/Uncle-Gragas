@@ -17,7 +17,9 @@ export const hasTree = (championId: number) => !!AUGMENT_TREES[String(championId
 
 export async function treeView(root: HTMLElement, alive: () => boolean, championId?: number) {
   root.innerHTML = '<p class="status loading">جاري تحميل الشجرة…</p>';
-  const [augs, champs] = await Promise.all([window.lolh.getAugments(), window.lolh.listChampions()]);
+  const [augs, champs, shop] = await Promise.all([window.lolh.getAugments(), window.lolh.listChampions(), window.lolh.listItems('mayhem')]);
+  // T333 (owner «أبيها بالصور»): the line's items as pictures, like the champion page; a name without a picture stays as text.
+  const itemIcon = new Map<string, string>(isError(shop) ? [] : shop.list.map((i) => [i.enName, i.iconUrl] as [string, string]));
   if (!alive()) return;
   if (isError(augs) || isError(champs)) { root.innerHTML = `<p class="status">تعذّر تحميل البيانات: ${esc(isError(augs) ? augs.error : isError(champs) ? champs.error : '')}</p>`; return; }
   const card = new Map<number, { name: string; rarity: string }>();
@@ -65,7 +67,8 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const swapped = new Set(built.swaps.map((s) => s.in));
     const hints = targetHints(tree, champ, held, []);
     byId('tv-build').innerHTML = line ? `<h2>${followed ? 'خطك الآن' : 'الخط الأول (حتى تأخذ بطاقة)'}</h2><div class="tv-line">${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
-      <div class="tv-items">${built.items.map((n) => `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}">${esc(n)}</span>`).join('')}</div>
+      <div class="tv-items">${built.items.map((n) => { const src = itemIcon.get(n);
+        return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
       ${built.swaps.length ? `<div class="muted small">${built.swaps.map((s) => esc(s.why)).join('<br>')}</div>` : ''}
       ${hints.map((h) => `<div class="tv-target">زوج الهدف (${esc(h.line)}): ${h.state === 'aim' ? `${esc(nameOf(h.a))} ثم ${esc(nameOf(h.b))}` : `أكمل بـ ${esc(nameOf(h.missing[0]))}`}<br><span class="muted small">${esc(h.why)}</span></div>`).join('')}` : '';
     const pairs = championPairs(champ, held, []);
