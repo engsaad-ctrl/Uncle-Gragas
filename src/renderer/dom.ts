@@ -76,6 +76,8 @@ declare global {
       pickDeclare(game: number, championId: number): Promise<Reply<PickSnapshot>>;
       /** With wait, the log once marks still being recorded are in (after an F7 reload). */
       pickLog(game: number, championId: number, wait?: boolean): Promise<Reply<PickSnapshot | null>>;
+      /** T308: one offered round and the card he took, saved by main for the running match (src/main/offerLog.ts). */
+      offerLog(entry: { game: number; championId: number; held: number[]; offered: number[]; picked: number; fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'> }): Promise<Reply<{ saved: boolean }>>;
       /** F7 on the phone: starts or stops the page; its link (with the access key) while on. */
       setWebPage(on: boolean): Promise<Reply<{ url: string | null }>>;
       /** Windows Firewall: replace any rule for this app (a block from a cancelled prompt, or one for private networks only) with an allow rule

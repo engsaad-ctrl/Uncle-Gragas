@@ -28,6 +28,8 @@ export class MatchEpoch {
   value = 0;
   private pending = true;
   private id: number | undefined;
+  /** The client's game id of the current match, once read (T308: the offer log joins with the collected games by it). */
+  get gameId(): number | undefined { return this.id; }
   observe(phase: string, session: unknown): boolean {
     if (['None', 'Lobby', 'ChampSelect', 'EndOfGame', 'PreEndOfGame'].includes(phase)) this.pending = true;
     if (phase !== 'InProgress') return false;

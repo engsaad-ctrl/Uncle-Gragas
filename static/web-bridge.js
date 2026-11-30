@@ -34,6 +34,7 @@ if (!window.lolh) {
     pickMark: fail('picks:mark'),
     pickDeclare: fail('picks:declare'),
     pickLog: fail('picks:get'),
+    offerLog: fail('offers:log'),
     experimentalBuild: fail('build:experimental'),
     hideOverlay: async () => undefined,
     setOverlayLarge: async () => undefined,

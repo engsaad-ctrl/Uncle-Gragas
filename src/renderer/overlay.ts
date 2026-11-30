@@ -588,6 +588,28 @@ const finder = (id: string, placeholder: string, results: (q: string) => HTMLEle
   return { label, box, input };
 };
 
+/** T308: when he takes a card from an offer he typed in, main saves the round (offered, held, taken, the tree's fit and the Q/W/E he set),
+ * so his games can later show whether the tree's advice matched his pick. Fire and forget: a refusal (no match, phone page) changes nothing here. */
+// Codex review (T308): the round is snapshotted before the mark changes anything, and sent only after the mark really added the card.
+type OfferRound = Parameters<typeof window.lolh.offerLog>[0];
+function offerRound(pickedId: number): OfferRound | undefined {
+  try {
+    const champion = data?.champion?.id, game = data?.game;
+    const offered = [...offer], held = [...picked];
+    // An offered card already held means this click takes a mark off, not a pick from the offer.
+    if (champion === undefined || game === undefined || offered.length < 2 || !offered.includes(pickedId) || offered.some((id) => picked.has(id))) return undefined;
+    const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([id, k]) => k !== 'R' && offer.has(Number(id)))) as Record<string, 'Q' | 'W' | 'E'>;
+    const tree = AUGMENT_TREES[String(champion)];
+    const ability = { champion, keys: keys as Partial<Record<number, AbilityKey3>> };
+    const fit = tree ? offered.map((id) => ({ id, pct: fitPercent(tree, id, held, foes, ability) })) : undefined;
+    return { game, championId: champion, held, offered, picked: pickedId, ...(fit ? { fit } : {}), ...(Object.keys(keys).length ? { keys } : {}) };
+  } catch { return undefined; } // the log never stands in the way of the pick
+}
+function saveOffer(round: OfferRound | undefined) {
+  if (!round || !picked.has(round.picked)) return;
+  try { void window.lolh.offerLog(round).catch(() => undefined); } catch { /* the phone page or a closed bridge: nothing to save */ }
+}
+
 /** The cards on offer this round, typed in only when he wants them compared; nothing else on the page waits for it (T036). */
 function offerSection(): HTMLElement {
   const d = data!;
@@ -605,8 +627,9 @@ function offerSection(): HTMLElement {
   const groups = new Set(cards.map(groupOf));
   let lastGroup: OfferGroup | undefined;
   const choose = (a: OverlayData['augments'][number]) => {
+    const round = offerRound(a.id);
     for (const id of offer) if (id !== a.id && !picked.has(id)) delete abilityTargets[id];
-    offer.clear(); comparePartialOffer = false; void toggleMark(a.id); redrawBuild();
+    offer.clear(); comparePartialOffer = false; void toggleMark(a.id).then(() => saveOffer(round)); redrawBuild();
   };
   const drop = (a: OverlayData['augments'][number]) => { offer.delete(a.id); comparePartialOffer = false; delete abilityTargets[a.id]; void refreshCardMath(); redrawBuild(); };
   for (const a of cards) {

@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('lolh', {
   pickMark: (game, championId, id, on) => ipcRenderer.invoke('picks:mark', game, championId, id, on === true),
   pickDeclare: (game, championId) => ipcRenderer.invoke('picks:declare', game, championId),
   pickLog: (game, championId, wait) => ipcRenderer.invoke('picks:get', game, championId, wait === true),
+  offerLog: (entry) => ipcRenderer.invoke('offers:log', entry),
   setWebPage: (on) => ipcRenderer.invoke('web:enabled', on === true),
   allowPhoneFirewall: () => ipcRenderer.invoke('web:firewall'),
 });

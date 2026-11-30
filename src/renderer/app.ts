@@ -10,6 +10,7 @@ import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, 
 import { itemsView } from './itemsView.js';
 import { profileView } from './profileView.js';
 import { tierListView } from './tierListView.js';
+import { treeView } from './treeView.js';
 import { applyRandomTheme, nextTheme } from './theme.js';
 
 applyRandomTheme();
@@ -37,6 +38,7 @@ function route() {
   else if (view === 'items') void itemsView(root, alive);
   else if (view === 'tierlist') void tierListView(root, alive, (POSITIONS.includes(id) ? id : 'all') as LanePosition | 'all');
   else if (view === 'profile') void profileView(root, alive, id || undefined);
+  else if (view === 'tree') void treeView(root, alive, Number(id) > 0 ? Number(id) : undefined);
   else if (view === 'champion' && Number(id) > 0) {
     void championView(root, alive, Number(id), (PAGE_MODES.includes(mode) ? mode : PAGE_MODE[app]) as PageMode, (POSITIONS.includes(position) ? position : 'auto') as Position | 'auto');
   } else void championsView(root, alive);

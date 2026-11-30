@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import { lanAddress, WEB_PORT, webServer, type Handler } from './webPage.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { applyAll, toPayloads } from '../lcu/apply.js';
 import { findClient, lcuCaller, lcuGetter } from '../lcu/client.js';
@@ -16,6 +16,7 @@ import { enemiesInGame } from '../lcu/state.js';
 import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
+import { createOfferLog } from './offerLog.js';
 import { markableInMayhem } from '../texts/augments.js';
 import type { Position } from '../stats/opgg.js';
 import { errorLog } from './errorLog.js';
@@ -262,6 +263,14 @@ const picks = createPickDesk({
 handle('picks:mark', (_e, game: unknown, championId: unknown, id: unknown, on: unknown) => reply(() => picks.mark(game, championId, id, on)));
 handle('picks:declare', (_e, game: unknown, championId: unknown) => reply(async () => picks.declare(game, championId)));
 handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => reply(async () => (wait === true ? picks.whenRecorded(game, championId) : picks.get(game, championId))));
+// T308: the offer he typed into F7 and the card he took, one line per round in offer-log.jsonl beside the collected games (no names).
+// The game id: the epoch's, or read from the session now (the epoch only sees polls that changed the state, Codex review).
+const sessionGameId = () => { const id = (watcher.session as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId; return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined; };
+const offers = createOfferLog({
+  file: join(dirname(services.mayhemFile), 'offer-log.jsonl'), gameId: () => matchEpoch.gameId ?? sessionGameId(), epoch: () => matchEpoch.value,
+  champion: () => lastPick?.championId, active: activeMayhem, knownAugment: async (id) => markableInMayhem((await services.augments()).augments, id),
+});
+handle('offers:log', (_e, entry: unknown) => reply(() => offers.record(entry)));
 // The page's own claims about history are dropped (parseAugmentProgress); what the log holds is added only for the exact augments it logged.
 const withLog = (id: number, augmentIds: number[], timing: ReturnType<typeof parseAugmentProgress>) => withPickLog(picks, id, augmentIds, timing);
 handle('game:progress', (_e, championId: unknown, fresh: unknown) => reply(async () => {

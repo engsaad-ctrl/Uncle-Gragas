@@ -1,4 +1,6 @@
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
+import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
+import { CHAMPION_PAIRS, TARGET_PAIRS } from '../ai/targetPairsData.js';
 import { ABILITY_FIT, AUGMENT_CRIT, CHOSEN_ABILITY, ITEM_CRIT, ITEM_GROUPS, ITEM_KIND, CARD_KIND, MANA_CARDS, CRIT_SCALE } from '../ai/augmentTreesData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
@@ -205,18 +207,56 @@ const FILLERS: Record<string, string[]> = { magic: ["Zhonya's Hourglass", "Bansh
 /** Items a held card asks for (owner 2026-11-27 «نعم، أضفه»): its needs_item and quest tags (src/ai/augmentTags.ts); any one of a card's
  *  items answers it. held: each held card's ids (twins) and name. */
 // A quest (Wooglet's: Rabadon's and Zhonya's; Ultra Hydra: all three Hydras) needs every item: all is true and each missing one goes in.
-export function neededItems(held: { ids: number[]; name: string }[]): { card: string; items: string[]; all?: boolean }[] {
+/** T329 (owner 2026-11-30 «نعم، ابنه», Codex T328): one optional target pair per build line, a hint only (fitOffer still ranks).
+ *  With a line followed (heldLine), that line's pair; with none yet, up to 3 lines' pairs. 'aim': neither held; 'next': one held, the other
+ *  is the follow-up to look for. A finished pair is not shown. offeredNow: the pair's missing cards in the current offer. */
+export interface TargetHint { line: string; a: number; b: number; why: string; state: 'aim' | 'next'; have?: number; missing: number[]; offeredNow: number[] }
+export function targetHints(tree: CompactTree, champion: number | undefined, held: number[], offered: number[] = []): TargetHint[] {
+  const pairs = champion === undefined ? undefined : TARGET_PAIRS[String(champion)];
+  if (!pairs) return [];
+  const current = heldLine(tree, held);
+  const idx = current ? [tree.lines.findIndex((l) => l[0] === current.name)].filter((i) => i >= 0) : tree.lines.map((_, i) => i);
+  const out: TargetHint[] = [];
+  for (const i of idx) {
+    const p = pairs[String(i)]; if (!p) continue;
+    const [a, b, why] = p, hasA = held.includes(a), hasB = held.includes(b);
+    if (hasA && hasB) continue;
+    const missing = [a, b].filter((x) => !held.includes(x));
+    out.push({ line: tree.lines[i][0], a, b, why, state: hasA || hasB ? 'next' : 'aim', ...(hasA ? { have: a } : hasB ? { have: b } : {}), missing, offeredNow: missing.filter((x) => offered.includes(x)) });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** T330 (owner «هل يمكنك اضافة خانه جديده بالاجواز المحتمله لكل شخصية؟»): the champion's measured pairs, best first, with what he holds
+ *  and what is on offer now: 'done' both held, 'half' one held (the other is the one to look for), 'open' neither. */
+export interface ChampionPair { a: number; b: number; why: string; state: 'done' | 'half' | 'open'; offeredNow: number[] }
+export function championPairs(champion: number | undefined, held: number[], offered: number[] = []): ChampionPair[] {
+  const list = champion === undefined ? undefined : CHAMPION_PAIRS[String(champion)];
+  if (!list) return [];
+  return list.map(([a, b, why]) => { const n = [a, b].filter((x) => held.includes(x)).length;
+    return { a, b, why, state: n === 2 ? 'done' : n === 1 ? 'half' : 'open', offeredNow: [a, b].filter((x) => !held.includes(x) && offered.includes(x)) } as ChampionPair; })
+    // A pair he can still finish comes first: half-held, then one on offer now, then the rest in the data's order.
+    .sort((x, y) => (x.state === 'half' ? 0 : x.state === 'open' ? 1 : 2) - (y.state === 'half' ? 0 : y.state === 'open' ? 1 : 2) || y.offeredNow.length - x.offeredNow.length);
+}
+
+// T312 (owner 2026-11-30 «نعم، أضفها»): a card with no item of its own may still pull one: CARD_ITEM_PAIRS holds the items measured stronger
+// with the card than without it in our games (soft: added only when it fits the build's damage kind, after the cards' own items).
+export function neededItems(held: { ids: number[]; name: string }[]): { card: string; items: string[]; all?: boolean; soft?: boolean }[] {
   return held.flatMap((h) => {
     const tags = h.ids.flatMap((id) => AUGMENT_TAGS[id]?.tags ?? []);
     const quest = [...new Set(tags.flatMap((t) => (t.startsWith('quest:') ? t.slice(6).split('|') : [])))];
     if (quest.length) return [{ card: h.name, items: quest, all: true }];
     const items = [...new Set(tags.flatMap((t) => (t.startsWith('needs_item:') ? [t.slice(11)] : [])))];
-    return items.length ? [{ card: h.name, items }] : [];
+    if (items.length) return [{ card: h.name, items }];
+    const paired = [...new Set(h.ids.flatMap((id) => CARD_ITEM_PAIRS[id] ?? []))];
+    return paired.length ? [{ card: h.name, items: paired, soft: true }] : [];
   });
 }
 
-export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, need: { card: string; items: string[]; all?: boolean }[] = []): { items: string[]; swaps: ItemSwap[] } {
+export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = []): { items: string[]; swaps: ItemSwap[] } {
   const out = [...items], swaps: ItemSwap[] = [];
+  const need = needAll.filter((n) => !n.soft), soft = needAll.filter((n) => n.soft);
   questItems = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   let slot = out.length - 1;
   // A held card's own item comes first: it is the card's point (an upgrade, a quest).
@@ -231,19 +271,41 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
       slot--;
     }
   }
-  if (!enemy) return uniqueOnly(out, swaps, me);
-  const magic = me.damage === 'magic', crit = items.some((i) => (ITEM_CRIT[i] ?? 0) > 0);
-  const needs: [boolean, string, string][] = [
-    [(enemy.healers ?? 0) >= 2, magic ? 'Morellonomicon' : me.frontline ? 'Thornmail' : crit ? 'Mortal Reminder' : 'Chempunk Chainsword', 'في فريق الخصم معالجون: غرض يقطع العلاج.'],
-    [enemy.tanks >= 3, magic ? 'Void Staff' : me.frontline ? 'Black Cleaver' : crit ? "Lord Dominik's Regards" : "Serylda's Grudge", 'أمامك 3 مدرّعين أو أكثر: غرض اختراق.'],
-    [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', '3 من الخصوم أو أكثر ضررهم سحري: غرض مقاومة سحر.'],
-  ];
-  for (const [need, item, why] of needs) {
-    if (!need || out.includes(item)) continue;
-    while (slot >= 2 && (BOOTS.test(out[slot]) || swaps.some((s) => s.in === out[slot]))) slot--;
-    if (slot < 2) break;
-    swaps.push({ out: out[slot], in: item, why });
+  if (enemy) {
+    const magic = me.damage === 'magic', crit = items.some((i) => (ITEM_CRIT[i] ?? 0) > 0);
+    const needs: [boolean, string, string][] = [
+      [(enemy.healers ?? 0) >= 2, magic ? 'Morellonomicon' : me.frontline ? 'Thornmail' : crit ? 'Mortal Reminder' : 'Chempunk Chainsword', 'في فريق الخصم معالجون: غرض يقطع العلاج.'],
+      [enemy.tanks >= 3, magic ? 'Void Staff' : me.frontline ? 'Black Cleaver' : crit ? "Lord Dominik's Regards" : "Serylda's Grudge", 'أمامك 3 مدرّعين أو أكثر: غرض اختراق.'],
+      [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', '3 من الخصوم أو أكثر ضررهم سحري: غرض مقاومة سحر.'],
+    ];
+    for (const [need, item, why] of needs) {
+      if (!need || out.includes(item)) continue;
+      // Codex review (T312): a card's own item stays too.
+      while (slot >= 2 && (BOOTS.test(out[slot]) || pinned.has(out[slot]) || swaps.some((s) => s.in === out[slot]))) slot--;
+      if (slot < 2) break;
+      swaps.push({ out: out[slot], in: item, why });
+      out[slot] = item;
+      slot--;
+    }
+  }
+  // T312: last, the items a held card is measured stronger with, one per card, when none is in the build yet and its damage kind fits
+  // the build's (an ap item never enters an ad build). They come after the enemy counters (Codex review), so they never push a counter out,
+  // never sit over a card's own item, a counter, an item another card already found in the build, or the first item, and never clash
+  // with a unique group already held. A tie in the build's kinds is broken by the champion's declared damage.
+  const kinds = out.map((n) => ITEM_KIND[n]), ap = kinds.filter((k) => k === 'ap' || k === 'both').length, ad = kinds.filter((k) => k === 'ad' || k === 'both').length;
+  const lean = ap > ad ? 'ap' : ad > ap ? 'ad' : me.damage === 'magic' ? 'ap' : me.damage === 'physical' ? 'ad' : 'any';
+  const fits = (item: string) => { const k = ITEM_KIND[item]; return k === 'none' || k === 'both' || lean === 'any' || k === lean; };
+  const kept = new Set<string>();
+  for (const n of soft) { const have = n.items.find((i) => out.includes(i)); if (have) kept.add(have); }
+  for (const n of soft) {
+    if (n.items.some((i) => out.includes(i))) continue;
+    const item = n.items.find((i) => fits(i) && !out.some((x) => groupOf(i)?.includes(x)));
+    if (!item) continue;
+    while (slot >= 1 && (BOOTS.test(out[slot]) || pinned.has(out[slot]) || kept.has(out[slot]) || swaps.some((s) => s.in === out[slot]))) slot--;
+    if (slot < 1) break;
+    swaps.push({ out: out[slot], in: item, why: `مع ${n.card} يقوى ${item}: قيس في مبارياتنا.` });
     out[slot] = item;
+    kept.add(item);
     slot--;
   }
   return uniqueOnly(out, swaps, me);

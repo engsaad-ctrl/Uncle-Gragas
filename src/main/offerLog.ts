@@ -1,0 +1,103 @@
+// T308 (owner 2026-11-30 «نعم، ابدأ»): the offer log. When he presses «اخترته» on an offer he typed into F7, main appends one line to
+// offer-log.jsonl beside the collected games: the match's game id, his champion, the cards he held, the cards offered, the one he took,
+// the tree's fit for each offered card and the Q/W/E he set on chosen-ability cards. Joined later with the collected games by game id, it
+// shows whether the tree's advice matched his pick and how those games ended (the client's match history never holds the offers).
+// No player name, account id or puuid is written: every id written must be a Mayhem augment main knows. Only during an active Mayhem match,
+// for the champion and match counter main follows now, with a known game id.
+// Codex review fixes: the page's match counter is checked (a stale page can't write into a newer match), ids are checked against the
+// augment list, and a repeat that arrives while the first write is pending shares its result instead of being dropped.
+import { appendFile } from 'node:fs/promises';
+
+export const OFFER_LOG_VERSION = 1;
+const MAX_OFFER = 4; // some maps offer four cards a round (T196d)
+const MAX_HELD = 6;
+const KEYS = new Set(['Q', 'W', 'E']);
+
+export interface OfferEntry {
+  v: number; at: string; gameId: number; championId: number;
+  held: number[]; offered: number[]; picked: number;
+  fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'>;
+}
+export interface OfferLogDeps {
+  file: string;
+  /** The running match's game id from the client; undefined when unknown. */
+  gameId: () => number | undefined;
+  /** The match counter main follows (MatchEpoch.value); the page sends the one it was built for. */
+  epoch: () => number;
+  /** The champion main follows now. */
+  champion: () => number | undefined;
+  /** A Mayhem match is running now. */
+  active: () => boolean;
+  /** True for a Mayhem augment id (so nothing but card ids reaches the file). */
+  knownAugment: (id: number) => Promise<boolean>;
+  now?: () => Date;
+  append?: (file: string, line: string) => Promise<void>;
+}
+
+const rejected = (why: string) => new Error(`offer-rejected: ${why}`);
+const isId = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+const ids = (v: unknown, max: number): number[] | undefined => {
+  if (!Array.isArray(v) || v.length > max || !v.every(isId)) return undefined;
+  return new Set(v).size === v.length ? [...v] : undefined;
+};
+
+/** Checks the page's entry against the match main sees; throws offer-rejected with the reason, never writes a partial line. */
+export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'champion' | 'active' | 'epoch'>, at: Date): OfferEntry {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  if (!r) throw rejected('bad entry');
+  if (!deps.active()) throw rejected('no active Mayhem match');
+  const gameId = deps.gameId(), championId = deps.champion();
+  if (!isId(gameId) || !isId(championId)) throw rejected('match unknown');
+  if (r.game !== deps.epoch()) throw rejected('another match');
+  if (r.championId !== championId) throw rejected('another champion');
+  const offered = ids(r.offered, MAX_OFFER), held = ids(r.held, MAX_HELD);
+  if (!offered || offered.length < 2) throw rejected('offer needs 2 to 4 distinct cards');
+  if (!held) throw rejected('bad held cards');
+  if (!isId(r.picked) || !offered.includes(r.picked)) throw rejected('picked card not in the offer');
+  if (offered.some((id) => held.includes(id))) throw rejected('an offered card is already held');
+  const entry: OfferEntry = { v: OFFER_LOG_VERSION, at: at.toISOString(), gameId, championId, held, offered, picked: r.picked };
+  if (r.fit !== undefined) {
+    if (!Array.isArray(r.fit)) throw rejected('bad fit');
+    const fit = r.fit.map((f) => (f && typeof f === 'object' ? (f as Record<string, unknown>) : {}));
+    if (fit.length !== offered.length || !fit.every((f) => isId(f.id) && offered.includes(f.id) && typeof f.pct === 'number' && f.pct >= 0 && f.pct <= 100)
+      || new Set(fit.map((f) => f.id)).size !== fit.length) throw rejected('bad fit');
+    entry.fit = fit.map((f) => ({ id: f.id as number, pct: Math.round(f.pct as number) }));
+  }
+  if (r.keys !== undefined) {
+    if (!r.keys || typeof r.keys !== 'object' || Array.isArray(r.keys)) throw rejected('bad keys');
+    const keys: Record<string, 'Q' | 'W' | 'E'> = {};
+    for (const [k, v] of Object.entries(r.keys as Record<string, unknown>)) {
+      const id = Number(k);
+      if (!offered.includes(id) || typeof v !== 'string' || !KEYS.has(v)) throw rejected('bad keys');
+      keys[String(id)] = v as 'Q' | 'W' | 'E'; // the canonical card id, not the page's spelling of it
+    }
+    if (Object.keys(keys).length) entry.keys = keys;
+  }
+  return entry;
+}
+
+export function createOfferLog(deps: OfferLogDeps) {
+  const append = deps.append ?? ((file: string, line: string) => appendFile(file, line, 'utf8'));
+  /** Rounds written, or being written: a repeat waits for the same write instead of writing again. */
+  const rounds = new Map<string, Promise<void>>();
+  let writing: Promise<unknown> = Promise.resolve();
+  return {
+    /** Appends one checked line. A repeat of the same round (same match, held cards, offer and pick) is not written twice. */
+    async record(raw: unknown): Promise<{ saved: boolean }> {
+      const e = parseOffer(raw, deps, (deps.now ?? (() => new Date()))());
+      const all = [...new Set([...e.held, ...e.offered])];
+      if (!(await Promise.all(all.map((id) => deps.knownAugment(id)))).every(Boolean)) throw rejected('unknown augment');
+      const key = JSON.stringify([e.gameId, [...e.held].sort(), [...e.offered].sort(), e.picked]);
+      const before = rounds.get(key);
+      if (before) { await before; return { saved: false }; }
+      const line = `${JSON.stringify(e)}\n`;
+      // One write at a time, so two quick picks never interleave inside the file.
+      const done = writing.then(() => append(deps.file, line));
+      writing = done.catch(() => undefined);
+      rounds.set(key, done);
+      try { await done; } catch (err) { rounds.delete(key); throw err; }
+      return { saved: true };
+    },
+  };
+}
+export type OfferLog = ReturnType<typeof createOfferLog>;
