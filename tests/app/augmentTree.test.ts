@@ -112,12 +112,23 @@ describe('enemy rules', () => {
     expect(enemyCounts(kits, [1, 2, 3, 4, 5])).toEqual({ tanks: 3, cc: 2, magic: 0, healers: 0 });
     expect(enemyCounts(kits, [1, 99])).toEqual({ tanks: 1, cc: 0, magic: 0, healers: 0 });
   });
-  it('raises a tank-buster only against 3+ tanks, and says why', () => {
-    expect(fitPercent(t, 3150, [], { tanks: 3, cc: 0 })).toBe(50 + ENEMY_STEP);
-    expect(fitPercent(t, 3150, [], { tanks: 2, cc: 0 })).toBe(50);
+  it('moves a card measured against tanks only against 3+ tanks, both ways, and says why (T336)', () => {
+    // 1345 Spiritual Purification: measured stronger against tanky teams; 3150 Upgrade Stormsurge: measured weaker (the old hand list had it up).
+    expect(fitPercent(t, 1345, [], { tanks: 3, cc: 0 })).toBe(50 + ENEMY_STEP);
+    expect(fitPercent(t, 1345, [], { tanks: 2, cc: 0 })).toBe(50);
+    expect(fitPercent(t, 3150, [], { tanks: 3, cc: 0 })).toBe(50 - ENEMY_STEP);
+    expect(fitOffer(t, [3150], [], { tanks: 3, cc: 0 })[0].because.join(' ')).toMatch(/أضعف/);
     expect(fitPercent(t, 9, [], { tanks: 5, cc: 5 })).toBe(50);
     expect(fitOffer(t, [1001], [], { tanks: 0, cc: 3 })[0].because).toHaveLength(1);
     expect(fitPercent(t, 3150)).toBe(50);
+  });
+  it('moves a card measured with tanky teammates only with 2+ of them, and says why (T337)', () => {
+    // 1344: measured weaker with tanky teammates; 1345 Spiritual Purification: measured stronger.
+    const allies = (tanks: number) => ({ tanks: 0, cc: 0, allies: { tanks, cc: 0 } });
+    expect(fitPercent(t, 1344, [], allies(2))).toBe(50 - ENEMY_STEP);
+    expect(fitPercent(t, 1344, [], allies(1))).toBe(50);
+    expect(fitPercent(t, 1345, [], allies(2))).toBe(50 + ENEMY_STEP);
+    expect(fitOffer(t, [1344], [], allies(2))[0].because.join(' ')).toMatch(/فريقك/);
   });
 });
 

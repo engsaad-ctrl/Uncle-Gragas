@@ -1369,7 +1369,7 @@ async function load() {
   void refreshFit();
   foes = undefined; // a new champion or match: the old enemy team no longer applies
   if (reply.mode === 'mayhem') {
-    void window.lolh.gameTeams().then((t) => { if (id !== loadId) return; foes = !isError(t) && t ? enemyCounts(CHAMPION_KITS, t.enemy.map((p) => p.championId)) : undefined; render(); redrawBuild(); }, () => undefined);
+    void window.lolh.gameTeams().then((t) => { if (id !== loadId) return; foes = !isError(t) && t ? { ...enemyCounts(CHAMPION_KITS, t.enemy.map((p) => p.championId)), allies: enemyCounts(CHAMPION_KITS, t.mine.map((p) => p.championId).filter((c) => c !== reply.champion?.id)) } : undefined; render(); redrawBuild(); }, () => undefined);
     const [r, o] = await Promise.all([window.lolh.augmentEffects(), reply.champion ? window.lolh.openAugments(reply.champion.id) : []]);
     if (id !== loadId) return;
     if (!isError(r)) effects = new Map(r.map((x) => [x.id, x]));

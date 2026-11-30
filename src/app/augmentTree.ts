@@ -1,6 +1,8 @@
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
 import { CHAMPION_PAIRS, TARGET_PAIRS } from '../ai/targetPairsData.js';
+import { ENEMY_CARDS } from '../ai/enemyCardData.js';
+import { ALLY_CARDS } from '../ai/allyCardData.js';
 import { ABILITY_FIT, AUGMENT_CRIT, CHOSEN_ABILITY, ITEM_CRIT, ITEM_GROUPS, ITEM_KIND, CARD_KIND, MANA_CARDS, CRIT_SCALE } from '../ai/augmentTreesData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
@@ -46,7 +48,7 @@ export interface TreeFit {
 
 /** The enemy team as the tree reads it (owner 2026-11-27 «قواعد من النص بوزن صغير»): how many of the five are frontline tanks and how many
  *  rely on crowd control, from their kits. */
-export interface EnemyCounts { tanks: number; cc: number; magic?: number; healers?: number }
+export interface EnemyCounts { tanks: number; cc: number; magic?: number; healers?: number; /** T337: the same counts for his 4 teammates. */ allies?: EnemyCounts }
 export const enemyCounts = (kits: readonly { id: number; traits: string[]; relies: string[] }[], foes: number[]): EnemyCounts => {
   const of = foes.map((id) => kits.find((k) => k.id === id)).filter((k): k is NonNullable<typeof k> => !!k);
   return { tanks: of.filter((k) => k.traits.includes('frontline')).length, cc: of.filter((k) => k.relies.includes('crowd_control')).length, magic: of.filter((k) => (k as { damage?: string }).damage === 'magic').length, healers: of.filter((k) => k.relies.includes('healing')).length };
@@ -54,9 +56,32 @@ export const enemyCounts = (kits: readonly { id: number; traits: string[]; relie
 /** Text-read card classes (knowledge/tree-trial/measure/enemy-classes.mjs, hand-checked): with 3+ such enemies each class gets ENEMY_STEP.
  *  A small weight by the owner's choice: the games show enemy effects are small (measure/enemy-rules.mjs), so this is an assumption to measure. */
 export const ENEMY_STEP = 5;
-const ENEMY_RULES: { feat: keyof EnemyCounts; ids: Set<number>; why: string }[] = [
-  { feat: 'tanks', ids: new Set([25, 28, 36, 84, 133, 195, 1025, 1028, 1036, 1084, 1133, 1195, 1321, 1325, 1409, 2098, 2133, 3016, 3150]), why: 'أمامك 3 مدرّعين أو أكثر: ضرر نسبة الصحة والضرر الحقيقي والاختراق أنفع.' },
-  { feat: 'cc', ids: new Set([112, 305, 1001, 1112, 1305]), why: 'فريق الخصم كثير التحكّم: الثبات ومقاومة الإبطاء أنفع.' },
+// T336 (owner 2026-11-30 «نعم، طبّقها»): the hand-made tank list (3 of 13 confirmed by our games, Upgrade Stormsurge reversed) is replaced
+// by lists measured on our games for tanky, magic-heavy and healing enemy teams (src/ai/enemyCardData.ts, knowledge/standout/
+// enemy-card-scan.mjs): +ENEMY_STEP for a card measured stronger, -ENEMY_STEP for one measured weaker. The crowd-control rule stays by hand.
+const ENEMY_RULES: { feat: keyof EnemyCounts; min: number; ids: Set<number>; sign: 1 | -1; why: string }[] = [
+  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.up), sign: 1, why: 'أمامك 3 مدرّعين أو أكثر: هذا التعزيز قيس أقوى أمام الفرق المدرّعة.' },
+  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.down), sign: -1, why: 'أمامك 3 مدرّعين أو أكثر: هذا التعزيز قيس أضعف أمام الفرق المدرّعة.' },
+  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.up), sign: 1, why: '3 من الخصوم أو أكثر ضررهم سحري: هذا التعزيز قيس أقوى أمامهم.' },
+  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.down), sign: -1, why: '3 من الخصوم أو أكثر ضررهم سحري: هذا التعزيز قيس أضعف أمامهم.' },
+  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.up), sign: 1, why: 'في فريق الخصم معالجون: هذا التعزيز قيس أقوى أمامهم.' },
+  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.down), sign: -1, why: 'في فريق الخصم معالجون: هذا التعزيز قيس أضعف أمامهم.' },
+  { feat: 'cc', min: 3, ids: new Set([112, 305, 1001, 1112, 1305]), sign: 1, why: 'فريق الخصم كثير التحكّم: الثبات ومقاومة الإبطاء أنفع.' },
+];
+// T337 (owner 2026-11-30 «نعم، أضفها»): the same measure over his 4 teammates (knowledge/standout/ally-card-scan.txt, src/ai/allyCardData.ts).
+// The team fills what it lacks: with tanky teammates tank cards are weaker; with magic teammates AD and crit cards are stronger.
+// Thresholds over 4 teammates (an assumption, not tuned): 2+ tanks, 3+ magic, 2+ healers.
+const ALLY_RULES: typeof ENEMY_RULES = [
+  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.up), sign: 1, why: 'في فريقك مدرّعون: هذا التعزيز قيس أقوى مع فريق مثل فريقك.' },
+  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.down), sign: -1, why: 'في فريقك مدرّعون: هذا التعزيز قيس أضعف مع فريق مثل فريقك.' },
+  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.up), sign: 1, why: 'أغلب فريقك ضرره سحري: هذا التعزيز قيس أقوى معهم.' },
+  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.down), sign: -1, why: 'أغلب فريقك ضرره سحري: هذا التعزيز قيس أضعف معهم.' },
+  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.up), sign: 1, why: 'في فريقك معالجون: هذا التعزيز قيس أقوى معهم.' },
+  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.down), sign: -1, why: 'في فريقك معالجون: هذا التعزيز قيس أضعف معهم.' },
+];
+const teamRules = (enemy: EnemyCounts | undefined, id: number) => !enemy ? [] : [
+  ...ENEMY_RULES.filter((r) => (enemy[r.feat] as number | undefined ?? 0) >= r.min && r.ids.has(id)),
+  ...(enemy.allies ? ALLY_RULES.filter((r) => (enemy.allies![r.feat] as number | undefined ?? 0) >= r.min && r.ids.has(id)) : []),
 ];
 
 /** T270 (owner «طبّقها وانشر»): each stat the offered card gives that a held card also gives (style tags, src/ai/augmentTags.ts), up to 3,
@@ -122,11 +147,11 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const heldStyles = new Set(held.flatMap(stylesOf));
     const lost = Math.min(critOf(id), Math.max(0, have + critOf(id) - 100));
     const shared = stylesOf(id).filter((st) => heldStyles.has(st) && !(st === 'crit' && lost > 0)).slice(0, 3);
-    const foes = enemy ? ENEMY_RULES.filter((r) => (enemy[r.feat] ?? 0) >= 3 && r.ids.has(id)) : [];
+    const foes = teamRules(enemy, id);
     const cap = (CRIT_CAP_STEP * lost) / 25;
     const key = ability?.keys[id], shift = abilityShift(ability?.champion, id, key);
     const ck = cardKind(id), wrongKind = !!kindNow && !!ck && ck !== kindNow, noMana = !!tree.nm && manaCards.has(id), noCrit = have === 0 && critScale.has(id), noCond = !!tree.nc?.includes(id);
-    return { id, base, fit: base + line + off + after + ENEMY_STEP * foes.length + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    return { id, base, fit: base + line + off + after + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
