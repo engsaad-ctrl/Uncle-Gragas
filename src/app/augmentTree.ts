@@ -255,14 +255,27 @@ export function strongEdge(tree: CompactTree, held: number[], s: LineStrength | 
   return sc[tree.lines.findIndex((l) => l[0] === strong.name)] - sc[tree.lines.findIndex((l) => l[0] === pop.name)];
 }
 /** T349: the main line: the strongest when it beats the popular line by MIN_STRONG_EDGE or more, else the popular line (heldLine; with no
- *  card, the most built line); without strength data, heldLine. buildLine shows it and fitOffer follows it. */
+ *  card, or held cards that give no line signal, the most built line); without strength data, heldLine. T372: once cards are held, the
+ *  strongest line does not replace the popular line when the two are opposite damage kinds (AD vs AP), see strongLeads. buildLine shows it
+ *  and fitOffer follows it. */
 export function strongLine(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): LineView | undefined {
   if (!lineStrengthScores(tree, held, s)) return heldLine(tree, held);
-  return strongEdge(tree, held, s) >= MIN_STRONG_EDGE ? strongestLine(tree, held, s) : popularLine(tree, held);
+  return strongLeads(tree, held, s) ? strongestLine(tree, held, s) : popularLine(tree, held);
+}
+/** T372 (owner 2026-12-02, Ben D0ver's Shaco: Upgrade Collector moved the tree to the AP boxes line, so Ultra Hydra lost 8 as wrong-kind):
+ *  once cards are held, the strongest line does not replace the popular line (the one the held cards point to) when the two lines are of
+ *  opposite damage kinds (buildKind AD vs AP); strength alone never flips a build's kind. */
+function strongLeads(tree: CompactTree, held: number[], s: LineStrength | undefined): boolean {
+  const edge = strongEdge(tree, held, s);
+  if (!(edge >= MIN_STRONG_EDGE)) return false; // Codex T372: a positive check, so NaN never lets the strong line lead
+  if (!held.length) return true;
+  const strong = strongestLine(tree, held, s), pop = popularLine(tree, held);
+  const ks = strong ? buildKind(strong.items) : null, kp = pop ? buildKind(pop.items) : null;
+  return !(ks && kp && ks !== kp);
 }
 /** T349: the main line's title: «أقوى خط …» when the strong line leads, else «خطك …» (the popular line, no clearly stronger one). */
 export function lineTitle(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): string {
-  const strong = strongEdge(tree, held, s) >= MIN_STRONG_EDGE;
+  const strong = strongLeads(tree, held, s);
   return held.length ? (strong ? 'أقوى خط مع بطاقاتك' : 'خطك مع بطاقاتك') : strong ? 'أقوى خط لبطلك' : 'خط بطلك';
 }
 

@@ -1060,6 +1060,51 @@ function treeBuildSection(): HTMLElement | null {
   return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }
 
+/** Owner 2026-12-02 «اعتمد» (T373): the tree's cards in the build tab, as on the tree page. «خذ» marks the card with the same mark as the
+ *  augments tab (kept in the match's log), then the list and the line above re-rank; the small number is how far the last pick moved a card.
+ *  Mayhem only (treeFor): the tree is not measured for other modes. */
+let treeLast = new Map<number, number>();
+let treeQuery = '';
+const TREE_SHOWN = 15;
+function treeCardsSection(): HTMLElement | null {
+  const d = data!;
+  const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
+  if (!tree) return null;
+  const held = [...picked];
+  const cards = d.augments.filter((a) => [a.id, ...(a.ids ?? [])].some((i) => tree.a[i]));
+  const rows = cards.filter((a) => !picked.has(a.id)).map((a) => ({ a, fit: fitRaw(tree, a.id, held, foes) })).sort((x, y) => y.fit - x.fit);
+  const take = (id: number) => { treeLast = new Map(rows.map((r) => [r.a.id, r.fit])); void toggleMark(id); };
+  const chips = el('div', 'ov-tree-held');
+  chips.append(el('span', 'hint', held.length ? 'أخذت:' : 'لم تأخذ بطاقة بعد'));
+  for (const a of d.augments.filter((x) => picked.has(x.id))) chips.append(pill(`${shownName(a)} ×`, () => { treeLast = new Map(rows.map((r) => [r.a.id, r.fit])); void toggleMark(a.id); }, `pill ov-tree-chip r-${a.rarity}`));
+  if (held.length) chips.append(pill('ابدأ من جديد', () => { treeLast = new Map(); void clearMarks(); }, 'pill ghost'));
+  const search = el('input', 'ov-tree-q') as HTMLInputElement;
+  search.id = 'ov-tree-q'; search.type = 'search'; search.placeholder = 'ابحث باسم البطاقة'; search.value = treeQuery;
+  search.addEventListener('input', () => { treeQuery = search.value; redrawBuild(); });
+  const q = treeQuery.trim().toLowerCase();
+  const shown = q ? rows.filter((r) => shownName(r.a).toLowerCase().includes(q)) : rows.slice(0, TREE_SHOWN);
+  const list = el('div', 'ov-tree-cards');
+  for (const r of shown) {
+    const prev = treeLast.get(r.a.id), delta = prev === undefined ? 0 : r.fit - prev;
+    const line = el('div', `ov-tree-card r-${r.a.rarity}`);
+    line.append(el('span', 'ov-tree-num', String(Math.max(0, Math.min(100, r.fit)))), el('span', 'ov-tree-name', shownName(r.a)),
+      el('span', `ov-tree-delta${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}`, delta ? `${delta > 0 ? '+' : ''}${delta}` : ''));
+    line.append(picked.size >= MAX_PICKS ? el('span', 'hint', '') : pill('خذ', () => take(r.a.id), 'pill ov-tree-take'));
+    list.append(line);
+  }
+  if (!shown.length) list.append(el('p', 'missing', 'لا توجد بطاقة بهذا الاسم.'));
+  const more = !q && rows.length > TREE_SHOWN ? [el('p', 'hint', `أعلى ${TREE_SHOWN} من ${rows.length} بطاقة؛ ابحث لترى غيرها.`)] : [];
+  return section('بطاقات الشجرة لبطلك', chips, search, list, ...more);
+}
+/** «ابدأ من جديد»: every mark removed, one by one through the same log as a single mark. */
+async function clearMarks() {
+  if (marking) return;
+  marking = true;
+  try { for (const id of [...picked]) if (!(await markNow(id))) break; }
+  finally { marking = false; }
+  afterMarks();
+}
+
 function adaptedSection(): HTMLElement[] {
   const d = data!;
   const chosen = d.augments.filter((a) => picked.has(a.id));
@@ -1258,7 +1303,7 @@ function renderBuild(p?: ChampionPage) {
   const mayhem = data?.mode === 'mayhem';
   const treeBuild = mayhem && data?.champion ? treeBuildSection() : null;
   // Owner 2026-11-27 «مابي تشتت»: with a tree, its one build is the only build shown (no AI or site build beside it).
-  if (mayhem && data?.champion) out.push(...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
+  if (mayhem && data?.champion) out.push(...(treeBuild ? [treeBuild, treeCardsSection()].filter((x): x is HTMLElement => !!x) : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
   if (p?.buildError) out.push(el('p', mayhem ? 'hint' : 'missing', mayhem ? `بناء الموقع غير متاح: ${p.buildError}` : p.buildError));
   else if (p) {
     const stats = p.stats && el('p', 'en', `نسبة الفوز ${pct(p.stats.winRate)} · ${p.stats.games.toLocaleString('en')} مباراة`);

@@ -517,6 +517,17 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .ov-ability-target { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ov-ability-target select { font: inherit; max-width: 100%; }
 .ov-tree-alt { opacity: 0.8; transform-origin: right; }
+/* T373: the tree's cards in F7's build tab (as on the tree page). */
+.ov-tree-held { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ov-tree-chip.r-prismatic { border-color: var(--prism); } .ov-tree-chip.r-gold { border-color: var(--gold); }
+.ov-tree-q { width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 8px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.ov-tree-cards { display: flex; flex-direction: column; }
+.ov-tree-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px auto; gap: 8px; align-items: center; min-height: 36px; padding: 2px 6px; border-bottom: 1px solid var(--line); border-inline-start: 3px solid transparent; }
+.ov-tree-card.r-gold { border-inline-start-color: var(--gold); } .ov-tree-card.r-prismatic { border-inline-start-color: var(--prism); }
+.ov-tree-num { font-size: 20px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.ov-tree-name { min-width: 0; overflow-wrap: anywhere; }
+.ov-tree-delta { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+.ov-tree-delta.up { color: var(--heal); } .ov-tree-delta.down { color: var(--status); }
 .ov-ability-fit { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .stack-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .stack-field input { width: 90px; padding: 4px 6px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
 .web-link { direction: ltr; user-select: text; word-break: break-all; color: var(--text); }
