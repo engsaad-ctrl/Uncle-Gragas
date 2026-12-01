@@ -30,7 +30,7 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
-import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, heldLine, isChosenAbility, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, isChosenAbility, lineTitle, popularLine, strongEdge, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { keyedTo, readFor } from './championKeyed.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
@@ -382,7 +382,8 @@ function render() {
   const tree = treeFor(AUGMENT_TREES, data.mode, data.champion?.id);
   const held = [...picked];
   const treeFit = (a: OverlayData['augments'][number]) => (tree ? fitPercent(tree, a.id, held, foes) : 0);
-  const fits = (a: OverlayData['augments'][number]) => (picked.has(a.id) ? Infinity : tree ? treeFit(a) : score(a));
+  // T340: the order uses the unclamped fit, so cards past 100 keep their order; the bar stays 0-100.
+  const fits = (a: OverlayData['augments'][number]) => (picked.has(a.id) ? Infinity : tree ? fitRaw(tree, a.id, held, foes) : score(a));
   const pool = data.mode === 'mayhem' ? playedOnly(data.augments, effects, picked) : data.augments;
   const grades = gradesFor(pool, score);
   const places = mathPlaces(pool);
@@ -726,8 +727,10 @@ function offerSection(): HTMLElement {
   const lead: HTMLElement[] = [];
   if (tree) {
     const held = [...picked];
-    const line = heldLine(tree, held);
-    if (line) lead.push(el('p', 'hint ov-tree-line', `خطك الآن: ${line.name}. ${line.why} الأغراض: ${line.items.join(' › ')}`));
+    // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
+    const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularLine(tree, held) : undefined;
+    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${line.items.join(' › ')}`));
+    if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name} (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة).`));
     if (cards.length) {
       const cardOf = new Map(cards.map((a) => [a.id, a]));
       const box = el('div', 'ov-adapted ov-offers ov-tree');
@@ -1046,12 +1049,15 @@ function treeBuildSection(): HTMLElement | null {
   const row = el('div', 'ov-tree-items');
   row.append(...items.map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const notes = swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`));
-  // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one.
-  const alt = altLine(tree, [...picked]);
+  // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one. T349: when the line most players build
+  // differs from the strong one, it takes this slot under «ما يبنيه أغلب اللاعبين»; else the old alternative stays.
+  const popular = popularLine(tree, [...picked]);
+  const usePopular = !!popular && popular.name !== line.name;
+  const alt = usePopular ? popular : altLine(tree, [...picked]);
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
   if (alt) altRow.append(...adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need).items.map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
-  const altPart = alt ? [el('p', 'hint', `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
-  return section(`بناء الشجرة: ${line.name}`, el('p', 'hint', `${picked.size ? '' : 'قبل أي تعزيز: الخط الأول في شجرة بطلك. '}${line.why}`), row, ...notes, ...altPart);
+  const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
+  return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }
 
 function adaptedSection(): HTMLElement[] {

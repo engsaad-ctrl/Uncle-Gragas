@@ -3,7 +3,9 @@ import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
 import { CHAMPION_PAIRS, TARGET_PAIRS } from '../ai/targetPairsData.js';
 import { ENEMY_CARDS } from '../ai/enemyCardData.js';
 import { ALLY_CARDS } from '../ai/allyCardData.js';
-import { ABILITY_FIT, AUGMENT_CRIT, CHOSEN_ABILITY, ITEM_CRIT, ITEM_GROUPS, ITEM_KIND, CARD_KIND, MANA_CARDS, CRIT_SCALE } from '../ai/augmentTreesData.js';
+import { ABILITY_FIT, AUGMENT_CRIT, AUGMENT_TREES, CHOSEN_ABILITY, ITEM_CRIT, ITEM_GROUPS, ITEM_KIND, CARD_KIND, MANA_CARDS, CRIT_SCALE } from '../ai/augmentTreesData.js';
+import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
+import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
 // Percentages are fit percentages over the offered cards (softmax), not win chances.
@@ -115,7 +117,22 @@ export interface AbilityPick { champion?: number; keys: Partial<Record<number, A
  *  (only AD styles on an AP build, only AP styles on an AD build) loses KIND_STEP. Build kind: 3+ items of one kind and at most 1 of the
  *  other (ITEM_KIND from the game item text); card kind from its own ratios (CARD_KIND, T293). */
 export const KIND_STEP = 8; // 980 creator rounds: 8 keeps 64.5%, 15 gives 64.3%, 25 gives 64.2%
-const cardKind = (id: number) => CARD_KIND[String(id)] ?? null;
+/** T340 (owner 2026-12-01 «نعم، طبّقها»): the wrong-kind step grows with each held card of the build's kind, up to this many. */
+export const KIND_CAP = 3;
+const AD_STYLES = ['ad', 'attackspeed', 'crit', 'lethality', 'onhit'];
+/** T340: a card's damage kind. CARD_KIND (its own ratios) wins; without it, its style tags: AD styles and no ap → 'ad', ap and no AD
+ *  style → 'ap', both or neither → no kind. */
+export function cardKind(id: number): 'ap' | 'ad' | null {
+  const own = CARD_KIND[String(id)];
+  if (own === 'ap' || own === 'ad') return own;
+  const st = stylesOf(id), ap = st.includes('ap'), ad = st.some((s) => AD_STYLES.includes(s));
+  return ad && !ap ? 'ad' : ap && !ad ? 'ap' : null;
+}
+const ONHIT_AP_ITEMS = ["Nashor's Tooth", "Guinsoo's Rageblade", "Wit's End"];
+/** T340 review: on an AP line with an on-hit AP item, a card that is AD only through attackspeed/onhit tags (derived, no ad, crit or
+ *  lethality) fits the build, so it is not wrong-kind (AP Twitch keeps his line on purpose). */
+export const onHitFits = (lineItems: string[], id: number) =>
+  lineItems.some((n) => ONHIT_AP_ITEMS.includes(n)) && !CARD_KIND[String(id)] && !stylesOf(id).some((s) => s === 'ad' || s === 'crit' || s === 'lethality');
 /** T293: a card whose effect is a share of mana gives nothing to a champion without mana. Measured on 980 creator rounds. */
 export const NO_MANA_STEP = 30;
 const manaCards = new Set(MANA_CARDS);
@@ -124,18 +141,37 @@ export const NO_CRIT_STEP = 15; // 980 creator rounds: 0, 15, 20, 30 keep 64.5%;
 const critScale = new Set(CRIT_SCALE);
 /** T301: a card whose condition the champion's abilities cannot meet (Terrain'd without terrain, ally heals without one). */
 export const NO_COND_STEP = 20; // 980 creator rounds: 0 gives 64.6%, 10 to 40 give 64.8%
+/** T343 (owner 2026-12-01 «نعم، طبّقهما»): Weapon of Destiny has no kind; it does as well as the item it becomes (owner «مربوطه بالايتم»).
+ *  With a card held, +DESTINY_STEP when the line's items hold a STRONG Destiny item, -DESTINY_STEP when they hold none but a WEAK one,
+ *  else 0 (mage items measured no different from WoD's own average). Lists: src/ai/destinyItemsData.ts (T341 kind-scan, generated). */
+export const DESTINY_STEP = 8;
+export const WEAPON_OF_DESTINY = 3081;
+const destinyStrong = new Set(DESTINY_STRONG), destinyWeak = new Set(DESTINY_WEAK);
+export function destinyShift(lineItems: string[]): { step: number; item?: string } {
+  const strong = lineItems.find((n) => destinyStrong.has(n)); if (strong) return { step: DESTINY_STEP, item: strong };
+  const weak = lineItems.find((n) => destinyWeak.has(n)); return weak ? { step: -DESTINY_STEP, item: weak } : { step: 0 };
+}
 export function buildKind(items: string[]): 'ap' | 'ad' | null {
   const k = items.map((n) => ITEM_KIND[n]); const ap = k.filter((x) => x === 'ap' || x === 'both').length, ad = k.filter((x) => x === 'ad' || x === 'both').length;
   return ap >= 3 && ad <= 1 ? 'ap' : ad >= 3 && ap <= 1 ? 'ad' : null;
 }
 
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
-  const kindNow = held.length ? buildKind(buildLine(tree, held)?.items ?? []) : null;
+  const followed = held.length ? buildLine(tree, held) : undefined;
+  const lineItems = followed?.items ?? [];
+  const kindNow = held.length ? buildKind(lineItems) : null;
   const linesOf = (id: number) => tree.a[id]?.[2] ?? [];
+  // T346 (owner 2026-12-01 «نعم، طبّقه»): the followed line's index, for the wrong-kind step below (membership as LINE_STEP reads it).
+  const followedIdx = followed ? tree.lines.findIndex((l) => l[0] === followed.name) : -1;
+  const inFollowed = (id: number) => followedIdx >= 0 && linesOf(id).includes(followedIdx);
   const have = critHeld(tree, held);
   const heldPerLine = new Map<number, number>();
   for (const h of held) for (const l of linesOf(h)) heldPerLine.set(l, (heldPerLine.get(l) ?? 0) + 1);
   const committed = [...heldPerLine.values()].some((n) => n >= 2);
+  // T340: -KIND_STEP per held card, at least 1 once the build has a kind, at most KIND_CAP: -8, -16, -24. T346: the held cards counted are
+  // those in the followed line (the tree's own AP lines hold crit/on-hit cards whose tags read AD), not those whose card kind is the build's.
+  const kindSteps = kindNow ? Math.min(KIND_CAP, Math.max(1, held.filter(inFollowed).length)) : 0;
+  const destiny = held.length ? destinyShift(lineItems) : { step: 0 }; // T343: only once a card is held (a line is followed)
   const rows = offered.map((id) => {
     const row = tree.a[id];
     const base = row?.[0] ?? 50;
@@ -150,8 +186,11 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const foes = teamRules(enemy, id);
     const cap = (CRIT_CAP_STEP * lost) / 25;
     const key = ability?.keys[id], shift = abilityShift(ability?.champion, id, key);
-    const ck = cardKind(id), wrongKind = !!kindNow && !!ck && ck !== kindNow, noMana = !!tree.nm && manaCards.has(id), noCrit = have === 0 && critScale.has(id), noCond = !!tree.nc?.includes(id);
-    return { id, base, fit: base + line + off + after + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    // T346: a card of the followed line is never wrong-kind (Jeweled Gauntlet in Miss Fortune's AP line); the T340 on-hit exemption stays.
+    const ck = cardKind(id), wrongKind = !!kindNow && !!ck && ck !== kindNow && !inFollowed(id) && !(kindNow === 'ap' && onHitFits(lineItems, id)), noMana = !!tree.nm && manaCards.has(id), noCrit = have === 0 && critScale.has(id), noCond = !!tree.nc?.includes(id);
+    const dest = id === WEAPON_OF_DESTINY ? destiny : { step: 0 };
+    const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
+    return { id, base, fit: base + line + off + after + dest.step + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -164,20 +203,79 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
 /** The champion's tree, only in Mayhem: Arena and the other modes keep their own order (T261 review). */
 export const treeFor = (trees: TreeBundle, mode: string | null | undefined, champion: number | undefined) => (mode === 'mayhem' && champion !== undefined ? trees[String(champion)] : undefined);
 
+/** T340: one card's fit with what is held, rounded but not clamped: the order and the shown change use it, so cards past 100 still move. */
+export const fitRaw = (tree: CompactTree, id: number, held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick) => Math.round(fitOffer(tree, [id], held, enemy, ability)[0].fit);
 /** One card's fit with what is held, as a 0–100 bar value: base + line following + "after" rules, clamped. Moves with every pick. */
-export const fitPercent = (tree: CompactTree, id: number, held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick) => Math.max(0, Math.min(100, Math.round(fitOffer(tree, [id], held, enemy, ability)[0].fit)));
+export const fitPercent = (tree: CompactTree, id: number, held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick) => Math.max(0, Math.min(100, fitRaw(tree, id, held, enemy, ability)));
 
 /** The card's 0-100 fit on each of Q, W and E, for a chosen-ability card. */
 export const abilityFits = (tree: CompactTree, champion: number | undefined, id: number, held: number[] = [], enemy?: EnemyCounts) =>
   (['Q', 'W', 'E'] as const).map((key) => ({ key, pct: fitPercent(tree, id, held, enemy, { champion, keys: { [id]: key } }) }));
 
-/** The line whose items the build page shows (owner 2026-11-27: the tree's build first): the line his picks point to, else the tree's first
- *  line, which the writers put first as the champion's main line. */
-export const buildLine = (tree: CompactTree, held: number[]) => heldLine(tree, held) ?? (tree.lines[0] ? { name: tree.lines[0][0], why: tree.lines[0][1], items: tree.lines[0][2] } : undefined);
+/** The line whose items the build page shows (owner 2026-11-27: the tree's build first). T349 (owner 2026-12-01 «نعم، طبّقه»): the main
+ *  line (strongLine: the strongest when clearly stronger, else the popular one), else the tree's first line. It is also the followed line in
+ *  fitOffer (kindNow, T340, T343, T346), so the penalties follow the line actually shown. */
+export const buildLine = (tree: CompactTree, held: number[]) => strongLine(tree, held) ?? (tree.lines[0] ? lineAt(tree, 0) : undefined);
+export type LineView = { name: string; why: string; items: string[] };
+const lineAt = (tree: CompactTree, i: number): LineView => ({ name: tree.lines[i][0], why: tree.lines[i][1], items: tree.lines[i][2] });
+
+/** T349: each champion's line strength (src/ai/lineStrengthData.ts, T348's P_win model fitted on all our games), found by tree. */
+const strengthByTree = new Map<CompactTree, LineStrength>();
+let strengthReady = false;
+const strengthOf = (tree: CompactTree): LineStrength | undefined => {
+  if (!strengthReady) { for (const [id, t] of Object.entries(AUGMENT_TREES)) { const s = LINE_STRENGTH[id]; if (s && s.l.length === t.lines.length) strengthByTree.set(t, s); } strengthReady = true; }
+  return strengthByTree.get(tree);
+};
+/** T349: each line's measured win edge (points) with these cards: the line's shrunk win plus each held card's extra on that line. */
+export function lineStrengthScores(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): number[] | undefined {
+  if (!s) return undefined;
+  return s.l.map((m, l) => m + held.reduce((acc, h) => acc + (s.c[String(h)]?.find(([li]) => li === l)?.[1] ?? 0), 0));
+}
+/** T349 (owner 2026-12-01 «نعم، ضع الشرط»): the strongest line replaces the popular one only when it is measured at least this many win
+ *  points above it; a smaller edge keeps the line most players build (small edges flipped Nasus to a tank line after 3 AP picks). */
+export const MIN_STRONG_EDGE = 2;
+/** T349 (T348: "most chosen is not strongest"): the line whose players won most with these cards; with no card, the champion's strongest
+ *  line. Ties go to the popular line; without strength data, undefined. */
+export function strongestLine(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): LineView | undefined {
+  const sc = lineStrengthScores(tree, held, s); if (!sc) return undefined;
+  const top = Math.max(...sc), tied = sc.map((x, i) => (Math.abs(x - top) < 1e-9 ? i : -1)).filter((i) => i >= 0);
+  if (tied.length > 1) { const pop = popularLine(tree, held), pi = pop ? tree.lines.findIndex((l) => l[0] === pop.name) : -1; if (tied.includes(pi)) return lineAt(tree, pi); }
+  return lineAt(tree, tied[0]);
+}
+/** T349: the line most players build with these cards (heldLine), else the champion's most built line, else the first line. */
+export function popularLine(tree: CompactTree, held: number[]): LineView | undefined {
+  const pop = heldLine(tree, held); if (pop) return pop;
+  const L = tree.lines.length, prior = new Array<number>(L).fill(0); for (const r of Object.values(tree.lt ?? {})) if (r.length === L) r.forEach((x, i) => (prior[i] += x));
+  return L ? lineAt(tree, prior.some((x) => x > 0) ? prior.indexOf(Math.max(...prior)) : 0) : undefined;
+}
+/** T349: how many win points the strongest line is measured above the popular one (0 when they are the same line or there is no data). */
+export function strongEdge(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): number {
+  const sc = lineStrengthScores(tree, held, s), strong = strongestLine(tree, held, s), pop = popularLine(tree, held);
+  if (!sc || !strong || !pop || strong.name === pop.name) return 0;
+  return sc[tree.lines.findIndex((l) => l[0] === strong.name)] - sc[tree.lines.findIndex((l) => l[0] === pop.name)];
+}
+/** T349: the main line: the strongest when it beats the popular line by MIN_STRONG_EDGE or more, else the popular line (heldLine; with no
+ *  card, the most built line); without strength data, heldLine. buildLine shows it and fitOffer follows it. */
+export function strongLine(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): LineView | undefined {
+  if (!lineStrengthScores(tree, held, s)) return heldLine(tree, held);
+  return strongEdge(tree, held, s) >= MIN_STRONG_EDGE ? strongestLine(tree, held, s) : popularLine(tree, held);
+}
+/** T349: the main line's title: «أقوى خط …» when the strong line leads, else «خطك …» (the popular line, no clearly stronger one). */
+export function lineTitle(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): string {
+  const strong = strongEdge(tree, held, s) >= MIN_STRONG_EDGE;
+  return held.length ? (strong ? 'أقوى خط مع بطاقاتك' : 'خطك مع بطاقاتك') : strong ? 'أقوى خط لبطلك' : 'خط بطلك';
+}
 
 /** The line the held cards point to most (ties: the earlier line), with its items; undefined before any held card serves a line. */
 /** Weight of the tree's own line membership in the line choice, in nats per held card (knowledge/two-keys/line-follow.mjs part 4). */
 export const LINE_LOGIC = 0; // owner 2026-11-27: Brand burns with everything (Wooglet's adds burn) and Jinx builds crit always, as the data says; logic weight off
+/** T347 (owner 2026-12-01 «نعم، ابدأ», fix A): a held card's line shares are smoothed toward the champion's own line shares (L pseudo-holders
+ *  spread like the prior), not toward equal shares. With add-one smoothing a line no holder ever built (lt prior 0, e.g. a line whose items
+ *  repeat another's) gained ~+5 nats per held card and won after 2-3 picks (Nasus). Held-out item match 47.6% -> 51.9% (line-follow.mjs frame). */
+const smoothedShare = (row: number[], i: number, prior: number[], ptot: number) => {
+  const L = row.length, n = row.reduce((a, b) => a + b, 0);
+  return ptot ? (row[i] + (L * (prior[i] + 1)) / (ptot + L)) / (n + L) : (row[i] + 1) / (n + L);
+};
 
 export function heldLine(tree: CompactTree, held: number[]): { name: string; why: string; items: string[] } | undefined {
   // Owner 2026-11-27 «نعم، طبّقه»: with the data table, Bayes over the lines: the champion's prior (all rows summed) counted once, plus
@@ -190,7 +288,8 @@ export function heldLine(tree: CompactTree, held: number[]): { name: string; why
     // Logic counts too (owner: Jinx builds crit always, with Hexoptics when she plays range): LINE_LOGIC nats per held card the tree writes
     // into the line. Held-out cost 0.4 points of item match (45.3%), and the line follows the cards more often (64.5%).
     const logic = (i: number) => LINE_LOGIC * held.filter((h) => (tree.a[h]?.[2] ?? []).includes(i)).length;
-    const score = tree.lines.map((_, i) => lp(i) + logic(i) + rows.reduce((s, r) => s + Math.log((r[i] + 1) / (r.reduce((a, b) => a + b, 0) + L)) - lp(i), 0));
+    // T347: each card's shares smoothed toward the prior (smoothedShare), so a never-built line gains nothing from more cards.
+    const score = tree.lines.map((_, i) => lp(i) + logic(i) + rows.reduce((s, r) => s + Math.log(smoothedShare(r, i, prior, ptot)) - lp(i), 0));
     const l = tree.lines[score.indexOf(Math.max(...score))];
     return { name: l[0], why: l[1], items: l[2] };
   }
@@ -208,7 +307,7 @@ export function altLine(tree: CompactTree, held: number[]): { name: string; why:
   const L = tree.lines.length, rows = held.map((h) => tree.lt?.[String(h)]).filter((r): r is number[] => !!r && r.length === L);
   const prior = new Array<number>(L).fill(0); for (const r of Object.values(tree.lt ?? {})) if (r.length === L) r.forEach((x, i) => (prior[i] += x));
   const ptot = prior.reduce((a, b) => a + b, 0), lp = (i: number) => (ptot ? Math.log((prior[i] + 1) / (ptot + L)) : -i);
-  const score = tree.lines.map((_, i) => lp(i) + rows.reduce((s, r) => s + Math.log((r[i] + 1) / (r.reduce((a, b) => a + b, 0) + L)) - lp(i), 0));
+  const score = tree.lines.map((_, i) => lp(i) + rows.reduce((s, r) => s + Math.log(smoothedShare(r, i, prior, ptot)) - lp(i), 0)); // T347
   const core = (items: string[]) => items.filter((n) => !BOOTS.test(n));
   const mine = new Set(core(shown.items));
   const pick = tree.lines.map((l, i) => ({ l, s: score[i] })).filter(({ l }) => l[0] !== shown.name && core(l[2]).filter((n) => mine.has(n)).length <= 3).sort((x, y) => y.s - x.s)[0];

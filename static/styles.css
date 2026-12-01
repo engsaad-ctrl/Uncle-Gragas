@@ -534,6 +534,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .tv { display: grid; gap: 14px; max-width: 760px; }
 .tv .r-prismatic { --rc: var(--prism); } .tv .r-gold { --rc: var(--gold); } .tv .r-silver { --rc: var(--silver); } .tv .r-event { --rc: var(--event); }
 .tv-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#tv-cq { width: 220px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .tv-bar select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .tv-held { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 240px; direction: ltr; justify-content: flex-end; }
 .tv-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--rc, var(--line)); color: var(--rc, var(--text)); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 14px; }
@@ -546,6 +547,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .tv-item.pic img { width: 52px; height: 52px; border-radius: 8px; }
 .tv-item.pic small { font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
 .tv-item.swapped.pic img { outline: 2px solid var(--goldtxt); }
+.tv-alt { font-size: 15px; font-weight: 600; margin: 14px 0 4px; } /* T349: the line most players build */
 .tv-target { border: 1px solid var(--goldtxt); border-radius: 8px; padding: 6px 10px; margin-top: 8px; font-size: 14px; }
 .tv-legend { display: flex; gap: 12px; font-size: 13px; margin-bottom: 8px; }
 .tv-legend span { color: var(--rc); } .tv-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--rc); margin-inline-end: 4px; }

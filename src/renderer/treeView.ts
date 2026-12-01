@@ -3,8 +3,9 @@
 // of the tree grouped prismatic, gold, silver, event, each group by name, with the tree's score from 100 and how it moved on the last pick,
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, buildLine, championPairs, fitPercent, heldLine, neededItems, targetHints } from '../app/augmentTree.js';
+import { adaptItems, buildLine, championPairs, fitRaw, lineTitle, neededItems, popularLine, strongEdge, targetHints } from '../app/augmentTree.js';
 import { byId, isError, lcuNow, shownName } from './dom.js';
+import { findChampions } from './search.js';
 
 const MAX_HELD = 6;
 const ORDER: Record<string, number> = { prismatic: 0, gold: 1, silver: 2, event: 3 };
@@ -27,6 +28,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
   const nameOf = (id: number) => card.get(id)?.name ?? `#${id}`;
   const rc = (id: number) => (card.get(id) ? ` r-${card.get(id)!.rarity}` : '');
   const list = champs.filter((c) => AUGMENT_TREES[String(c.id)]).sort((a, b) => shownName(a).localeCompare(shownName(b)));
+  const option = (c: (typeof list)[number]) => `<option value="${c.id}">${esc(shownName(c))}</option>`;
   const fromGame = lcuNow()?.championId ?? undefined;
   let champ = championId && AUGMENT_TREES[String(championId)] ? championId : fromGame && AUGMENT_TREES[String(fromGame)] ? fromGame : list[0]?.id;
   let held: number[] = [], last = new Map<number, number>(), query = '';
@@ -34,7 +36,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
   root.innerHTML = `<div class="tv" dir="rtl">
     <div class="view-head"><div class="title"><h1>شجرة التعزيزات</h1></div>
       <p class="sub">خذ بطاقات وشاهد درجة كل بطاقة تتغير. الرقم درجة الشجرة من 100، وليس احتمال فوز.</p></div>
-    <div class="panel tv-bar"><label for="tv-champ">البطل</label><select id="tv-champ">${list.map((c) => `<option value="${c.id}">${esc(shownName(c))}</option>`).join('')}</select>
+    <div class="panel tv-bar"><label for="tv-champ">البطل</label><input id="tv-cq" type="search" placeholder="ابحث عن بطل، مثل Ahri أو أهري" aria-label="ابحث عن بطل"><select id="tv-champ">${list.map(option).join('')}</select>
       <button id="tv-reset" type="button" class="pill">ابدأ من جديد</button><div class="tv-held" id="tv-held"></div></div>
     <section class="panel" id="tv-build"></section>
     <section class="panel"><h2 id="tv-title">كل البطاقات</h2>
@@ -48,7 +50,8 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     if (champ === undefined) return;
     const tree = AUGMENT_TREES[String(champ)];
     const ids = Object.keys(tree.a).map(Number);
-    const rows = ids.map((id) => ({ id, fit: fitPercent(tree, id, held) }))
+    // T340: the change is measured on the unclamped fit, so a card past 100 still shows its move; the number stays 0-100.
+    const rows = ids.map((id) => ({ id, fit: fitRaw(tree, id, held) }))
       .sort((a, b) => (ORDER[card.get(a.id)?.rarity ?? ''] ?? 4) - (ORDER[card.get(b.id)?.rarity ?? ''] ?? 4) || nameOf(a.id).localeCompare(nameOf(b.id)));
     byId('tv-title').textContent = `كل البطاقات (${ids.length})`;
     byId('tv-held').innerHTML = held.length ? held.map((id) => `<span class="tv-chip${rc(id)}">${esc(nameOf(id))}<button type="button" data-drop="${id}" aria-label="أزل">×</button></span>`).join('') : '<span class="muted">لم تأخذ بطاقة بعد</span>';
@@ -57,29 +60,42 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     byId('tv-list').innerHTML = rows.filter((r) => !q || nameOf(r.id).toLowerCase().includes(q)).map((r) => {
       const g = card.get(r.id)?.rarity ?? 'other', head = g !== group ? `<h3 class="tv-ghead r-${g}">${GROUP[g] ?? 'أخرى'}</h3>` : ''; group = g;
       const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before, isHeld = held.includes(r.id);
-      return `${head}<div class="tv-row${rc(r.id)}${isHeld ? ' held' : ''}"><div class="tv-num">${r.fit}</div><div class="tv-name">${esc(nameOf(r.id))}</div>
+      return `${head}<div class="tv-row${rc(r.id)}${isHeld ? ' held' : ''}"><div class="tv-num">${Math.max(0, Math.min(100, r.fit))}</div><div class="tv-name">${esc(nameOf(r.id))}</div>
         <div class="tv-delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '') + d : ''}</div>
         <button type="button" class="pill tv-take" data-take="${r.id}" ${isHeld || held.length >= MAX_HELD ? 'disabled' : ''}>${isHeld ? 'مأخوذة' : 'خذ'}</button></div>`;
     }).join('');
-    const line = buildLine(tree, held), followed = heldLine(tree, held);
+    // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards leads; the line most players build follows when it differs.
+    const line = buildLine(tree, held), popular = popularLine(tree, held), edge = strongEdge(tree, held);
+    const other = popular && line && popular.name !== line.name ? popular : undefined;
     const items = line ? line.items : [];
     const built = line ? adaptItems(items, { damage: items.filter((n) => magicItems.test(n)).length >= 3 ? 'magic' : 'physical', frontline: false }, undefined, neededItems(held.map((id) => ({ ids: [id], name: nameOf(id) })))) : { items: [], swaps: [] };
     const swapped = new Set(built.swaps.map((s) => s.in));
     const hints = targetHints(tree, champ, held, []);
-    byId('tv-build').innerHTML = line ? `<h2>${followed ? 'خطك الآن' : 'الخط الأول (حتى تأخذ بطاقة)'}</h2><div class="tv-line">${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
+    byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line">${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
+      <div class="muted small">${other ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.'}</div>
       <div class="tv-items">${built.items.map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
       ${built.swaps.length ? `<div class="muted small">${built.swaps.map((s) => esc(s.why)).join('<br>')}</div>` : ''}
+      ${other ? `<h3 class="tv-alt">ما يبنيه أغلب اللاعبين: ${esc(other.name)}</h3><div class="tv-items">${other.items.map((n) => { const src = itemIcon.get(n);
+        return `<span class="tv-item${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>` : ''}
       ${hints.map((h) => `<div class="tv-target">زوج الهدف (${esc(h.line)}): ${h.state === 'aim' ? `${esc(nameOf(h.a))} ثم ${esc(nameOf(h.b))}` : `أكمل بـ ${esc(nameOf(h.missing[0]))}`}<br><span class="muted small">${esc(h.why)}</span></div>`).join('')}` : '';
     const pairs = championPairs(champ, held, []);
     byId('tv-pairs').innerHTML = pairs.length ? pairs.map((p) => `<div class="tv-pair"><span><span class="c${rc(p.a)}">${esc(nameOf(p.a))}</span> + <span class="c${rc(p.b)}">${esc(nameOf(p.b))}</span></span><span class="tv-tag">${p.state === 'done' ? 'اكتمل' : p.state === 'half' ? 'تملك واحدة' : ''}</span></div>`).join('') : '<span class="muted">لا أزواج مقيسة لهذا البطل</span>';
   };
-  const snapshot = () => { if (champ === undefined) return; const tree = AUGMENT_TREES[String(champ)]; last = new Map(Object.keys(tree.a).map(Number).map((x) => [x, fitPercent(tree, x, held)])); };
+  const snapshot = () => { if (champ === undefined) return; const tree = AUGMENT_TREES[String(champ)]; last = new Map(Object.keys(tree.a).map(Number).map((x) => [x, fitRaw(tree, x, held)])); };
   root.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-take]'); if (t) { snapshot(); held = [...held, Number(t.dataset.take)]; render(); return; }
     const d = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]'); if (d) { snapshot(); held = held.filter((x) => x !== Number(d.dataset.drop)); render(); }
   });
   sel.addEventListener('change', () => { champ = Number(sel.value); held = []; last = new Map(); render(); });
+  // T339 (owner 2026-12-01 «نعم، ابنِه»): typing narrows the champion list; when the shown champion drops out, the first match opens.
+  byId<HTMLInputElement>('tv-cq').addEventListener('input', (e) => {
+    const found = findChampions(list, (e.target as HTMLInputElement).value);
+    sel.innerHTML = found.map(option).join('');
+    if (!found.length) return;
+    if (!found.some((c) => c.id === champ)) { champ = found[0].id; held = []; last = new Map(); }
+    sel.value = String(champ); render();
+  });
   byId('tv-reset').addEventListener('click', () => { held = []; last = new Map(); render(); });
   byId<HTMLInputElement>('tv-q').addEventListener('input', (e) => { query = (e.target as HTMLInputElement).value; render(); });
   render();

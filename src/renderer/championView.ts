@@ -12,7 +12,7 @@ import { FIT_POINTS, fitOf, gradesFor, outsidePoints, playedOnly } from './fit.j
 import { filterAugments } from './search.js';
 import { placeFlash } from '../lcu/apply.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, altLine, buildLine, fitPercent, neededItems } from '../app/augmentTree.js';
+import { adaptItems, altLine, buildLine, fitRaw, lineTitle, neededItems, popularLine } from '../app/augmentTree.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
 import { CHAMPION_KITS } from '../ai/championKits.js';
@@ -143,11 +143,13 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     const row = el('div', 'icons');
     row.append(...shown.map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
     // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, under the main one.
-    const alt = altLine(tree, [...picked.keys()]);
+    // T349: the line most players build takes the second slot when it differs from the strong line; else the old alternative.
+    const popular = popularLine(tree, [...picked.keys()]), usePopular = !!popular && popular.name !== line.name;
+    const alt = usePopular ? popular : altLine(tree, [...picked.keys()]);
     const altRow = el('div', 'icons');
     if (alt) altRow.append(...adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need).items.map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
-    treeEl.replaceChildren(el('h3', 'sub-title', `بناء الشجرة: ${line.name}`), el('p', 'hint', `${picked.size ? '' : 'قبل أي تعزيز: الخط الأول في شجرة البطل. '}${line.why}`), row, ...swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`)),
-      ...(alt ? [el('h3', 'sub-title', `بلد بديل: ${alt.name}`), el('p', 'hint', alt.why), altRow] : []));
+    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${line.name}`), el('p', 'hint', line.why), row, ...swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`)),
+      ...(alt ? [el('h3', 'sub-title', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}` : `بلد بديل: ${alt.name}`), el('p', 'hint', alt.why), altRow] : []));
   }
 
   const toggle = (a: AugmentText) => {
@@ -182,9 +184,10 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     chosenEl.replaceChildren(...[...picked.values()].map((a) => augmentChip(a, true, () => toggle(a))));
     const held = [...picked.keys()];
     const pool = filterAugments(all, search.input.value, rarity).filter((a) => !picked.has(a.id) && isKind(a));
-    const fit = new Map(pool.map((a) => [a.id, tree ? fitPercent(tree, a.id, held) : 0]));
+    // T340: the order uses the unclamped fit; the bar shows it clamped to 0-100.
+    const fit = new Map(pool.map((a) => [a.id, tree ? fitRaw(tree, a.id, held) : 0]));
     const found = tree ? [...pool].sort((x, y) => fit.get(y.id)! - fit.get(x.id)!) : pool;
-    const shown = found.slice(0, limit).map((a) => { const c = augmentChip(a, false, () => toggle(a)); if (tree) c.append(fitBar(fit.get(a.id)!)); return c; });
+    const shown = found.slice(0, limit).map((a) => { const c = augmentChip(a, false, () => toggle(a)); if (tree) c.append(fitBar(Math.max(0, Math.min(100, fit.get(a.id)!)))); return c; });
     const more = el('button', 'pill', `عرض المزيد (${found.length - limit})`);
     more.type = 'button';
     more.addEventListener('click', () => { limit += 30; drawList(); });

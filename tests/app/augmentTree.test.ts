@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, heldLine, altLine, buildKind, KIND_STEP, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, type CompactTree } from '../../src/app/augmentTree.js';
+import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree } from '../../src/app/augmentTree.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 
 const tree: CompactTree = {
@@ -83,6 +83,11 @@ describe('fit bar value', () => {
     expect(fitPercent(tree, 2, [1])).toBe(50 + LINE_STEP);
     expect(fitPercent({ ...tree, after: [[5, 3, 90, 'big']] }, 3, [5])).toBe(100);
     expect(fitPercent({ ...tree, after: [[5, 3, -90, 'trap']] }, 3, [5])).toBe(0);
+  });
+  it('the raw fit is not clamped, so the order and the change still move past 100 (T340)', () => {
+    expect(fitRaw({ ...tree, after: [[5, 3, 90, 'big']] }, 3, [5])).toBe(Math.round(50 + 1.25 * 90));
+    expect(fitRaw({ ...tree, after: [[5, 3, -90, 'trap']] }, 3, [5])).toBe(Math.round(50 - 1.25 * 90));
+    expect(fitRaw(tree, 3, [5])).toBe(fitPercent(tree, 3, [5]));
   });
 });
 
@@ -236,6 +241,13 @@ describe('line choice from the data table (owner 2026-11-27)', () => {
     expect(heldLine({ ...t, lt: undefined }, [1])!.name).toBe('A');
     expect(heldLine(t, [])).toBeUndefined();
   });
+  it('a line no holder built (its items repeat another line) never wins after picks of the member line (T347, Nasus)', () => {
+    // Line 1 repeats line 0's items, so the line table never assigns it (prior 0). Add-one smoothing let it win after 3 picks.
+    const items = ['Trinity Force', 'Black Cleaver', "Sterak's Gage"];
+    const t: CompactTree = { lines: [['Main', '', items], ['Twin', '', items], ['Other', '', ['Heartsteel']]], a: { 1097: [60, '', [0]], 1030: [60, '', [0]], 1323: [60, '', [0]] }, after: [],
+      lt: { 9: [5000, 0, 9000], 1097: [30, 0, 10], 1030: [25, 0, 8], 1323: [28, 0, 9] } };
+    for (const held of [[1097], [1097, 1030], [1097, 1030, 1323]]) expect(heldLine(t, held)!.name).toBe('Main');
+  });
 });
 
 describe('alternative build (owner 2026-11-27)', () => {
@@ -256,11 +268,72 @@ describe('build kind (owner 2026-11-27)', () => {
     expect(fitPercent(t, 1007, [])).toBe(60);
     expect(fitPercent(t, 1007, [1097])).toBe(60 - KIND_STEP);
   });
+  it('a card without CARD_KIND takes its kind from its style tags; CARD_KIND wins; both or neither give none (T340)', () => {
+    expect(cardKind(1007)).toBe('ad'); // Blunt Force: CARD_KIND
+    expect(cardKind(1097)).toBe('ap'); // CARD_KIND
+    expect(cardKind(1134)).toBe('ad'); // Draw Your Sword: style ad + attackspeed, no CARD_KIND
+    expect(cardKind(1225)).toBe('ad'); // Dual Wield: style onhit + attackspeed
+    expect(cardKind(2009)).toBeNull(); // Zealot: crit, attackspeed and ap
+    expect(cardKind(1098)).toBeNull(); // haste only
+  });
+  it('a card of the followed line is never wrong-kind; held cards in that line count toward the step (T346)', () => {
+    // 1048 Jeweled Gauntlet: crit tag only, so its derived kind is AD; here it sits in the AP line.
+    const t: CompactTree = { lines: [['AP', '', ["Rabadon's Deathcap", 'Void Staff', 'Shadowflame']]], a: { 1048: [60, '', [0]], 1134: [60, '', []], 1097: [60, '', [0]], 1030: [60, '', [0]] }, after: [] };
+    expect(cardKind(1048)).toBe('ad');
+    expect(fitPercent(t, 1048, [1097])).toBe(60 + LINE_STEP); // in the followed line: not cut
+    expect(fitOffer(t, [1048], [1097])[0].because.join(' ')).not.toContain('لا يفيده');
+    expect(fitPercent(t, 1134, [1048, 1097, 1030])).toBe(60 - KIND_CAP * KIND_STEP); // 3 held in-line cards (one of them "AD"): -24 out of line
+  });
+  it('the wrong-kind step grows with each held card in the followed line, at least 1, at most KIND_CAP (T340, T346)', () => {
+    const t: CompactTree = { lines: [['AP', '', ["Rabadon's Deathcap", 'Void Staff', 'Shadowflame']]], a: { 1134: [60, '', []], 1097: [60, '', [0]], 1030: [60, '', [0]], 1323: [60, '', [0]], 1156: [60, '', [0]] }, after: [] };
+    expect(fitPercent(t, 1134, [1098])).toBe(60 - KIND_STEP); // AP build from the first line, no AP card held: one step
+    expect(fitPercent(t, 1134, [1097])).toBe(60 - KIND_STEP);
+    expect(fitPercent(t, 1134, [1097, 1030])).toBe(60 - 2 * KIND_STEP);
+    expect(fitPercent(t, 1134, [1097, 1030, 1323])).toBe(60 - KIND_CAP * KIND_STEP);
+    expect(fitPercent(t, 1134, [1097, 1030, 1323, 1156])).toBe(60 - KIND_CAP * KIND_STEP);
+    expect(fitOffer(t, [1097], [1030, 1323])[0].because.join(' ')).not.toContain('لا يفيده'); // a card of the build's kind is not cut
+  });
+  it('an AP line with an on-hit AP item keeps attackspeed/onhit-only cards; ad, crit or lethality still count as AD (T340 review)', () => {
+    const ap = ["Rabadon's Deathcap", 'Void Staff', 'Shadowflame'];
+    const a: CompactTree['a'] = { 1225: [60, '', []], 1134: [60, '', []], 1097: [60, '', [0]] };
+    const withNashor: CompactTree = { lines: [['AP on-hit', '', ["Nashor's Tooth", ...ap]]], a, after: [] };
+    const without: CompactTree = { lines: [['AP', '', ap]], a, after: [] };
+    expect(fitPercent(withNashor, 1225, [1097])).toBe(60); // Dual Wield: onhit + attackspeed only
+    expect(fitPercent(without, 1225, [1097])).toBe(60 - KIND_STEP);
+    expect(fitPercent(withNashor, 1134, [1097])).toBe(60 - KIND_STEP); // Draw Your Sword has style ad
+  });
   it('a card that gives attack speed or crit chance is not cut on either build (T293)', () => {
     // 2009 Zealot: crit chance and attack speed, scaling with AP; it once read as AP from its tag.
     const t: CompactTree = { lines: [['AD', '', ['Infinity Edge', 'The Collector', "Lord Dominik's Regards"]]], a: { 2009: [60, '', []], 1007: [60, '', [0]] }, after: [] };
     expect(buildKind(t.lines[0][2])).toBe('ad');
     expect(fitPercent(t, 2009, [1007])).toBe(60);
+  });
+});
+
+describe('explicit kinds from T341 (T342)', () => {
+  it('Scopier Weapons, Scopiest Weapons and Get Excited! are AD; Recoil is AP', () => {
+    expect([1071, 1115, 1322].map(cardKind)).toEqual(['ad', 'ad', 'ad']);
+    expect(cardKind(3075)).toBe('ap');
+  });
+});
+
+describe('Weapon of Destiny follows the line (T343)', () => {
+  const wod = WEAPON_OF_DESTINY;
+  const tree = (items: string[]): CompactTree => ({ lines: [['L', '', items]], a: { [wod]: [60, '', []], 1098: [60, '', [0]] }, after: [] });
+  it('+DESTINY_STEP with a STRONG item in the line, and says which', () => {
+    const t = tree(['Infinity Edge', 'The Collector', "Lord Dominik's Regards"]);
+    expect(fitPercent(t, wod, [1098])).toBe(60 + DESTINY_STEP);
+    expect(fitOffer(t, [wod], [1098])[0].because.join(' ')).toContain('سلاح القدر يقوى مع غرض في خطك');
+  });
+  it('-DESTINY_STEP with only WEAK items', () => {
+    const t = tree(['Heartsteel', 'Sunfire Aegis', 'Thornmail']);
+    expect(fitPercent(t, wod, [1098])).toBe(60 - DESTINY_STEP);
+    expect(fitOffer(t, [wod], [1098])[0].because.join(' ')).toContain('خطك بلا غرض يناسب سلاح القدر');
+  });
+  it('0 on a mage-only line, before any card is held, and for other cards', () => {
+    expect(fitPercent(tree(["Rabadon's Deathcap", 'Void Staff', 'Shadowflame']), wod, [1098])).toBe(60);
+    expect(fitPercent(tree(['Infinity Edge', 'The Collector']), wod, [])).toBe(60);
+    expect(fitPercent(tree(['Heartsteel', 'Sunfire Aegis']), 1098, [wod])).toBe(60); // only WoD itself moves
   });
 });
 
@@ -292,5 +365,37 @@ describe('card conditions (T301)', () => {
     expect(fitPercent(t, 2129)).toBe(60);
     expect(fitPercent({ ...t, nc: [2129] }, 2129)).toBe(60 - NO_COND_STEP);
     expect(fitOffer({ ...t, nc: [2129] }, [2129])[0].because.join(' ')).toContain('شرط');
+  });
+});
+
+describe('strongest line with his cards (T349)', () => {
+  const t: CompactTree = { lines: [['Popular', '', ['x']], ['Strong', '', ['y']], ['Other', '', ['z']]], a: { 1: [50, '', [0]], 2: [50, '', [0]] }, after: [],
+    lt: { 1: [90, 5, 5], 2: [80, 10, 10] } };
+  const s = { l: [0, 2, 1], c: { 1: [[0, 1.5]] as [number, number][] } };
+  it('with no card, the champion\'s strongest line when it is MIN_STRONG_EDGE above the most built one', () => {
+    expect(strongLine(t, [], s)!.name).toBe('Strong'); // 2 - 0 = 2
+    expect(lineTitle(t, [], s)).toBe('أقوى خط لبطلك');
+  });
+  it('held cards add their terms; a tie goes to the popular line', () => {
+    expect(lineStrengthScores(t, [1], s)).toEqual([1.5, 2, 1]);
+    expect(strongestLine(t, [1], s)!.name).toBe('Strong');
+    expect(strongestLine(t, [1], { l: [0, 1.5, 1], c: { 1: [[0, 1.5]] } })!.name).toBe('Popular'); // 1.5 = 1.5: heldLine says Popular
+  });
+  it('an edge under MIN_STRONG_EDGE keeps the popular line; 5 switches; the title follows (T349 «نعم، ضع الشرط»)', () => {
+    const small = { l: [0, 0.9, 0], c: {} }, big = { l: [0, 5, 0], c: {} };
+    expect(strongEdge(t, [1], small)).toBeCloseTo(0.9);
+    expect(strongLine(t, [1], small)!.name).toBe('Popular');
+    expect(lineTitle(t, [1], small)).toBe('خطك مع بطاقاتك');
+    expect(strongLine(t, [1], big)!.name).toBe('Strong');
+    expect(lineTitle(t, [1], big)).toBe('أقوى خط مع بطاقاتك');
+    expect(MIN_STRONG_EDGE).toBe(2);
+  });
+  it('without strength data, the popular line (heldLine); popularLine falls back to the most built line', () => {
+    expect(strongLine(t, [1])!.name).toBe(heldLine(t, [1])!.name); // an ad hoc tree has no data
+    expect(popularLine(t, [])!.name).toBe('Popular');
+    expect(strongEdge(t, [1])).toBe(0);
+  });
+  it('the bundled trees all have strength data and a strong line', () => {
+    for (const tree of Object.values(AUGMENT_TREES)) expect(lineStrengthScores(tree, [])).toHaveLength(tree.lines.length);
   });
 });

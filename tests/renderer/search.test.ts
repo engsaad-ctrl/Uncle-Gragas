@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { filterAugments, findOfferMatches, normalizeArabic } from '../../src/renderer/search.js';
+import { filterAugments, findChampions, findOfferMatches, normalizeArabic } from '../../src/renderer/search.js';
+
+describe('findChampions', () => {
+  const champs = [{ name: 'أهري', enName: 'Ahri' }, { name: 'كاي سا', enName: "Kai'Sa" }, { name: 'آني', enName: 'Annie' }];
+  it('matches English, Arabic and punctuation-free names; empty keeps all', () => {
+    expect(findChampions(champs, 'ahr').map((c) => c.enName)).toEqual(['Ahri']);
+    expect(findChampions(champs, 'اني').map((c) => c.enName)).toEqual(['Annie']);
+    expect(findChampions(champs, 'kaisa').map((c) => c.enName)).toEqual(["Kai'Sa"]);
+    expect(findChampions(champs, '  ')).toHaveLength(3);
+  });
+});
 
 const list = [
   { name: 'شديد الإصرار', enName: 'Adamant', rarity: 'silver', modes: ['mayhem'] },

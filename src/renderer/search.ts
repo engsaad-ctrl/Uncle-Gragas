@@ -25,6 +25,12 @@ export function filterAugments<T extends { name: string; enName: string; rarity:
   );
 }
 
+/** Champions whose Arabic or English name contains the query (normalized); an empty query keeps all. */
+export function findChampions<T extends { name: string; enName: string }>(list: T[], query: string): T[] {
+  const q = normalizeArabic(query);
+  return list.filter((c) => !q || normalizeArabic(c.name).includes(q) || normalizeArabic(c.enName).includes(q));
+}
+
 /** Match short pieces of successive words, with optional words skipped. */
 export function findOfferMatches<T extends { name: string; enName: string }>(list: T[], query: string): T[] {
   const q = normalizeArabic(query);
