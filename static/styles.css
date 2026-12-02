@@ -529,6 +529,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .ov-tree-delta { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
 .ov-tree-delta.up { color: var(--heal); } .ov-tree-delta.down { color: var(--status); }
 .ov-ability-fit { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.ov-tree-keys { grid-column: 1 / -1; padding-inline-start: 52px; margin: 0 0 4px; } /* T377: Q/W/E under a chosen-ability card */
 .stack-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .stack-field input { width: 90px; padding: 4px 6px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
 .web-link { direction: ltr; user-select: text; word-break: break-all; color: var(--text); }
 

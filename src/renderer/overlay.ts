@@ -1072,7 +1072,10 @@ function treeCardsSection(): HTMLElement | null {
   if (!tree) return null;
   const held = [...picked];
   const cards = d.augments.filter((a) => [a.id, ...(a.ids ?? [])].some((i) => tree.a[i]));
-  const rows = cards.filter((a) => !picked.has(a.id)).map((a) => ({ a, fit: fitRaw(tree, a.id, held, foes) })).sort((x, y) => y.fit - x.fit);
+  // T377 (owner 2026-12-02 «اعتمد» on a mockup): a chosen-ability card shows Q/W/E with each key's fit; the key he picks sets its number.
+  const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
+  const ability = { champion: d.champion?.id, keys };
+  const rows = cards.filter((a) => !picked.has(a.id)).map((a) => ({ a, fit: fitRaw(tree, a.id, held, foes, ability) })).sort((x, y) => y.fit - x.fit);
   const take = (id: number) => { treeLast = new Map(rows.map((r) => [r.a.id, r.fit])); void toggleMark(id); };
   const chips = el('div', 'ov-tree-held');
   chips.append(el('span', 'hint', held.length ? 'أخذت:' : 'لم تأخذ بطاقة بعد'));
@@ -1090,6 +1093,14 @@ function treeCardsSection(): HTMLElement | null {
     line.append(el('span', 'ov-tree-num', String(Math.max(0, Math.min(100, r.fit)))), el('span', 'ov-tree-name', shownName(r.a)),
       el('span', `ov-tree-delta${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}`, delta ? `${delta > 0 ? '+' : ''}${delta}` : ''));
     line.append(picked.size >= MAX_PICKS ? el('span', 'hint', '') : pill('خذ', () => take(r.a.id), 'pill ov-tree-take'));
+    if (isChosenAbility(r.a.id)) {
+      const keyRow = el('div', 'ov-ability-fit ov-tree-keys');
+      keyRow.append(el('small', '', 'المهارة على البطاقة:'));
+      for (const { key, pct } of abilityFits(tree, d.champion?.id, r.a.id, held, foes)) {
+        keyRow.append(pill(`${key} ${pct}`, () => { treeLast = new Map(rows.map((x) => [x.a.id, x.fit])); if (abilityTargets[r.a.id] === key) delete abilityTargets[r.a.id]; else abilityTargets[r.a.id] = key; redrawBuild(); }, abilityTargets[r.a.id] === key ? 'pill on' : 'pill ghost'));
+      }
+      line.append(keyRow);
+    }
     list.append(line);
   }
   if (!shown.length) list.append(el('p', 'missing', 'لا توجد بطاقة بهذا الاسم.'));
