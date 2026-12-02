@@ -183,12 +183,12 @@ h1 .accent, .accent { color: var(--muted); font-weight: 400; }
 
 /* The line bar: the app's map. Each page is a station on one porcelain line; you are at the filled one. Words only, no unlabeled icons. */
 body { min-height: 100vh; background: var(--enamel); }
-.line-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; min-height: var(--bar-h); box-sizing: border-box; padding: 8px 24px; background: var(--enamel); border-bottom: 1px solid var(--rule); }
+.line-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: var(--bar-h); box-sizing: border-box; padding: 8px 24px; background: var(--enamel); border-bottom: 1px solid var(--rule); }
 .line-bar .brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--porcelain); font-size: 15px; font-weight: 700; letter-spacing: .01em; direction: ltr; }
 .line-bar .brand img { width: 32px; height: 32px; border-radius: 8px; }
 .stations { --gap: 4px; position: relative; display: flex; flex: none; align-items: center; gap: var(--gap); }
 .stations::before { content: ""; position: absolute; inset-inline: 22px; top: 50%; height: 3px; margin-top: -1.5px; background: color-mix(in srgb, var(--porcelain) 22%, transparent); border-radius: 2px; }
-.stations a { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--porcelain-2); font-weight: 600; white-space: nowrap; border-radius: 999px; transition: color .15s, background-color .15s; }
+.stations a { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 9px; color: var(--porcelain-2); font-weight: 600; white-space: nowrap; border-radius: 999px; transition: color .15s, background-color .15s; }
 .stations a::before { content: ""; position: relative; z-index: 1; flex: none; width: 12px; height: 12px; box-sizing: border-box; background: var(--enamel); border: 3px solid color-mix(in srgb, var(--porcelain) 55%, transparent); border-radius: 50%; transition: border-color .15s, background-color .15s, box-shadow .25s; }
 .stations a span { position: relative; z-index: 1; padding: 0 4px; background: var(--enamel); }
 .stations a:hover { color: var(--porcelain); }
@@ -281,7 +281,8 @@ input, select, textarea { caret-color: var(--route-ap); }
 .lcu-status.live .dot { background: var(--route-heal); animation: pulse 1.6s ease-out infinite; }
 .lcu-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--route-heal) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
-@media (max-width: 1180px) { .lcu-status span { display: none; } .line-bar { gap: 18px; } .line-bar .brand .name { display: none; } }
+@media (max-width: 1320px) { .line-bar .brand .name { display: none; } }
+@media (max-width: 1180px) { .lcu-status span { display: none; } }
 
 /* Cooldown/cost per ability level (level 1 is the right-most column in RTL) */
 .ranks { margin: 6px 0 8px; font-size: 12.5px; color: var(--goldtxt); }
@@ -622,12 +623,14 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .tv-legend { display: flex; gap: 14px; font-size: 12px; color: var(--porcelain-2); }
 .tv-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 5px; border-radius: 50%; background: var(--rc); }
 #tv-q { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-.tv-list { display: grid; }
-.tv-ghead { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--porcelain-2); }
+.tv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; } /* owner 2026-12-02: cards side by side in ordered rows */
+.tv-ghead { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--porcelain-2); }
 .tv-ghead::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
-.tv-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 44px 72px; gap: 8px; align-items: center; min-height: 42px; padding: 2px 4px; border-bottom: 1px solid var(--rule); }
+.tv-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 44px; padding: 4px 6px 4px 8px; background: color-mix(in srgb, var(--rc, var(--silver)) 24%, var(--enamel)); border-radius: 8px; } /* owner «لونها»: rarity tint */
+.tv-row .tv-name { color: color-mix(in srgb, var(--rc, var(--silver)) 55%, var(--porcelain)); white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.tv-pair .c { color: color-mix(in srgb, var(--rc, var(--silver)) 55%, var(--porcelain)); }
 .tv-row.held { opacity: .45; }
-.tv-num { font-size: 18px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.tv-num { font-size: 17px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .tv-name { direction: ltr; text-align: left; font-family: Inter, Cairo, sans-serif; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tv-delta { direction: ltr; text-align: left; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tv-delta.up { color: var(--route-heal); } .tv-delta.down { color: var(--route-ad); }
