@@ -22,7 +22,6 @@ import { adviceNodes, AI_HINT, AI_LOADING, EXPERIMENTAL_TITLE, experimentalHint,
 import { RARITY_LABEL } from './augmentsView.js';
 import { byId, el, fitBar, getFlashKey, getNameLang, icon, isError, MODE_TITLE, pct, pills, shownName, stackInput, withTooltip, type Describable } from './dom.js';
 import { filterAugments, findOfferMatches } from './search.js';
-import { applyRandomTheme } from './theme.js';
 import { progressRequests } from './progressRequests.js';
 import { calculationNotes } from './calculationNotes.js';
 import { restorePicks } from './pickRestore.js';
@@ -38,7 +37,6 @@ import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
 const winAll = (a: { id: number; ids?: number[] }) => [a.id, ...(a.ids ?? [])].map((i) => AUGMENT_WINS[i]).find(Boolean);
 const winTag = (a: { id: number; ids?: number[] }) => { const w = winAll(a); return w ? [el('small', 'fit-win', `${w[0]}% فوز`)] : []; };
 
-applyRandomTheme(); // colours only: the overlay hides the background art
 const search = byId<HTMLInputElement>('ov-search');
 const list = byId('ov-list');
 const aiBar = byId('ov-ai-bar');

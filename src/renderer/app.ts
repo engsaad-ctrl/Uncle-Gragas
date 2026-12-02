@@ -11,9 +11,6 @@ import { itemsView } from './itemsView.js';
 import { profileView } from './profileView.js';
 import { tierListView } from './tierListView.js';
 import { hasTree, treeView } from './treeView.js';
-import { applyRandomTheme, nextTheme } from './theme.js';
-
-applyRandomTheme();
 
 const PAGE_MODES = ['ranked', 'flex', 'aram', 'mayhem', 'arena', 'urf', 'nexus'];
 const POSITIONS = ['top', 'jungle', 'mid', 'adc', 'support'];
@@ -28,7 +25,7 @@ function route() {
   nextPage();
   const token = ++renderId;
   const alive = () => token === renderId; // a newer route started: drop late results
-  const [, view = 'champions', id, mode, position] = location.hash.split('/');
+  const [, view = 'tree', id, mode, position] = location.hash.split('/'); // the tree is the main page (PRODUCT.md: the tree is the face)
   const tab = view === 'champion' ? 'champions' : view;
   for (const a of byId('menu').querySelectorAll('a')) a.classList.toggle('active', a.dataset.tab === tab);
   for (const b of byId('modes').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === getAppMode());
@@ -64,9 +61,6 @@ const section = (title: string, ...body: HTMLElement[]) => {
   s.append(el('h4', '', title), ...body);
   return s;
 };
-const bgButton = el('button', 'pill', 'تغيير الخلفية');
-bgButton.type = 'button';
-bgButton.addEventListener('click', () => nextTheme());
 // Auto-open the champion page during champ select (on by default).
 let autoOpen = true;
 try {
@@ -348,7 +342,6 @@ settings.append(
     }),
     el('p', 'hint', 'الأوصاف بالعربي دائماً.'),
   ),
-  section('الخلفية', bgButton, el('p', 'hint', 'تتغير الخلفية تلقائياً مع كل تشغيل.')),
 );
 const setSettingsOpen = (open: boolean) => {
   settings.hidden = !open;

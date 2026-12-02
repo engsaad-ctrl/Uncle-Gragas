@@ -3,7 +3,7 @@
 // of the tree grouped prismatic, gold, silver, event, each group by name, with the tree's score from 100 and how it moved on the last pick,
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, buildLine, championPairs, fitRaw, lineTitle, neededItems, popularLine, strongEdge, targetHints } from '../app/augmentTree.js';
+import { adaptItems, buildKind, buildLine, championPairs, fitOffer, fitRaw, lineTitle, neededItems, popularLine, strongEdge, targetHints, type CompactTree } from '../app/augmentTree.js';
 import { byId, isError, lcuNow, shownName } from './dom.js';
 import { findChampions } from './search.js';
 
@@ -12,6 +12,13 @@ const ORDER: Record<string, number> = { prismatic: 0, gold: 1, silver: 2, event:
 const GROUP: Record<string, string> = { prismatic: 'منشورية', gold: 'ذهبية', silver: 'فضية', event: 'أحداث' };
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 const magicItems = /Rabadon|Void Staff|Shadowflame|Nashor|Luden|Liandry|Zhonya|Stormsurge|Malignance|Blackfire|Rylai|Riftmaker|Lich Bane|Archangel|Banshee|Cryptbloom/;
+
+// Metro map (owner 2026-12-02 «خريطة المترو»): each build line is a route; its ink says the damage kind (AD scarlet, AP cobalt,
+// heal green, else amber tank/utility). The scores are the same fitRaw numbers; the map only draws them.
+const healItems = /Moonstone|Redemption|Ardent|Flowing Water|Helia|Dawncore|Mikael|Shurelya|Locket|Knight's Vow/;
+const routeInk = (items: string[]) => { const k = buildKind(items); if (k) return k; return items.filter((n) => healItems.test(n)).length >= 2 ? 'heal' : 'tank'; };
+const INK_AR: Record<string, string> = { ad: 'AD', ap: 'AP', heal: 'دعم', tank: 'تحمّل' };
+const STOPS = 7;
 
 /** True when the champion has an augment tree (the tree page can show it). */
 export const hasTree = (championId: number) => !!AUGMENT_TREES[String(championId)];
@@ -33,16 +40,26 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
   let champ = championId && AUGMENT_TREES[String(championId)] ? championId : fromGame && AUGMENT_TREES[String(fromGame)] ? fromGame : list[0]?.id;
   let held: number[] = [], last = new Map<number, number>(), query = '';
 
-  root.innerHTML = `<div class="tv" dir="rtl">
-    <div class="view-head"><div class="title"><h1>شجرة التعزيزات</h1></div>
-      <p class="sub">خذ بطاقات وشاهد درجة كل بطاقة تتغير. الرقم درجة الشجرة من 100، وليس احتمال فوز.</p></div>
-    <div class="panel tv-bar"><label for="tv-champ">البطل</label><input id="tv-cq" type="search" placeholder="ابحث عن بطل، مثل Ahri أو أهري" aria-label="ابحث عن بطل"><select id="tv-champ">${list.map(option).join('')}</select>
-      <button id="tv-reset" type="button" class="pill">ابدأ من جديد</button><div class="tv-held" id="tv-held"></div></div>
-    <section class="panel" id="tv-build"></section>
-    <section class="panel"><h2 id="tv-title">كل البطاقات</h2>
-      <div class="tv-legend"><span class="r-prismatic">منشورية</span><span class="r-gold">ذهبية</span><span class="r-silver">فضية</span></div>
-      <input id="tv-q" type="search" placeholder="ابحث باسم البطاقة، مثل Eureka"><div class="tv-list" id="tv-list"></div></section>
-    <section class="panel"><h2>أزواج محتملة</h2><div id="tv-pairs"></div></section></div>`;
+  root.innerHTML = `<div class="tv metro" dir="rtl">
+    <div class="tv-bar">
+      <div class="tv-pick"><label for="tv-cq">البطل</label><input id="tv-cq" type="search" placeholder="ابحث: Ahri أو أهري" aria-label="ابحث عن بطل"><select id="tv-champ" aria-label="البطل">${list.map(option).join('')}</select></div>
+      <div class="tv-trip"><span class="tv-trip-label">محطاتك</span><div class="tv-held" id="tv-held"></div><button id="tv-reset" type="button" class="tv-ghost">ابدأ من جديد</button></div>
+    </div>
+    <div class="tv-stage">
+      <section class="tv-map" aria-labelledby="tv-map-h">
+        <div class="tv-map-head"><h1 id="tv-map-h">خريطة الشجرة</h1><p class="sub">اضغط محطة لتأخذها. الرقم من 100، وليس نسبة فوز.</p></div>
+        <div class="tv-routes" id="tv-map"></div>
+        <div class="tv-key" aria-hidden="true"><span class="k passed"><i></i>مأخوذة</span><span class="k next"><i></i>التالية</span><span class="k xchg"><i></i>تقاطع</span></div>
+      </section>
+      <aside class="tv-next" aria-labelledby="tv-next-h"><h2 id="tv-next-h">المحطة التالية</h2><ol id="tv-next"></ol></aside>
+    </div>
+    <section class="tv-build" id="tv-build"></section>
+    <div class="tv-lower">
+      <section class="tv-table"><div class="tv-table-head"><h2 id="tv-title">كل البطاقات</h2>
+        <div class="tv-legend"><span class="r-prismatic">منشورية</span><span class="r-gold">ذهبية</span><span class="r-silver">فضية</span></div></div>
+        <input id="tv-q" type="search" placeholder="ابحث باسم البطاقة، مثل Eureka" aria-label="ابحث باسم البطاقة"><div class="tv-list" id="tv-list"></div></section>
+      <section class="tv-pairs"><h2>أزواج محتملة</h2><div id="tv-pairs"></div></section>
+    </div></div>`;
   const sel = byId<HTMLSelectElement>('tv-champ');
   if (champ !== undefined) sel.value = String(champ);
 
@@ -54,7 +71,8 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const rows = ids.map((id) => ({ id, fit: fitRaw(tree, id, held) }))
       .sort((a, b) => (ORDER[card.get(a.id)?.rarity ?? ''] ?? 4) - (ORDER[card.get(b.id)?.rarity ?? ''] ?? 4) || nameOf(a.id).localeCompare(nameOf(b.id)));
     byId('tv-title').textContent = `كل البطاقات (${ids.length})`;
-    byId('tv-held').innerHTML = held.length ? held.map((id) => `<span class="tv-chip${rc(id)}">${esc(nameOf(id))}<button type="button" data-drop="${id}" aria-label="أزل">×</button></span>`).join('') : '<span class="muted">لم تأخذ بطاقة بعد</span>';
+    byId('tv-held').innerHTML = held.length ? held.map((id) => `<span class="tv-chip${rc(id)}">${esc(nameOf(id))}<button type="button" data-drop="${id}" aria-label="أزل ${esc(nameOf(id))}">×</button></span>`).join('') : '<span class="muted">لم تأخذ بطاقة بعد</span>';
+    drawMap(tree, rows);
     const q = query.trim().toLowerCase();
     let group = '';
     byId('tv-list').innerHTML = rows.filter((r) => !q || nameOf(r.id).toLowerCase().includes(q)).map((r) => {
@@ -62,7 +80,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
       const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before, isHeld = held.includes(r.id);
       return `${head}<div class="tv-row${rc(r.id)}${isHeld ? ' held' : ''}"><div class="tv-num">${Math.max(0, Math.min(100, r.fit))}</div><div class="tv-name">${esc(nameOf(r.id))}</div>
         <div class="tv-delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '') + d : ''}</div>
-        <button type="button" class="pill tv-take" data-take="${r.id}" ${isHeld || held.length >= MAX_HELD ? 'disabled' : ''}>${isHeld ? 'مأخوذة' : 'خذ'}</button></div>`;
+        <button type="button" class="tv-take" data-take="${r.id}" ${isHeld || held.length >= MAX_HELD ? 'disabled' : ''}>${isHeld ? 'مأخوذة' : 'خذ'}</button></div>`;
     }).join('');
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards leads; the line most players build follows when it differs.
     const line = buildLine(tree, held), popular = popularLine(tree, held), edge = strongEdge(tree, held);
@@ -71,7 +89,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const built = line ? adaptItems(items, { damage: items.filter((n) => magicItems.test(n)).length >= 3 ? 'magic' : 'physical', frontline: false }, undefined, neededItems(held.map((id) => ({ ids: [id], name: nameOf(id) })))) : { items: [], swaps: [] };
     const swapped = new Set(built.swaps.map((s) => s.in));
     const hints = targetHints(tree, champ, held, []);
-    byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line">${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
+    byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line ink-${routeInk(line.items)}"><i class="tv-bullet"></i>${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
       <div class="muted small">${other ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.'}</div>
       <div class="tv-items">${built.items.map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
@@ -81,6 +99,42 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
       ${hints.map((h) => `<div class="tv-target">زوج الهدف (${esc(h.line)}): ${h.state === 'aim' ? `${esc(nameOf(h.a))} ثم ${esc(nameOf(h.b))}` : `أكمل بـ ${esc(nameOf(h.missing[0]))}`}<br><span class="muted small">${esc(h.why)}</span></div>`).join('')}` : '';
     const pairs = championPairs(champ, held, []);
     byId('tv-pairs').innerHTML = pairs.length ? pairs.map((p) => `<div class="tv-pair"><span><span class="c${rc(p.a)}">${esc(nameOf(p.a))}</span> + <span class="c${rc(p.b)}">${esc(nameOf(p.b))}</span></span><span class="tv-tag">${p.state === 'done' ? 'اكتمل' : p.state === 'half' ? 'تملك واحدة' : ''}</span></div>`).join('') : '<span class="muted">لا أزواج مقيسة لهذا البطل</span>';
+  };
+  // The map: one route per build line; its stations are the cards held on it (passed), then its best cards by the same score.
+  const drawMap = (tree: CompactTree, rows: { id: number; fit: number }[]) => {
+    const fit = new Map(rows.map((r) => [r.id, r.fit]));
+    const linesOf = (id: number) => tree.a[id]?.[2] ?? [];
+    const followed = buildLine(tree, held), fIdx = followed ? tree.lines.findIndex((l) => l[0] === followed.name) : -1;
+    const full = held.length >= MAX_HELD;
+    const score = (id: number) => Math.max(0, Math.min(100, fit.get(id) ?? 0));
+    byId('tv-map').innerHTML = tree.lines.map(([name, , items], l) => {
+      const on = rows.filter((r) => linesOf(r.id).includes(l));
+      const passed = held.filter((h) => linesOf(h).includes(l));
+      const ahead = on.filter((r) => !held.includes(r.id)).sort((a, b) => b.fit - a.fit).map((r) => r.id);
+      const stops = [...passed, ...ahead].slice(0, Math.max(STOPS, passed.length + 2));
+      const nextId = l === fIdx ? ahead[0] : undefined;
+      const ink = routeInk(items);
+      const stations = stops.map((id) => {
+        const isHeld = held.includes(id), cls = [isHeld ? 'passed' : '', id === nextId ? 'next' : '', linesOf(id).length > 1 ? 'xchg' : ''].filter(Boolean).join(' ');
+        const label = `${nameOf(id)}، الدرجة ${score(id)}${isHeld ? '، مأخوذة' : ''}`;
+        return `<li class="stop ${cls}"><button type="button" data-take="${id}" ${isHeld || full ? 'disabled' : ''} aria-label="${esc(label)}">
+          <i class="ring"></i><b class="stop-name">${esc(nameOf(id))}</b><span class="stop-num">${score(id)}</span></button></li>`;
+      }).join('');
+      return `<div class="route ink-${ink}${fIdx < 0 || l === fIdx ? ' on' : ' dim'}"><div class="route-label"><i class="tv-bullet"></i><b>${esc(name)}</b><small>${INK_AR[ink]}${l === fIdx ? ' · خطك' : ''}</small></div>
+        <ol class="route-track">${stations}</ol></div>`;
+    }).join('');
+    // The "next stop" board: the three best cards not taken, each with one reason from the same scoring code.
+    const top = rows.filter((r) => !held.includes(r.id)).sort((a, b) => b.fit - a.fit).slice(0, 3);
+    const why = new Map(fitOffer(tree, top.map((r) => r.id), held).map((f) => [f.id, f.because[0] ?? f.why ?? '']));
+    byId('tv-next').innerHTML = top.map((r, i) => {
+      const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before;
+      const inks = [...new Set(linesOf(r.id).map((l) => routeInk(tree.lines[l]?.[2] ?? [])))];
+      return `<li class="board${rc(r.id)}"><span class="board-n">${i + 1}</span><div class="board-main"><b class="board-name">${esc(nameOf(r.id))}</b>
+        <span class="board-inks">${inks.map((k) => `<i class="tv-bullet ink-${k}" title="${INK_AR[k]}"></i>`).join('')}</span>
+        ${why.get(r.id) ? `<p class="board-why">${esc(why.get(r.id))}</p>` : ''}</div>
+        <div class="board-side"><span class="board-num">${score(r.id)}</span><span class="tv-delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '') + d : ''}</span>
+        <button type="button" class="tv-take" data-take="${r.id}" ${full ? 'disabled' : ''}>خذ</button></div></li>`;
+    }).join('') || '<li class="muted">أخذت كل البطاقات</li>';
   };
   const snapshot = () => { if (champ === undefined) return; const tree = AUGMENT_TREES[String(champ)]; last = new Map(Object.keys(tree.a).map(Number).map((x) => [x, fitRaw(tree, x, held)])); };
   root.addEventListener('click', (e) => {
