@@ -6,6 +6,7 @@ import { ALLY_CARDS } from '../ai/allyCardData.js';
 import { ABILITY_FIT, AUGMENT_CRIT, AUGMENT_TREES, CHOSEN_ABILITY, ITEM_CRIT, ITEM_GROUPS, ITEM_KIND, CARD_KIND, MANA_CARDS, CRIT_SCALE } from '../ai/augmentTreesData.js';
 import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
 import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
+import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
 // Percentages are fit percentages over the offered cards (softmax), not win chances.
@@ -156,6 +157,18 @@ export function buildKind(items: string[]): 'ap' | 'ad' | null {
   return ap >= 3 && ad <= 1 ? 'ap' : ad >= 3 && ap <= 1 ? 'ad' : null;
 }
 
+/** Owner 2026-12-03 «الاعتماد اكثر على التعزيزات وتقليل نقاط الشخصية»: a champion-free augment part added to the fit. strength: weight of the
+ *  card's own win points (CARD_STRENGTH); link: weight of its links in win points with each held card (AUG_LINKS), so a held Jeweled Gauntlet
+ *  raises its partners on any champion. Values chosen in knowledge/aug-item-trial-2026-12-03/aug-weight-calibrate.mjs (mutable for that). */
+export const AUG_WEIGHTS = { strength: 4, link: 2 };
+/** Points the champion-free part gives an offered card, and the held cards it links to. */
+export function augmentPart(id: number, held: number[]): { strength: number; link: number; linked: number[] } {
+  const strength = AUG_WEIGHTS.strength * (CARD_STRENGTH[String(id)] ?? 0);
+  // one entry per partner card with all its twin ids, so holding two twins of one partner counts it once
+  const linked = (AUG_LINKS[String(id)] ?? []).flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
+  return { strength, link: AUG_WEIGHTS.link * linked.reduce((s, [, v]) => s + v, 0), linked: linked.map(([h]) => h) };
+}
+
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
   const followed = held.length ? buildLine(tree, held) : undefined;
   const lineItems = followed?.items ?? [];
@@ -189,8 +202,10 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     // T346: a card of the followed line is never wrong-kind (Jeweled Gauntlet in Miss Fortune's AP line); the T340 on-hit exemption stays.
     const ck = cardKind(id), wrongKind = !!kindNow && !!ck && ck !== kindNow && !inFollowed(id) && !(kindNow === 'ap' && onHitFits(lineItems, id)), noMana = !!tree.nm && manaCards.has(id), noCrit = have === 0 && critScale.has(id), noCond = !!tree.nc?.includes(id);
     const dest = id === WEAPON_OF_DESTINY ? destiny : { step: 0 };
+    const aug = augmentPart(id, held);
+    const augWhy = [...(aug.link > 0 ? ['يرتبط بتعزيز عندك: من أخذهما معًا فاز أكثر في المتوسط.'] : []), ...(aug.strength >= 4 ? ['يفوز أكثر من غيره في المتوسط عبر الأبطال.'] : aug.strength <= -4 ? ['يفوز أقل من غيره في المتوسط عبر الأبطال.'] : [])];
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
-    return { id, base, fit: base + line + off + after + dest.step + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    return { id, base, fit: base + line + off + after + dest.step + aug.strength + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));

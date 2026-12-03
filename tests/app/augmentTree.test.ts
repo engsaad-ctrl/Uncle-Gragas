@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree } from '../../src/app/augmentTree.js';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, AUG_WEIGHTS, augmentPart, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree } from '../../src/app/augmentTree.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
+import { AUG_LINKS, CARD_STRENGTH } from '../../src/ai/augmentWeightData.js';
 
 const tree: CompactTree = {
   lines: [['Burn', 'burns tick', ['Liandry']], ['Crit', 'abilities crit', ['IE']]],
   a: { 1: [50, 'a', [0]], 2: [50, 'b', [0]], 3: [50, 'c', [1]], 4: [50, 'd', [0]], 5: [60, 'e', []] },
   after: [[5, 3, 20, 'combo']],
 };
+
+// The champion-free augment part (AUG_WEIGHTS) is off here so each step below is measured alone; its own tests set the weights.
+const SHIPPED = { ...AUG_WEIGHTS };
+beforeEach(() => { Object.assign(AUG_WEIGHTS, { strength: 0, link: 0 }); });
+afterAll(() => { Object.assign(AUG_WEIGHTS, SHIPPED); });
 
 describe('augment tree fit', () => {
   it('equal cards share the offer equally before any pick', () => {
@@ -51,6 +57,42 @@ describe('augment tree fit', () => {
   it('heldLine names the line most held cards point to', () => {
     expect(heldLine(tree, [])).toBeUndefined();
     expect(heldLine(tree, [1, 4, 3])?.name).toBe('Burn');
+  });
+});
+
+describe('champion-free augment part', () => {
+  const linked = Object.entries(AUG_LINKS).find(([, l]) => l.length)!, id = Number(linked[0]), [[partner], pts] = linked[1][0];
+  const fitWith = (w: { strength: number; link: number }, held: number[]) => { const keep = { ...AUG_WEIGHTS }; Object.assign(AUG_WEIGHTS, w); try { return fitOffer(tree, [id], held)[0]; } finally { Object.assign(AUG_WEIGHTS, keep); } };
+  it('adds nothing with zero weights', () => {
+    expect(fitWith({ strength: 0, link: 0 }, [partner]).fit).toBe(fitOffer(tree, [id], [partner])[0].fit);
+  });
+  it('a held partner raises the card by its link points times the weight, on any champion, and says why', () => {
+    const off = fitWith({ strength: 0, link: 0 }, [partner]), on = fitWith({ strength: 0, link: 2 }, [partner]);
+    expect(on.fit - off.fit).toBeCloseTo(2 * pts, 6);
+    expect(on.because.some((b) => b.includes('يرتبط'))).toBe(true);
+    expect(fitWith({ strength: 0, link: 2 }, []).fit).toBe(fitWith({ strength: 0, link: 0 }, []).fit);
+  });
+  it('the card strength moves the fit by its points times the weight', () => {
+    expect(fitWith({ strength: 1, link: 0 }, []).fit - fitWith({ strength: 0, link: 0 }, []).fit).toBeCloseTo(CARD_STRENGTH[String(id)] ?? 0, 6);
+    expect(augmentPart(id, [partner]).linked).toEqual([partner]);
+  });
+  it('a partner held as two twin ids counts once, and an unrelated held card adds nothing', () => {
+    const [twinId, [[a, b], v]] = Object.entries(AUG_LINKS).flatMap(([k, l]) => l.filter(([ids]) => ids.length > 1).map((e) => [k, e] as const))[0]!;
+    Object.assign(AUG_WEIGHTS, { strength: 0, link: 1 });
+    expect(augmentPart(Number(twinId), [a, b]).link).toBeCloseTo(v, 6);
+    expect(augmentPart(Number(twinId), [-1]).link).toBe(0);
+  });
+  it('with the shipped weights: strong and weak cards say so in plain terms, and the offer shares stay sane', () => {
+    Object.assign(AUG_WEIGHTS, SHIPPED);
+    const byS = Object.entries(CARD_STRENGTH).sort((x, y) => y[1] - x[1]), strong = Number(byS[0][0]), weak = Number(byS[byS.length - 1][0]);
+    expect(SHIPPED.strength * CARD_STRENGTH[String(strong)]).toBeGreaterThanOrEqual(4);
+    expect(SHIPPED.strength * CARD_STRENGTH[String(weak)]).toBeLessThanOrEqual(-4);
+    const rows = fitOffer(tree, [strong, weak, id], []);
+    expect(rows.find((r) => r.id === strong)!.because).toContain('يفوز أكثر من غيره في المتوسط عبر الأبطال.');
+    expect(rows.find((r) => r.id === weak)!.because).toContain('يفوز أقل من غيره في المتوسط عبر الأبطال.');
+    expect(rows[0].id).not.toBe(weak);
+    for (const r of rows) expect(Number.isFinite(r.pct)).toBe(true);
+    expect(Math.abs(rows.reduce((s, r) => s + r.pct, 0) - 100)).toBeLessThanOrEqual(2);
   });
 });
 
