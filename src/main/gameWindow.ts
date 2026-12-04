@@ -13,10 +13,16 @@ export interface Rect {
 const SCRIPT = `
 $p = Get-Process 'League of Legends' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $p) { exit }
-Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public struct R{public int L,T,E,B;}public class U{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);}'
-$r = New-Object R
-[void][U]::GetWindowRect($p.MainWindowHandle, [ref]$r)
-"$($r.L) $($r.T) $($r.E) $($r.B)"
+Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public struct R{public int L,T,E,B;}public class U{[DllImport("user32.dll")]public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern int MapWindowPoints(IntPtr from,IntPtr to,ref R r,uint count);}'
+$previous = [U]::SetThreadDpiAwarenessContext([IntPtr](-4))
+try {
+  $r = New-Object R
+  if (-not [U]::GetClientRect($p.MainWindowHandle, [ref]$r)) { exit }
+  [void][U]::MapWindowPoints($p.MainWindowHandle, [IntPtr]::Zero, [ref]$r, 2)
+  "$($r.L) $($r.T) $($r.E) $($r.B)"
+} finally {
+  if ($previous -ne [IntPtr]::Zero) { [void][U]::SetThreadDpiAwarenessContext($previous) }
+}
 `;
 
 /** "left top right bottom"; null for anything else, or a window with no size (minimised, still opening). */

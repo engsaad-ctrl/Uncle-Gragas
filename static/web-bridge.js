@@ -37,7 +37,17 @@ if (!window.lolh) {
     offerLog: fail('offers:log'),
     experimentalBuild: fail('build:experimental'),
     hideOverlay: async () => undefined,
-    setOverlayLarge: async () => undefined,
+    // T403: the phone page has no small button; it is the browser's own page.
+    setOverlayMini: async () => undefined,
+    onOverlayMini: () => undefined,
+    onOverlayPicks: () => undefined,
+    warmCards: async () => undefined,
+    readCards: async () => ({ error: 'قراءة البطاقات من نافذة F7 في الكمبيوتر فقط' }),
+    readCardsMini: async () => ({ error: 'قراءة البطاقات من نافذة F7 في الكمبيوتر فقط' }),
+    cardRound: async () => null,
+    pickCard: async () => ({ error: 'قراءة البطاقات من نافذة F7 في الكمبيوتر فقط' }),
+    onCardRound: () => undefined,
+    onCardSaved: () => undefined,
     // Coming back to the page is the phone's F7 press: read the current champion again.
     onOverlayShow: (callback) => document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && callback()),
     // No push to the phone: it reads the champion, mode and match every 10 s while the page is visible (T037).

@@ -49,7 +49,11 @@ export interface TreeFit {
   because: string[];
   /** Names of the build lines this card serves. */
   lines: string[];
+  /** T404 (owner 2026-12-04 «اضف نقاط التوفق والعقوبات بالنقص»): the fit as its terms, the tree's base first; zero terms left out. Their sum is `fit`. */
+  parts: FitPart[];
 }
+/** One term of a card's fit: its points (negative = a penalty) and what it is, in Arabic. */
+export interface FitPart { n: number; t: string }
 
 /** The enemy team as the tree reads it (owner 2026-11-27 «قواعد من النص بوزن صغير»): how many of the five are frontline tanks and how many
  *  rely on crowd control, from their kits. */
@@ -243,7 +247,16 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const cs = CARD_STRENGTH[String(id)] ?? 0;
     const augWhy = [...(aug.link > 0 ? ['يرتبط بتعزيز عندك: من أخذهما معًا فاز أكثر في المتوسط.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['يفوز أكثر من غيره في المتوسط عبر الأبطال.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['يفوز أقل من غيره في المتوسط عبر الأبطال.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
-    return { id, base, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : []), ...siteWhy], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    const parts: FitPart[] = [
+      { n: base, t: row ? 'أساس الشجرة لبطلك' : 'ليست في شجرة بطلك (محايد)' },
+      { n: line, t: 'يكمل خطاً بدأته' }, { n: off, t: 'خارج الخط الذي بدأته' }, { n: after, t: 'مع ما اخترته' },
+      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' },
+      { n: ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0), t: 'تشكيلة الفريقين' }, { n: STAT_STEP * shared.length, t: 'يجمع الإحصائية نفسها مع ما عندك' },
+      { n: -cap, t: 'ضربة حرجة فوق 100% تضيع' }, { n: shift, t: 'المهارة المختارة على البطاقة' },
+      { n: wrongKind ? -KIND_STEP * kindSteps : 0, t: 'نوع ضرر لا يناسب بلدك' }, { n: noMana ? -NO_MANA_STEP : 0, t: 'بطلك بلا مانا' },
+      { n: noCrit ? -NO_CRIT_STEP : 0, t: 'بلا ضربة حرجة تكبر معها' }, { n: noCond ? -NO_COND_STEP : 0, t: 'شرطها لا تحققه مهارات بطلك' },
+    ].filter((x, i) => i === 0 || x.n !== 0);
+    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : []), ...siteWhy], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -253,6 +266,18 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
   return rows.sort((x, y) => y.fit - x.fit);
 }
 
+/** T404: the parts as whole points that add up to the shown 0-100 fit: each rounded, the rounding left over given to the parts with the
+ *  largest remainders (so no part moves by more than 1), then the 0-100 limit as its own line when it cut the sum. */
+export function shownParts(parts: readonly FitPart[]): { parts: FitPart[]; total: number } {
+  const raw = parts.reduce((s, p) => s + p.n, 0), want = Math.round(raw);
+  const out = parts.map((p) => ({ ...p, n: Math.floor(p.n) }));
+  const order = parts.map((p, i) => ({ i, r: p.n - Math.floor(p.n) })).sort((a, b) => b.r - a.r);
+  for (let k = 0, left = want - out.reduce((s, p) => s + p.n, 0); k < order.length && left > 0; k++, left--) out[order[k].i].n++;
+  const kept = out.filter((p, i) => i === 0 || p.n !== 0);
+  const total = Math.max(0, Math.min(100, want));
+  if (total !== want) kept.push({ n: total - want, t: 'الرقم محصور بين 0 و100' });
+  return { parts: kept, total };
+}
 /** The champion's tree, only in Mayhem: Arena and the other modes keep their own order (T261 review). */
 export const treeFor = (trees: TreeBundle, mode: string | null | undefined, champion: number | undefined) => (mode === 'mayhem' && champion !== undefined ? trees[String(champion)] : undefined);
 

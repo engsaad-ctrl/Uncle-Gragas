@@ -34,7 +34,26 @@ declare global {
       profile(puuid?: string): Promise<Reply<ProfilePage>>;
       overlayData(): Promise<Reply<OverlayData>>;
       hideOverlay(): Promise<void>;
-      setOverlayLarge(on: boolean): Promise<void>;
+      /** T403: F7 as a small data-free button (true) or its window (false). */
+      setOverlayMini(on: boolean): Promise<void>;
+      /** Main says when F7 became the small button or its window (F7 key, the button, the window's ⤡). */
+      onOverlayMini(callback: (on: boolean) => void): void;
+      /** T404 mini read: a card marked from the app's cards page (the pick log as main holds it after the mark). */
+      onOverlayPicks(callback: (snap: PickSnapshot) => void): void;
+      /** T404: opens Windows' text reader ahead of the first card read. */
+      warmCards(): Promise<void>;
+      /** T404: the words on a screenshot of the game's screen, cut to the cards' band. */
+      readCards(): Promise<Reply<import('../main/cardReader.js').CardRead>>;
+      /** T404 mini read: the small button over the game reads the cards; main adds them to the round and sends the round to the app. */
+      readCardsMini(): Promise<Reply<{ read: number; fresh: number; total: number; ms: number }>>;
+      /** The round of read cards for the running match and champion, or null. */
+      cardRound(): Promise<import('../app/cardRound.js').CardRound | null>;
+      /** He picked: the round is over. */
+      /** «اخترتها» on the cards page: main marks the card and saves the round, only for the round state `rev` names. */
+      pickCard(rev: number | undefined, id: number, fit: { id: number; pct: number }[], logVersion: number | null): Promise<Reply<{ saved: boolean; retrying: boolean; key: string }>>;
+      onCardRound(callback: (round: import('../app/cardRound.js').CardRound | null) => void): void;
+      /** The end of a round save that was still being retried when «اخترتها» answered. */
+      onCardSaved(callback: (note: { key: string; picked?: number; saved: boolean }) => void): void;
       aiBuild(championId: number, augmentIds: number[]): Promise<Reply<Advice>>;
       /** The last augments asked about (app or F7), so F7 can open on them. */
       lastAiPicks(): Promise<{ championId: number; augmentIds: number[] } | null>;
@@ -77,7 +96,7 @@ declare global {
       /** With wait, the log once marks still being recorded are in (after an F7 reload). */
       pickLog(game: number, championId: number, wait?: boolean): Promise<Reply<PickSnapshot | null>>;
       /** T308: one offered round and the card he took, saved by main for the running match (src/main/offerLog.ts). */
-      offerLog(entry: { game: number; championId: number; held: number[]; offered: number[]; picked: number; fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'> }): Promise<Reply<{ saved: boolean }>>;
+      offerLog(entry: { game: number; championId: number; held: number[]; offered: number[]; picked: number; fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'>; reads?: number[][] }): Promise<Reply<{ saved: boolean }>>;
       /** F7 on the phone: starts or stops the page; its link (with the access key) while on. */
       setWebPage(on: boolean): Promise<Reply<{ url: string | null }>>;
       /** Windows Firewall: replace any rule for this app (a block from a cancelled prompt, or one for private networks only) with an allow rule

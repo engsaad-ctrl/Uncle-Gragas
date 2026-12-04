@@ -4,6 +4,7 @@ import type { AppMode } from '../main/services.js';
 import type { UpdateStatus } from '../main/updater.js';
 import type { LanePosition, Position } from '../stats/opgg.js';
 import { augmentsView } from './augmentsView.js';
+import { cardsView, savedNote } from './cardsView.js';
 import { championsView } from './championsView.js';
 import { championView } from './championView.js';
 import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, getNameLang, isError, MODE_TITLE, PAGE_MODE, pills, setAppMode, setFlashKey, setLcu, setNameLang, toast, type Reply } from './dom.js';
@@ -35,6 +36,7 @@ function route() {
   else if (view === 'items') void itemsView(root, alive);
   else if (view === 'tierlist') void tierListView(root, alive, (POSITIONS.includes(id) ? id : 'all') as LanePosition | 'all');
   else if (view === 'profile') void profileView(root, alive, id || undefined);
+  else if (view === 'cards') void cardsView(root, alive);
   else if (view === 'tree') void treeView(root, alive, Number(id) > 0 ? Number(id) : undefined);
   else if (view === 'champion' && Number(id) > 0) {
     void championView(root, alive, Number(id), (PAGE_MODES.includes(mode) ? mode : PAGE_MODE[app]) as PageMode, (POSITIONS.includes(position) ? position : 'auto') as Position | 'auto');
@@ -441,6 +443,13 @@ async function onLcu(state: LcuState) {
 }
 window.lolh.onLcuState((s) => void onLcu(s));
 void window.lolh.lcuState().then(onLcu);
+
+// T404 mini read: a read on the small bar opens the cards page here (or redraws it with a reroll's new cards); a pick clears it.
+window.lolh.onCardRound((round) => {
+  if (location.hash.startsWith('#/cards')) route();
+  else if (round) location.hash = '#/cards';
+});
+window.lolh.onCardSaved((note) => toast([savedNote(note)]));
 
 window.addEventListener('hashchange', route);
 route();

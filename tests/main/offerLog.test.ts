@@ -62,12 +62,44 @@ describe('the offer log (T308)', () => {
   it('refuses a malformed offer instead of writing part of it', () => {
     const now = new Date();
     for (const [bad, why] of [
-      [entry({ offered: [A] }), /2 to 4/], [entry({ offered: [A, A, B] }), /2 to 4/], [entry({ offered: [A, B, C, 1004, 1005] }), /2 to 4/],
+      [entry({ offered: [A] }), /2 to 8/], [entry({ offered: [A, A, B] }), /2 to 8/], [entry({ offered: [A, B, C, 1004, 1005, 1006, 1007, 1008, 1009] }), /2 to 8/],
+      [entry({ reads: [[A, B], [H]] }), /bad reads/], [entry({ reads: [[A, B]] }), /bad reads/], [entry({ reads: [] }), /bad reads/], [entry({ reads: [[A, B], []] }), /bad reads/],
       [entry({ picked: H }), /not in the offer/], [entry({ held: [A] }), /already held/], [entry({ held: 'x' }), /bad held/],
       [entry({ fit: [{ id: A, pct: 50 }] }), /bad fit/], [entry({ fit: [{ id: A, pct: 50 }, { id: B, pct: 120 }, { id: C, pct: 1 }] }), /bad fit/],
       [entry({ keys: { [A]: 'R' } }), /bad keys/], [entry({ keys: { [H]: 'Q' } }), /bad keys/], [null, /bad entry/],
     ] as const) expect(() => parseOffer(bad, deps, now)).toThrow(why);
     expect(parseOffer(entry({ keys: { '1001.0': 'Q' } }), deps, now).keys).toEqual({ [A]: 'Q' });
+  });
+
+  it('T404 mini read: a reroll round keeps up to 8 offered cards and each read, in order', async () => {
+    const t = world();
+    expect(await t.log.record(entry({ offered: [A, B, C, 1004], fit: undefined, keys: undefined, reads: [[A, B, C], [A, 1004, C]] }))).toEqual({ saved: true });
+    expect(JSON.parse(t.w.lines[0]).reads).toEqual([[A, B, C], [A, 1004, C]]);
+  });
+
+  it('T404 mini read: a typed entry with the same cards does not stand in for a reader round (its reads are written)', async () => {
+    const t = world();
+    expect(await t.log.record(entry({ fit: undefined, keys: undefined }))).toEqual({ saved: true });
+    const reader = await t.log.check(entry({ fit: undefined, keys: undefined, reads: [[A, B, C]] }));
+    expect(await t.log.write(reader, 'mini:1')).toEqual({ saved: true });
+    expect(await t.log.write(reader, 'mini:1')).toEqual({ saved: false }); // the same round's retry is not written twice
+    expect(t.w.lines.map((l) => JSON.parse(l).reads)).toEqual([undefined, [[A, B, C]]]);
+  });
+
+  it('T404 mini read: an entry checked during the match is still written after the match ended (a retry)', async () => {
+    const t = world();
+    const e = await t.log.check(entry({ fit: undefined, keys: undefined, reads: [[A, B, C]] }));
+    t.w.active = false; t.w.fail = true;
+    await expect(t.log.write(e, 'mini:2')).rejects.toThrow('disk');
+    t.w.fail = false;
+    expect(await t.log.write(e, 'mini:2')).toEqual({ saved: true });
+    expect(JSON.parse(t.w.lines[0]).picked).toBe(B);
+  });
+
+  it('T404 mini read: a reader round with one card read is kept; a typed offer still needs two', async () => {
+    const t = world();
+    expect(await t.log.record(entry({ offered: [A], picked: A, fit: undefined, keys: undefined, reads: [[A]] }))).toEqual({ saved: true });
+    expect(() => parseOffer(entry({ offered: [A], picked: A, fit: undefined, keys: undefined }), deps, new Date())).toThrow(/2 to 8/);
   });
 
   it('a failed write can be retried, and writes never interleave', async () => {

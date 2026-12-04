@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, screen, type IpcMainInvokeEvent } from 'electron';
 import type { Server } from 'node:http';
 import { lanAddress, WEB_PORT, webServer, type Handler } from './webPage.js';
 import { readFile, writeFile } from 'node:fs/promises';
+import { renameSync, writeFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -16,13 +17,16 @@ import { enemiesInGame } from '../lcu/state.js';
 import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
-import { createOfferLog } from './offerLog.js';
+import { createOfferLog, type OfferEntry } from './offerLog.js';
 import { markableInMayhem } from '../texts/augments.js';
 import type { Position } from '../stats/opgg.js';
 import { errorLog } from './errorLog.js';
 import { gameWindowRect } from './gameWindow.js';
 import { shareGames } from '../lcu/shareGames.js';
 import { overlayWindow } from './overlay.js';
+import { cardReader } from './cardReader.js';
+import { matchCards, MAX_READ } from '../app/cardRead.js';
+import { addRead, type CardRound } from '../app/cardRound.js';
 import { appUpdater } from './updater.js';
 import { aiKeyStore } from './aiKey.js';
 import { geminiPost } from '../ai/advisor.js';
@@ -106,7 +110,8 @@ let shareOn = false;
 async function followGame() {
   for (let i = 0; i < 30 && lastPhase === 'InProgress'; i++) {
     const rect = await gameWindowRect();
-    if (rect) return overlay.setGame(rect);
+    if (lastPhase !== 'InProgress') return;
+    if (rect) return overlay.setGame(screen.screenToDipRect(null, rect));
     await new Promise((r) => setTimeout(r, 2000));
   }
 }
@@ -134,12 +139,16 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   if (matchEpoch.observe(state.phase, watcher.session)) live = { at: 0, snapshot: null };
   else if (state.phase !== 'InProgress') live = { at: 0, snapshot: null };
   lastPhase = state.phase;
-  if (started) void followGame();
+  if (started) {
+    if (overlayOn && (state.mode ?? lastPick?.mode) === 'mayhem') cards.warm();
+    void followGame();
+  }
   else if (state.phase !== 'InProgress') overlay.setGame(null);
   mainWindow?.webContents.send('lcu:state', state);
   // The open F7 page follows a new champion, mode or match without a reload (T037); level and items keep their own 10 s read.
   const now = overlayIdentity();
   if (now.key !== sentIdentity) { sentIdentity = now.key; overlay.notify(now.state); }
+  dropStaleRound();
 });
 handle('lcu:state', () => watcher.state);
 let sentIdentity = '';
@@ -173,7 +182,7 @@ handle('profile:get', (_e, puuid: unknown) =>
   }),
 );
 // Over-the-game window (F7): augments of the picked champion, ranked for Mayhem, all of them for Arena.
-const overlay = overlayWindow(root);
+const overlay = overlayWindow(root, app.getPath('userData'));
 const OVERLAY_KEY = 'F7';
 // The game's mode as the client reports it now (it keeps it during the match) wins over the one remembered at the pick.
 handle('overlay:data', () => reply(async () => {
@@ -182,7 +191,168 @@ handle('overlay:data', () => reply(async () => {
   return { ...data, game: matchEpoch.value, ...(player?.level === undefined ? {} : { live: { level: player.level, items: player.items, game: matchEpoch.value } }) };
 }));
 handle('overlay:hide', () => overlay.hide());
-handle('overlay:large', (_e, on: unknown) => overlay.setLarge(on === true));
+handle('overlay:mini', (_e, on: unknown) => overlay.setMini(on === true));
+// T404: the cards on offer read from a screenshot of the game's screen; the page matches the words to its champion's cards.
+const cards = cardReader();
+handle('cards:warm', () => cards.warm());
+handle('cards:read', () => reply(() => cards.read(overlay.gameRect(), (on) => overlay.veil(on))));
+app.on('will-quit', () => cards.close());
+// T404 mini read (owner 2026-12-04 «زر صغير اضغطه يقرا، تتغير معي صفحة التطبيق الاساسية واختار منها»): the small button over the game reads
+// the cards here, adds a reroll's new cards to the round (src/app/cardRound.ts), and the app's own window shows the round to pick from.
+// Codex review (mini read): reads and picks take turns (one lock), every published state gets a new stamp the pick must name, the
+// pick itself runs here against the pick log as it is now, and the round is dropped when the match or champion changes or the match ends.
+let cardRound: CardRound | undefined;
+let roundStamp = 0;
+let roundBusy: 'read' | 'pick' | undefined;
+const liveRound = () => {
+  const champion = lastPick?.championId, game = matchEpoch.value;
+  return cardRound && activeMayhem() && cardRound.game === game && cardRound.championId === champion ? cardRound : null;
+};
+/** True while the page shows the stored round (false while it is hidden by a lost client connection). */
+let roundShown = false;
+const publishRound = (round: CardRound | undefined) => {
+  cardRound = round && { ...round, rev: ++roundStamp };
+  roundShown = !!cardRound;
+  mainWindow?.webContents.send('cards:round', cardRound ?? null);
+};
+/** Called on every client state change: a round of another match or champion, or after the match, is gone from main and from the page.
+ *  A failed client poll reads as Disconnected: the round is kept but hidden from the page (no pick while it can't be checked), and shown
+ *  again, with a new stamp, once the same match and champion are back; it is dropped only on a confirmed change (Codex reviews 2 and 3). */
+const dropStaleRound = () => {
+  if (!cardRound) return;
+  if (watcher.state.phase === 'Disconnected') {
+    if (roundShown) { roundShown = false; mainWindow?.webContents.send('cards:round', null); }
+  } else if (!liveRound()) publishRound(undefined);
+  else if (!roundShown) publishRound(cardRound);
+};
+const heldNow = (game: number, champion: number) => {
+  try { return picks.get(game, champion)?.held.map((h) => h.id) ?? []; } catch { return []; } // no pick log yet: nothing held
+};
+const sameMatch = (game: number, champion: number) => activeMayhem() && lastPick?.championId === champion && matchEpoch.value === game;
+handle('cards:mini', () => reply(async () => {
+  if (roundBusy) throw new Error(roundBusy === 'read' ? 'جارٍ القراءة' : 'جارٍ تسجيل الاختيار');
+  const champion = lastPick?.championId, game = matchEpoch.value;
+  if (!activeMayhem() || champion === undefined || game === undefined) throw new Error('القراءة أثناء مباراة Mayhem فقط');
+  roundBusy = 'read';
+  retryUnsaved();
+  try {
+    const r = await cards.read(overlay.gameRect(), (on) => overlay.veil(on));
+    const data = await services.overlayData({ ...lastPick!, mode: watcher.state.mode ?? lastPick!.mode });
+    if (!sameMatch(game, champion) || data.champion?.id !== champion) throw new Error('تغيّرت المباراة أثناء القراءة');
+    const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).map((h) => h.id);
+    const next = addRead(liveRound() ?? undefined, game, champion, hits, heldNow(game, champion));
+    if (next.full) throw new Error('وصلت حد القراءات لهذا العرض: اختر بطاقة');
+    publishRound(next);
+    return { read: hits.length, fresh: next.fresh.length, total: next.ids.length, ms: r.ms.total };
+  } finally { roundBusy = undefined; }
+}));
+handle('cards:round', () => liveRound());
+/** The offer log for picked rounds (Codex reviews 3-6). Each pick's round is checked against the match once, given its own key (also
+ *  written in its offer-log line as `sub`), and kept in a small file beside the settings BEFORE the card is marked; it leaves that file
+ *  only once its line is in the offer log. Writes are tried again (3, 10, 30 s, then with every later read or pick, and after a restart),
+ *  and a kept round whose line is already in the offer log (the app closed between the two writes) is not written again. */
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const offerLogFile = join(dirname(services.mayhemFile), 'offer-log.jsonl');
+/** `marked`: the card's mark is in the pick log; only such rounds are written after a restart (Codex review 7). */
+type Kept = { entry: OfferEntry; picked: number; marked: boolean };
+const keptRounds = new Map<string, Kept>();
+const keptFile = join(app.getPath('userData'), 'offer-log-pending.json');
+/** The kept rounds to disk, replaced whole (a temporary file, then a rename), synchronously so a quit never cuts it short. */
+const persistKept = (): boolean => {
+  try {
+    writeFileSync(`${keptFile}.tmp`, JSON.stringify([...keptRounds].map(([key, k]) => [key, k.entry, k.picked, k.marked])), 'utf8');
+    renameSync(`${keptFile}.tmp`, keptFile);
+    return true;
+  } catch (e) { watcher.note(`offer log (mini read) pending file not written: ${errText(e)}`); return false; }
+};
+const keptLoaded = (async () => {
+  let text: string;
+  try { text = await readFile(keptFile, 'utf8'); } catch { return; } // none kept
+  const written = new Set<string>();
+  try {
+    for (const line of (await readFile(offerLogFile, 'utf8')).split('\n')) {
+      try { const sub = (JSON.parse(line) as { sub?: unknown }).sub; if (typeof sub === 'string') written.add(sub); } catch { /* not a line */ }
+    }
+  } catch { /* no offer log yet */ }
+  try {
+    for (const [key, entry, picked, marked] of JSON.parse(text) as [unknown, OfferEntry, unknown, unknown][]) {
+      // A round kept before its mark finished (the app closed during it) is not a pick: dropped.
+      if (marked === true && typeof key === 'string' && key.startsWith('mini:') && !written.has(key) && entry && typeof entry === 'object' && entry.sub === key && typeof picked === 'number') keptRounds.set(key, { entry, picked, marked: true });
+    }
+  } catch { /* unreadable: nothing kept */ }
+  persistKept();
+})();
+// Kept rounds from the last run are written at start, not only with the next read or pick (Codex review 7), once the app's window has
+// loaded, so its «saved» note has a page to reach (Codex review 8). The pending file never shipped in an older form: no old rows to read.
+void app.whenReady().then(() => keptLoaded).then(() => {
+  const wc = mainWindow?.webContents;
+  if (wc && wc.isLoading()) wc.once('did-finish-load', retryUnsaved);
+  else setTimeout(retryUnsaved, 3_000);
+});
+/** One kept round to the offer log; true once its line is there (a write of the same key already done counts). */
+const saveKept = (key: string, waits = [3_000, 10_000, 30_000]): Promise<boolean> => {
+  const kept = keptRounds.get(key);
+  if (!kept) return Promise.resolve(true);
+  return offers.write(kept.entry, key).then(() => { keptRounds.delete(key); persistKept(); return true; }, (e: unknown) => {
+    watcher.note(`offer log (mini read) not saved: ${errText(e)}`);
+    if (!waits.length) return false;
+    return new Promise<boolean>((r) => setTimeout(() => r(saveKept(key, waits.slice(1))), waits[0]));
+  });
+};
+/** One more try for each kept round; a success is told to the page with its card (Codex review 5). */
+const retryUnsaved = () => void keptLoaded.then(() => {
+  for (const key of [...keptRounds.keys()]) {
+    if (!keptRounds.get(key)?.marked) continue; // a pick still being marked: its own save follows the mark
+    const picked = keptRounds.get(key)?.picked;
+    void saveKept(key, []).then((ok) => { if (ok) mainWindow?.webContents.send('cards:saved', { key, picked, saved: true }); });
+  }
+});
+/** The pick log as main holds it now; null when there is none yet. */
+const logNow = (game: number, champion: number) => { try { return picks.get(game, champion); } catch { return null; } };
+/** «اخترتها» on the cards page: marks the card in the pick log, then saves the round to the offer log, then ends the round. */
+handle('cards:pick', (_e, rev: unknown, id: unknown, fit: unknown, logVersion: unknown) => reply(async () => {
+  if (roundBusy) throw new Error(roundBusy === 'read' ? 'جارٍ القراءة: أعد الضغط بعدها' : 'جارٍ تسجيل الاختيار');
+  const round = liveRound();
+  if (!round || round.rev !== rev || typeof id !== 'number' || !round.ids.includes(id)) throw new Error('تغيّرت البطاقات: اختر من الصفحة الحالية');
+  const { game, championId } = round;
+  // Codex review 2: a mark still being recorded, or any change to the log since the page was drawn (its numbers used the held cards
+  // then): the page is drawn again first.
+  const changed = () => { const s = logNow(game, championId); return (s?.pending ?? 0) > 0 || (s?.version ?? null) !== logVersion; };
+  const held = logNow(game, championId)?.held.map((h) => h.id) ?? [];
+  // A card of this round taken meanwhile (in F7): this round's offer is over; marking another card would be a second pick.
+  if (round.ids.some((c) => held.includes(c))) { publishRound(undefined); throw new Error('أخذت بطاقة من هذا العرض في F7: اقرأ العرض التالي'); }
+  if (changed()) { publishRound(round); throw new Error('تغيّرت بطاقاتك: راجع الأرقام واختر من جديد'); }
+  roundBusy = 'pick';
+  try {
+    retryUnsaved();
+    // The offer-log entry is checked against the match now, before the mark: if it can't be saved (the match's id not read yet), nothing
+    // is marked and the round stays, so the pick can be pressed again (Codex review 4).
+    const raw = { game, championId, held, offered: round.ids, picked: id, reads: round.reads, ...(Array.isArray(fit) && fit.length ? { fit } : {}) };
+    const checked = await offers.check(raw).catch((e: unknown) => { watcher.note(`offer log (mini read) refused: ${errText(e)}`); return null; });
+    if (!checked) throw new Error('تعذّر تجهيز حفظ العرض: أعد الضغط بعد لحظة');
+    await keptLoaded;
+    // Checked again after those waits, with no await between this check and the mark taking its place in the log's line.
+    if (liveRound()?.rev !== round.rev) throw new Error('تغيّرت البطاقات: اختر من الصفحة الحالية');
+    if (changed()) { publishRound(round); throw new Error('تغيّرت بطاقاتك: راجع الأرقام واختر من جديد'); }
+    // Its own key, unique across restarts; kept on disk before the mark (Codex review 6).
+    const key = `mini:${randomUUID()}`;
+    // If even that small file can't be written, nothing is marked: the round stays to be pressed again (Codex review 7).
+    keptRounds.set(key, { entry: { ...checked, sub: key }, picked: id, marked: false });
+    if (!persistKept()) { keptRounds.delete(key); throw new Error('تعذّر حفظ العرض على القرص: أعد الضغط'); }
+    let marked: Awaited<ReturnType<typeof picks.mark>>;
+    try { marked = await picks.mark(game, championId, id, true); } catch (e) { keptRounds.delete(key); persistKept(); throw e; }
+    overlay.picks(marked);
+    keptRounds.get(key)!.marked = true;
+    // The mark stands now; a passing write failure gets one more try (the append right below also ends it on success, Codex review 8).
+    if (!persistKept()) persistKept();
+    publishRound(undefined);
+    const save = saveKept(key);
+    const first = await Promise.race([save, new Promise<'later'>((r) => setTimeout(() => r('later'), 2_000))]);
+    // A save still running: its outcome reaches the page when it ends, with its key and card (Codex reviews 3-6).
+    if (first === 'later') void save.then((saved) => mainWindow?.webContents.send('cards:saved', { key, picked: id, saved }));
+    return { saved: first === true, retrying: first === 'later', key };
+  } finally { roundBusy = undefined; }
+}));
 // Mayhem build from Gemini, with the owner's key from settings.
 const aiKey = aiKeyStore(app.getPath('userData'));
 handle('ai:key:has', async () => (await aiKey.get().catch(() => null)) !== null);
@@ -267,7 +437,7 @@ handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => r
 // The game id: the epoch's, or read from the session now (the epoch only sees polls that changed the state, Codex review).
 const sessionGameId = () => { const id = (watcher.session as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId; return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined; };
 const offers = createOfferLog({
-  file: join(dirname(services.mayhemFile), 'offer-log.jsonl'), gameId: () => matchEpoch.gameId ?? sessionGameId(), epoch: () => matchEpoch.value,
+  file: offerLogFile, gameId: () => matchEpoch.gameId ?? sessionGameId(), epoch: () => matchEpoch.value,
   champion: () => lastPick?.championId, active: activeMayhem, knownAugment: async (id) => markableInMayhem((await services.augments()).augments, id),
 });
 handle('offers:log', (_e, entry: unknown) => reply(() => offers.record(entry)));
@@ -350,7 +520,15 @@ handle('overlay:enabled', (_e, on: unknown) => {
   overlayOn = on === true;
   globalShortcut.unregister(OVERLAY_KEY);
   // register() returns false when another app already holds the key
-  return on === true ? globalShortcut.register(OVERLAY_KEY, () => overlay.toggle()) : false;
+  return on === true ? globalShortcut.register(OVERLAY_KEY, () => {
+    overlay.toggle();
+    if (lastPhase === 'InProgress') {
+      const game = matchEpoch.value;
+      void gameWindowRect().then((rect) => {
+        if (rect && lastPhase === 'InProgress' && matchEpoch.value === game) overlay.setGame(screen.screenToDipRect(null, rect));
+      });
+    }
+  }) : false;
 });
 handle('share:enabled', (_e, on: unknown) => {
   shareOn = on === true;

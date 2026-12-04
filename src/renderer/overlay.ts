@@ -29,11 +29,13 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
-import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, isChosenAbility, lineTitle, popularLine, strongEdge, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularLine, strongEdge, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
+import { matchCards, MAX_READ } from '../app/cardRead.js';
+import { cardReadAction, orFallback, readCardsReply } from './cardReaderView.js';
 // Owner 2026-11-27 «نسبة الفوز للتعزيز بشكل عام»: the augment's win rate over every champion in our games, beside the fit bar.
 const winAll = (a: { id: number; ids?: number[] }) => [a.id, ...(a.ids ?? [])].map((i) => AUGMENT_WINS[i]).find(Boolean);
 const winTag = (a: { id: number; ids?: number[] }) => { const w = winAll(a); return w ? [el('small', 'fit-win', `${w[0]}% فوز`)] : []; };
@@ -509,8 +511,9 @@ const ic = (x: Describable) => withTooltip(icon(x.iconUrl, 'ic'), x);
 /** The cards the player typed in for this round. */
 const offer = new Set<number>();
 let comparePartialOffer = false;
-/** T196d: some maps offer four cards a round (creator VODs, 2026-11-21); three is still the usual round. */
-const MAX_OFFER = 4;
+/** T196d: some maps offer four cards a round (creator VODs, 2026-11-21); three is still the usual round.
+ *  T404 (owner 2026-12-04 «يحتوي على 8 خانات»): the card reader fills up to eight. */
+const MAX_OFFER = MAX_READ;
 /** T053: the example scenario's distance; the player can change it in the card's details. A display input only: no value or ranking reads it. */
 let rangeDistance: number = RANGE_SCENARIO.distance;
 
@@ -614,8 +617,109 @@ function saveOffer(round: OfferRound | undefined) {
   try { void window.lolh.offerLog(round).catch(() => undefined); } catch { /* the phone page or a closed bridge: nothing to save */ }
 }
 
+/** He took this card from the offer: the round is saved and the offer cleared. */
+function chooseOffered(pickedId: number) {
+  const round = offerRound(pickedId);
+  for (const id of offer) if (id !== pickedId && !picked.has(id)) delete abilityTargets[id];
+  offerGen++; // a read still running belongs to the offer just ended (Codex review 11)
+  offer.clear(); comparePartialOffer = false; readNote = ''; void toggleMark(pickedId).then(() => saveOffer(round)); redrawBuild();
+}
+
+/** T404 (owner 2026-12-04 «ابني قارئ البطايق بتصوير الشاشة … سريع ويحتوي على 8 خانات … ويكون زر قراءة»):
+ *  one press takes a picture of the game's screen, reads the cards' names and puts them in the offer, left to right. */
+const cardRead = cardReadAction();
+let readNote = '';
+/** Bumped when a card taken on the app's cards page ends the offer: a read started before it is dropped (Codex review 10). */
+let offerGen = 0;
+function readCardsNow() {
+  if (cardRead.busy || !data) return;
+  const generation = loadId, gen = offerGen;
+  readNote = '';
+  return cardRead.run(async () => {
+    const r = await readCardsReply(window.lolh.readCards()).catch(() => ({
+      error: 'تعذّر إكمال قراءة البطاقات. أعد المحاولة.',
+    }));
+    if (generation !== loadId || !data) return;
+    if (gen !== offerGen) { readNote = 'أخذت بطاقة أثناء القراءة: اقرأ العرض التالي.'; return; }
+    if (isError(r)) { readNote = `تعذّرت القراءة: ${r.error}`; return; }
+    const secs = (r.ms.total / 1000).toFixed(2);
+    const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).filter((h) => !picked.has(h.id));
+    if (!hits.length) { readNote = `لم أجد بطاقات على الشاشة (${secs}ث). اضغط وهي ظاهرة في اللعبة.`; return; }
+    for (const id of offer) if (!picked.has(id)) delete abilityTargets[id];
+    offer.clear(); comparePartialOffer = false;
+    for (const h of hits) offer.add(h.id);
+    readNote = `قرأت ${hits.length} في ${secs}ث`;
+    openFolds.add('offer');
+    void refreshCardMath().catch(() => undefined);
+  }, redrawBuild, () => { readNote = 'تعذّرت قراءة البطاقات. أعد المحاولة.'; });
+}
+/** The read button and the eight slots at the top of F7: each slot is a card on offer with its fit (0-100) on his tree; the best is marked.
+ *  T404 (owner 2026-12-04 «اضف الشرح للبطاقات بالعربي والاسماء بالانقليزي واضف نقاط التوفق والعقوبات بالنقص»): under the slots, each card
+ *  with its English name (as the game shows it), its Arabic description, and the points that make its number, penalties as minus. */
+const cardFitUnavailable = () => el('p', 'hint', 'تعذّر حساب نقاط البطاقات.');
+const readerSection = () => orFallback(renderReaderSection, () =>
+  section('قراءة البطاقات', el('p', 'hint', 'تعذّر عرض البطاقات. أعد المحاولة.'),
+    pill('اقرأ البطاقات', () => void readCardsNow())));
+
+function renderReaderSection(): HTMLElement {
+  const d = data!;
+  const box = el('section', 'ov-sec wide ov-reader');
+  const head = el('div', 'ov-reader-head');
+  const btn = pill(cardRead.busy ? 'جاري القراءة…' : 'اقرأ البطاقات', () => void readCardsNow(), 'pill ov-read');
+  btn.disabled = cardRead.busy;
+  head.append(btn, el('small', 'hint', readNote || (offer.size ? 'اضغط البطاقة التي اخترتها' : 'اضغط والبطاقات ظاهرة في اللعبة')));
+  const tree = d.champion ? AUGMENT_TREES[String(d.champion.id)] : undefined;
+  const ids = [...offer], held = [...picked];
+  const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
+  const scores = orFallback(
+    () => tree && ids.length ? fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }).map((f) => [f.id, shownParts(f.parts)] as const) : [],
+    () => null,
+  );
+  const fits = new Map(scores ?? []);
+  const top = Math.max(...[...fits.values()].map((f) => f.total));
+  const isBest = (id: number) => ids.length > 1 && fits.get(id)?.total === top;
+  const slots = el('div', 'ov-slots');
+  const cards = ids.map((id) => d.augments.find((x) => x.id === id)).filter((a): a is OverlayData['augments'][number] => !!a);
+  for (let i = 0; i < MAX_OFFER; i++) {
+    const a = cards[i];
+    if (!a) { slots.append(el('div', 'ov-slot empty', String(i + 1))); continue; }
+    const f = fits.get(a.id);
+    const s = el('button', `ov-slot r-${a.rarity}${isBest(a.id) ? ' best' : ''}`) as HTMLButtonElement;
+    s.type = 'button';
+    s.title = `اخترت ${a.enName || a.name}`;
+    const name = el('span', 'ov-slot-name en', a.enName || a.name);
+    name.dir = 'ltr';
+    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', String(f.total))] : []));
+    s.addEventListener('click', () => chooseOffered(a.id));
+    slots.append(s);
+  }
+  box.append(head, slots);
+  for (const a of cards) {
+    const f = fits.get(a.id);
+    const card = el('div', `ov-card-info r-${a.rarity}${isBest(a.id) ? ' best' : ''}`);
+    const row = el('div', 'ov-card-top');
+    const name = el('b', 'en', a.enName || a.name);
+    name.dir = 'ltr';
+    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('span', 'ov-card-fit', String(f.total))] : []), pill('اخترتها', () => chooseOffered(a.id)));
+    const desc = el('p', 'ov-card-desc');
+    if (a.html) desc.innerHTML = a.html; // safe: produced by cleanText (escaped text, whitelisted tags only)
+    else { desc.className = 'ov-card-desc missing'; desc.textContent = 'لا يوجد وصف.'; }
+    card.append(row, desc);
+    if (f) {
+      const pts = el('div', 'ov-points');
+      f.parts.forEach((p, i) => pts.append(el('span', i === 0 ? 'pt base' : p.n > 0 ? 'pt plus' : 'pt minus', `\u2066${i === 0 ? p.n : p.n > 0 ? `+${p.n}` : `−${-p.n}`}\u2069 ${p.t}`)));
+      pts.append(el('span', 'pt total', `= ${f.total}`));
+      card.append(pts);
+    }
+    box.append(card);
+  }
+  if (!scores) box.append(cardFitUnavailable());
+  if (scores?.length) box.append(el('p', 'hint', 'الرقم من 100: أساس الشجرة لبطلك، ثم نقاط تزيده وعقوبات تنقصه. ليس احتمال فوز.'));
+  return box;
+}
 /** The cards on offer this round, typed in only when he wants them compared; nothing else on the page waits for it (T036). */
-function offerSection(): HTMLElement {
+const offerSection = () => orFallback(renderOfferSection, cardFitUnavailable);
+function renderOfferSection(): HTMLElement {
   const d = data!;
   const pool = playedOnly(d.augments, effects, picked);
   const places = mathPlaces(pool);
@@ -630,11 +734,7 @@ function offerSection(): HTMLElement {
   const groupOf = (a: OverlayData['augments'][number]): OfferGroup => (percent(a) === undefined ? 'unmeasured' : isOpen(a.id) ? 'open' : 'settled');
   const groups = new Set(cards.map(groupOf));
   let lastGroup: OfferGroup | undefined;
-  const choose = (a: OverlayData['augments'][number]) => {
-    const round = offerRound(a.id);
-    for (const id of offer) if (id !== a.id && !picked.has(id)) delete abilityTargets[id];
-    offer.clear(); comparePartialOffer = false; void toggleMark(a.id).then(() => saveOffer(round)); redrawBuild();
-  };
+  const choose = (a: OverlayData['augments'][number]) => chooseOffered(a.id);
   const drop = (a: OverlayData['augments'][number]) => { offer.delete(a.id); comparePartialOffer = false; delete abilityTargets[a.id]; void refreshCardMath(); redrawBuild(); };
   for (const a of cards) {
     const g = groupOf(a);
@@ -1323,7 +1423,7 @@ function renderBuild(p?: ChampionPage) {
   const mayhem = data?.mode === 'mayhem';
   const treeBuild = mayhem && data?.champion ? treeBuildSection() : null;
   // Owner 2026-11-27 «مابي تشتت»: with a tree, its one build is the only build shown (no AI or site build beside it).
-  if (mayhem && data?.champion) out.push(...(treeBuild ? [treeBuild, treeCardsSection()].filter((x): x is HTMLElement => !!x) : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
+  if (mayhem && data?.champion) out.push(readerSection(), ...(treeBuild ? [treeBuild, treeCardsSection()].filter((x): x is HTMLElement => !!x) : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
   if (p?.buildError) out.push(el('p', mayhem ? 'hint' : 'missing', mayhem ? `بناء الموقع غير متاح: ${p.buildError}` : p.buildError));
   else if (p) {
     const stats = p.stats && el('p', 'en', `نسبة الفوز ${pct(p.stats.winRate)} · ${p.stats.games.toLocaleString('en')} مباراة`);
@@ -1451,33 +1551,62 @@ async function load() {
 }
 
 search.addEventListener('input', () => ((open = undefined), render()));
-addEventListener('keydown', (e) => e.key === 'Escape' && void window.lolh.hideOverlay());
 byId('ov-close').addEventListener('click', () => void window.lolh.hideOverlay());
-// Large by default; the choice is remembered on this machine.
-let large = true;
-try {
-  large = localStorage.getItem('overlayLarge') !== 'normal';
-} catch {
-  // storage unavailable: keep the default
-}
 const sizeButton = byId<HTMLButtonElement>('ov-size');
-const applySize = () => {
-  sizeButton.textContent = large ? 'تصغير النافذة' : 'تكبير النافذة';
-  document.body.classList.toggle('large', large);
-  void window.lolh.setOverlayLarge(large);
-  showTab(tab);
-};
-sizeButton.addEventListener('click', () => {
-  large = !large;
+if (document.documentElement.classList.contains('web')) {
+  // The phone page: no window to shrink; its button still switches the wide layout, remembered on the phone.
+  addEventListener('keydown', (e) => e.key === 'Escape' && void window.lolh.hideOverlay());
+  let large = true;
   try {
-    localStorage.setItem('overlayLarge', large ? 'large' : 'normal');
+    large = localStorage.getItem('overlayLarge') !== 'normal';
   } catch {
-    // not remembered this time; harmless
+    // storage unavailable: keep the default
   }
+  const applySize = () => {
+    sizeButton.textContent = large ? 'تصغير النافذة' : 'تكبير النافذة';
+    document.body.classList.toggle('large', large);
+    showTab(tab);
+  };
+  sizeButton.addEventListener('click', () => {
+    large = !large;
+    try {
+      localStorage.setItem('overlayLarge', large ? 'large' : 'normal');
+    } catch {
+      // not remembered this time; harmless
+    }
+    applySize();
+  });
   applySize();
-});
-applySize();
+} else {
+  // T403 (owner 2026-12-04): F7 in the game is the side window or a small data-free button, never the large window.
+  // ⤡ and Esc make it the button; the button's ⤢ (or F7) opens the window again; ✕ hides both.
+  sizeButton.textContent = '⤡';
+  sizeButton.title = 'صغّرها إلى زر (F7)';
+  sizeButton.setAttribute('aria-label', 'صغّرها إلى زر');
+  sizeButton.addEventListener('click', () => void window.lolh.setOverlayMini(true));
+  addEventListener('keydown', (e) => e.key === 'Escape' && !document.body.classList.contains('mini') && void window.lolh.setOverlayMini(true));
+  byId('ov-expand').addEventListener('click', () => void window.lolh.setOverlayMini(false));
+  // T404 mini read: «اقرأ» on the small button; the app's window shows the round. The button says how many it read, then turns back.
+  const miniRead = byId<HTMLButtonElement>('ov-mini-read');
+  let miniTimer: ReturnType<typeof setTimeout> | undefined;
+  const miniShow = (text: string, cls: '' | 'done' | 'fail', title = '') => {
+    clearTimeout(miniTimer);
+    miniRead.textContent = text; miniRead.className = cls; miniRead.title = title; miniRead.disabled = false;
+    if (cls) miniTimer = setTimeout(() => miniShow('اقرأ', ''), 2500);
+  };
+  miniRead.addEventListener('click', () => {
+    if (miniRead.disabled) return;
+    clearTimeout(miniTimer);
+    miniRead.disabled = true; miniRead.textContent = '…';
+    // Codex review P3: a bridge that throws at once still ends in the failure mark, never a button stuck on «…».
+    void Promise.resolve().then(() => readCardsReply(window.lolh.readCardsMini()))
+      .then((r) => (isError(r) ? miniShow('✗', 'fail', r.error) : r.read ? miniShow(r.fresh ? `+${r.fresh}` : `✓ ${r.total}`, 'done') : miniShow('✗', 'fail', 'لم أجد بطاقات')))
+      .catch(() => miniShow('✗', 'fail', 'تعذّرت القراءة'));
+  });
+  window.lolh.onOverlayMini((on) => document.body.classList.toggle('mini', on));
+}
 window.lolh.onOverlayShow((t) => {
+  void window.lolh.warmCards().catch(() => undefined); // T404: the reader opens while he looks, so the first read is quick
   search.value = '';
   open = undefined;
   void load().then(() => t === 'teams' && showTab('teams'));
@@ -1488,6 +1617,15 @@ const onPhone = document.documentElement.classList.contains('web');
 let windowShown = false;
 const onScreen = () => (onPhone ? document.visibilityState === 'visible' : windowShown);
 let identityStale = false;
+// T404 mini read (Codex review 9): a card taken on the app's cards page shows held here at once, for this match and champion only;
+// it leaves the offer typed or read here, since that offer is over.
+window.lolh.onOverlayPicks((snap) => {
+  if (!data || data.champion?.id !== snap.championId || data.game !== snap.game) return;
+  offerGen++;
+  applyPicks(snap);
+  if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); comparePartialOffer = false; readNote = ''; }
+  afterMarks();
+});
 window.lolh.onOverlayState((s) => {
   const same = (s.championId ?? undefined) === data?.champion?.id && (s.mode ?? undefined) === data?.mode && (s.game ?? undefined) === data?.game;
   if (same) return;

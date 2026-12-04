@@ -7,9 +7,11 @@
 // Codex review fixes: the page's match counter is checked (a stale page can't write into a newer match), ids are checked against the
 // augment list, and a repeat that arrives while the first write is pending shares its result instead of being dropped.
 import { appendFile } from 'node:fs/promises';
+import { MAX_READS } from '../app/cardRound.js';
 
 export const OFFER_LOG_VERSION = 1;
-const MAX_OFFER = 4; // some maps offer four cards a round (T196d)
+// Some maps offer four cards a round (T196d); T404's reader adds each reroll's new cards to the round, up to eight.
+const MAX_OFFER = 8;
 const MAX_HELD = 6;
 const KEYS = new Set(['Q', 'W', 'E']);
 
@@ -17,6 +19,10 @@ export interface OfferEntry {
   v: number; at: string; gameId: number; championId: number;
   held: number[]; offered: number[]; picked: number;
   fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'>;
+  /** T404: each screen read of the round in order (the first offer, then each reroll), when the cards came from the reader. */
+  reads?: number[][];
+  /** T404: the reader round's own key (a random id, set by main, never from the page), so a round is never written twice across restarts. */
+  sub?: string;
 }
 export interface OfferLogDeps {
   file: string;
@@ -51,7 +57,8 @@ export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'ch
   if (r.game !== deps.epoch()) throw rejected('another match');
   if (r.championId !== championId) throw rejected('another champion');
   const offered = ids(r.offered, MAX_OFFER), held = ids(r.held, MAX_HELD);
-  if (!offered || offered.length < 2) throw rejected('offer needs 2 to 4 distinct cards');
+  // A typed offer is a choice (2+); a reader round may hold one card when only one was read (Codex review, mini read P1).
+  if (!offered || offered.length < (r.reads === undefined ? 2 : 1)) throw rejected('offer needs 2 to 8 distinct cards');
   if (!held) throw rejected('bad held cards');
   if (!isId(r.picked) || !offered.includes(r.picked)) throw rejected('picked card not in the offer');
   if (offered.some((id) => held.includes(id))) throw rejected('an offered card is already held');
@@ -73,6 +80,13 @@ export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'ch
     }
     if (Object.keys(keys).length) entry.keys = keys;
   }
+  if (r.reads !== undefined) {
+    // Every read holds offered cards only, and together they hold every offered card.
+    const reads = Array.isArray(r.reads) && r.reads.length <= MAX_READS ? r.reads.map((x) => ids(x, MAX_OFFER)) : undefined;
+    if (!reads || !reads.length || reads.some((x) => !x || !x.length || x.some((id) => !offered.includes(id)))
+      || offered.some((id) => !reads.some((x) => x!.includes(id)))) throw rejected('bad reads');
+    entry.reads = reads as number[][];
+  }
   return entry;
 }
 
@@ -81,22 +95,33 @@ export function createOfferLog(deps: OfferLogDeps) {
   /** Rounds written, or being written: a repeat waits for the same write instead of writing again. */
   const rounds = new Map<string, Promise<void>>();
   let writing: Promise<unknown> = Promise.resolve();
+  /** The entry checked against the match now (and every id a known augment): what write() puts in the file, later if need be. */
+  const check = async (raw: unknown): Promise<OfferEntry> => {
+    const e = parseOffer(raw, deps, (deps.now ?? (() => new Date()))());
+    const all = [...new Set([...e.held, ...e.offered])];
+    if (!(await Promise.all(all.map((id) => deps.knownAugment(id)))).every(Boolean)) throw rejected('unknown augment');
+    return e;
+  };
+  /** Appends a checked entry once per key; a repeat waits for the same write. The match is not checked again, so a retry after
+   *  the match ended still writes the round as it was checked (Codex review 3). */
+  const write = async (e: OfferEntry, key: string): Promise<{ saved: boolean }> => {
+    const before = rounds.get(key);
+    if (before) { await before; return { saved: false }; }
+    const line = `${JSON.stringify(e)}\n`;
+    // One write at a time, so two quick picks never interleave inside the file.
+    const done = writing.then(() => append(deps.file, line));
+    writing = done.catch(() => undefined);
+    rounds.set(key, done);
+    try { await done; } catch (err) { rounds.delete(key); throw err; }
+    return { saved: true };
+  };
   return {
+    check,
+    write,
     /** Appends one checked line. A repeat of the same round (same match, held cards, offer and pick) is not written twice. */
     async record(raw: unknown): Promise<{ saved: boolean }> {
-      const e = parseOffer(raw, deps, (deps.now ?? (() => new Date()))());
-      const all = [...new Set([...e.held, ...e.offered])];
-      if (!(await Promise.all(all.map((id) => deps.knownAugment(id)))).every(Boolean)) throw rejected('unknown augment');
-      const key = JSON.stringify([e.gameId, [...e.held].sort(), [...e.offered].sort(), e.picked]);
-      const before = rounds.get(key);
-      if (before) { await before; return { saved: false }; }
-      const line = `${JSON.stringify(e)}\n`;
-      // One write at a time, so two quick picks never interleave inside the file.
-      const done = writing.then(() => append(deps.file, line));
-      writing = done.catch(() => undefined);
-      rounds.set(key, done);
-      try { await done; } catch (err) { rounds.delete(key); throw err; }
-      return { saved: true };
+      const e = await check(raw);
+      return write(e, JSON.stringify([e.gameId, [...e.held].sort(), [...e.offered].sort(), e.picked]));
     },
   };
 }
