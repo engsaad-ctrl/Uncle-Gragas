@@ -1586,23 +1586,31 @@ if (document.documentElement.classList.contains('web')) {
   sizeButton.addEventListener('click', () => void window.lolh.setOverlayMini(true));
   addEventListener('keydown', (e) => e.key === 'Escape' && !document.body.classList.contains('mini') && void window.lolh.setOverlayMini(true));
   byId('ov-expand').addEventListener('click', () => void window.lolh.setOverlayMini(false));
-  // T404 mini read: «اقرأ» on the small button; the app's window shows the round. The button says how many it read, then turns back.
-  const miniRead = byId<HTMLButtonElement>('ov-mini-read');
-  let miniTimer: ReturnType<typeof setTimeout> | undefined;
-  const miniShow = (text: string, cls: '' | 'done' | 'fail', title = '') => {
-    clearTimeout(miniTimer);
-    miniRead.textContent = text; miniRead.className = cls; miniRead.title = title; miniRead.disabled = false;
-    if (cls) miniTimer = setTimeout(() => miniShow('اقرأ', ''), 2500);
+  // T404 mini read: the scan button on the small bar; the app's window and F7 show the round. The button says how many it read, then
+  // turns back to its scan mark. T405 (owner «اعتمد زر المسح»): the same scan in the large window's header, which also says why a scan failed.
+  const scanButton = (b: HTMLButtonElement, idleTitle: string, longText: boolean) => {
+    const idle = [...b.childNodes].map((n) => n.cloneNode(true));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (text: string | null, cls: '' | 'done' | 'fail', why = '') => {
+      clearTimeout(timer);
+      if (text === null) b.replaceChildren(...idle.map((n) => n.cloneNode(true)));
+      else b.textContent = longText && why ? `${text} ${why}` : text;
+      b.classList.toggle('done', cls === 'done'); b.classList.toggle('fail', cls === 'fail');
+      b.title = why || idleTitle; b.disabled = false;
+      if (cls) timer = setTimeout(() => show(null, ''), longText && cls === 'fail' ? 4000 : 2500);
+    };
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      clearTimeout(timer);
+      b.disabled = true; b.textContent = '…';
+      // Codex review P3: a bridge that throws at once still ends in the failure mark, never a button stuck on «…».
+      void Promise.resolve().then(() => readCardsReply(window.lolh.readCardsMini()))
+        .then((r) => (isError(r) ? show('✗', 'fail', r.error) : r.read ? show(r.fresh ? `+${r.fresh}` : `✓ ${r.total}`, 'done') : show('✗', 'fail', 'لم أجد بطاقات')))
+        .catch(() => show('✗', 'fail', 'تعذّرت القراءة'));
+    });
   };
-  miniRead.addEventListener('click', () => {
-    if (miniRead.disabled) return;
-    clearTimeout(miniTimer);
-    miniRead.disabled = true; miniRead.textContent = '…';
-    // Codex review P3: a bridge that throws at once still ends in the failure mark, never a button stuck on «…».
-    void Promise.resolve().then(() => readCardsReply(window.lolh.readCardsMini()))
-      .then((r) => (isError(r) ? miniShow('✗', 'fail', r.error) : r.read ? miniShow(r.fresh ? `+${r.fresh}` : `✓ ${r.total}`, 'done') : miniShow('✗', 'fail', 'لم أجد بطاقات')))
-      .catch(() => miniShow('✗', 'fail', 'تعذّرت القراءة'));
-  });
+  scanButton(byId<HTMLButtonElement>('ov-mini-read'), 'مسح البطاقات', false);
+  scanButton(byId<HTMLButtonElement>('ov-scan'), 'مسح البطاقات', true);
   window.lolh.onOverlayMini((on) => document.body.classList.toggle('mini', on));
 }
 window.lolh.onOverlayShow((t) => {

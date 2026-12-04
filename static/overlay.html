@@ -13,6 +13,8 @@
     <header class="ov-head">
       <img id="ov-champ" alt="" hidden>
       <div><strong id="ov-title">التعزيزات</strong><div id="ov-sub" class="en"></div></div>
+      <!-- T405 (owner 2026-12-04 «اعتمد زر المسح»): the same scan as the small button, in the large window. -->
+      <button type="button" id="ov-scan" class="ov-scan" aria-label="مسح البطاقات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/></svg><span>مسح البطاقات</span></button>
       <button type="button" id="ov-size"></button>
       <button type="button" id="ov-close" aria-label="إغلاق">✕</button>
     </header>
@@ -34,8 +36,9 @@
     <p class="hint">البناء يتبع مباراتك تلقائياً · اضغط تعزيزك عند أخذه · حرف S–C من نتائج المباريات · F7 أو Esc للتصغير إلى زر</p>
   </section>
   <!-- T403: F7 made small: a data-free button; drag it by its dots, ⤢ opens the window again. -->
-  <!-- T404 (owner 2026-12-04): «اقرأ» reads the cards on screen; the app's own window shows them to pick from. -->
-  <div id="ov-mini" class="ov-mini"><span class="ov-grip" aria-hidden="true">⋮⋮</span><button type="button" id="ov-mini-read" aria-label="اقرأ البطاقات">اقرأ</button><button type="button" id="ov-expand" aria-label="افتح نافذة F7">F7</button></div>
+  <!-- T404 (owner 2026-12-04): the scan button reads the cards on screen; the app's own window and F7 show them to pick from.
+       T405 (owner «غير الايكن حقه بدال اقرا الى شعار مسح», preview «اعتمد»): a scan mark instead of the word. -->
+  <div id="ov-mini" class="ov-mini"><span class="ov-grip" aria-hidden="true">⋮⋮</span><button type="button" id="ov-mini-read" aria-label="مسح البطاقات" title="مسح البطاقات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/></svg></button><button type="button" id="ov-expand" aria-label="افتح نافذة F7">F7</button></div>
   <script src="web-bridge.js"></script>
   <script type="module" src="../dist/renderer/overlay.js"></script>
 </body>

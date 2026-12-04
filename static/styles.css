@@ -402,9 +402,17 @@ body.overlay.mini .ov-mini { display: flex; align-items: center; gap: 4px; heigh
 #ov-expand:hover { border-color: var(--accent); }
 /* T404 mini read: «اقرأ» on the small button, gold like the approved preview; it shows the count read, then turns back. */
 #ov-mini-read { flex: 1.2; -webkit-app-region: no-drag; font: inherit; font-size: 13px; font-weight: 700; color: #14110a; background: #c8a24a; border: 1px solid #c8a24a; border-radius: 7px; padding: 6px 0; cursor: pointer; }
-#ov-mini-read:disabled { opacity: .7; cursor: progress; }
-#ov-mini-read.done { color: #0f2a17; background: #7bd88f; border-color: #7bd88f; }
-#ov-mini-read.fail { color: #fff; background: #b54848; border-color: #b54848; }
+#ov-mini-read:disabled, body.overlay .ov-head #ov-scan:disabled { opacity: .7; cursor: progress; }
+#ov-mini-read.done, body.overlay .ov-head #ov-scan.done { color: #0f2a17; background: #7bd88f; border-color: #7bd88f; }
+#ov-mini-read.fail, body.overlay .ov-head #ov-scan.fail { color: #fff; background: #b54848; border-color: #b54848; }
+/* T405 (owner «اعتمد زر المسح», scan-icon-preview): a scan mark on the small button, and the same gold scan in the large window's header. */
+#ov-mini-read { display: flex; align-items: center; justify-content: center; min-height: 30px; }
+#ov-mini-read svg, #ov-scan svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#ov-scan svg { width: 18px; height: 18px; }
+body.overlay .ov-head #ov-scan { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-weight: 700; color: #14110a; background: #c8a24a; border-color: #c8a24a; }
+body.overlay .ov-head #ov-scan:hover { border-color: #e0bd66; }
+html:not(.web) body.overlay .ov-head #ov-scan ~ #ov-size { margin-inline-start: 0; }
+html.web #ov-scan { display: none !important; }
 /* T404 mini read: the round of read cards in the app's own window (approved preview 2026-12-04, mini-read-preview-6). */
 .cards-page { max-width: 640px; }
 .cards-page .cr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }

@@ -30,7 +30,7 @@ export async function cardsView(root: HTMLElement, alive: () => boolean) {
   root.replaceChildren(el('p', 'hint', 'جارٍ التحميل…'));
   const round = await window.lolh.cardRound().catch(() => null);
   if (!alive()) return;
-  if (!round || !round.ids.length) return empty(root, 'اضغط «اقرأ» في الشريط فوق اللعبة والبطاقات ظاهرة.');
+  if (!round || !round.ids.length) return empty(root, 'اضغط زر المسح في الشريط فوق اللعبة والبطاقات ظاهرة.');
   const data = await window.lolh.overlayData();
   if (!alive()) return;
   if (isError(data) || data.champion?.id !== round.championId) return empty(root, 'تغيّرت المباراة. اقرأ البطاقات من جديد.');
