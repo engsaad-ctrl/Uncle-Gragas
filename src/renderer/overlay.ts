@@ -29,13 +29,18 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
-import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, isChosenAbility, lineTitle, popularLine, strongEdge, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, isChosenAbility, lineTitle, popularLine, strongEdge, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
+import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
 // Owner 2026-11-27 «نسبة الفوز للتعزيز بشكل عام»: the augment's win rate over every champion in our games, beside the fit bar.
 const winAll = (a: { id: number; ids?: number[] }) => [a.id, ...(a.ids ?? [])].map((i) => AUGMENT_WINS[i]).find(Boolean);
 const winTag = (a: { id: number; ids?: number[] }) => { const w = winAll(a); return w ? [el('small', 'fit-win', `${w[0]}% فوز`)] : []; };
+// T397 (owner 2026-12-03 «أضف العلامة أولاً»): «أرقام قوية» beside the bar when the card's numbers are unusually high in his line's build.
+const STRONG_WORD = { dmg: 'ضرر', tank: 'تحمّل', heal: 'هيل' } as const;
+const strongEl = (t: { kind: 'dmg' | 'tank' | 'heal'; pct: number } | undefined) =>
+  t ? [el('span', `strong-tag ${t.kind}`, `أرقام قوية: ${STRONG_WORD[t.kind]} +${t.pct}%`)] : [];
 
 const search = byId<HTMLInputElement>('ov-search');
 const list = byId('ov-list');
@@ -735,12 +740,14 @@ function offerSection(): HTMLElement {
       // Owner 2026-11-27: a chosen-ability card's fit depends on the key the game shows on it (Q, W or E); he picks it here.
       const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
       const ability = { champion: d.champion?.id, keys };
+      let anyStrong = false;
       for (const f of fitOffer(tree, cards.map((a) => a.id), held, foes, ability)) {
         const a = cardOf.get(f.id)!;
         const r = el('div', 'ov-adapted-row');
         const txt = el('div', 'ov-name');
         const head = el('div', 'ov-tree-head');
-        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...winTag(a));
+        const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
+        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...winTag(a), ...strong);
         txt.append(head);
         if (isChosenAbility(f.id)) {
           const row = el('div', 'ov-ability-fit');
@@ -751,12 +758,16 @@ function offerSection(): HTMLElement {
           txt.append(row);
         }
         txt.append(el('small', f.why ? '' : 'missing', f.why ?? 'ليست في شجرة بطلك: درجتها محايدة 50.'));
+        // T398 (owner 2026-12-04): the augment family this card completes with his picks, its reason and the item it leans on.
+        const fam = familyNote(f.id, held);
+        if (fam) { const s = el('small', 'ov-family', ''); s.append(el('b', '', `${fam.family}: `), fam.text); txt.append(s); }
         if (f.because.length) txt.append(el('small', '', `مع ما اخترته: ${f.because.join(' · ')}`));
         if (f.lines.length) txt.append(el('small', '', `الخط: ${f.lines.join('، ')}`));
         r.append(ic(a), txt, pill('اخترته', () => choose(a)), pill('✕', () => drop(a), 'pill ghost'));
         box.append(r);
       }
       lead.push(box, el('p', 'hint', 'الشريط رقم واحد من 100 يجمع الشجرة ونتائج مبارياتنا واختيارات صنّاع المحتوى، لبطلك ولما اخترته. ليس احتمال فوز.'));
+      if (anyStrong) lead.push(el('p', 'hint', '«أرقام قوية» = ضرر أو تحمّل أو هيل أعلى من المعتاد بنفس الذهب في بلدك. لا تعني فوزاً أكثر.'));
     }
   }
   if (offer.size) openFolds.add('offer');

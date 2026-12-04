@@ -7,6 +7,8 @@ import { ABILITY_FIT, AUGMENT_CRIT, AUGMENT_TREES, CHOSEN_ABILITY, ITEM_CRIT, IT
 import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
 import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
+import { SITE_CARD } from '../ai/siteCardData.js';
+import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
 // Percentages are fit percentages over the offered cards (softmax), not win chances.
@@ -159,8 +161,11 @@ export function buildKind(items: string[]): 'ap' | 'ad' | null {
 
 /** Owner 2026-12-03 «الاعتماد اكثر على التعزيزات وتقليل نقاط الشخصية»: a champion-free augment part added to the fit. strength: weight of the
  *  card's own win points (CARD_STRENGTH); link: weight of its links in win points with each held card (AUG_LINKS), so a held Jeweled Gauntlet
- *  raises its partners on any champion. Values chosen in knowledge/aug-item-trial-2026-12-03/aug-weight-calibrate.mjs (mutable for that). */
-export const AUG_WEIGHTS = { strength: 4, link: 2 };
+ *  raises its partners on any champion. Values chosen in knowledge/aug-item-trial-2026-12-03/aug-weight-calibrate.mjs (mutable for that).
+ *  T395 (owner 2026-12-03 «التعزيزات المرتبطه ببعض تعادل اهميه البطل», «انتقل لوزن 13»): 4,2 -> 13,6, the augment part's spread now about
+ *  equals the champion tree's. On 19,648 unseen NA 16.23 games: fit-win r 0.0686 -> 0.0736 (gain over tree [0.0077, 0.0098] -> [0.0113,
+ *  0.0162]); creator agreement 59.0% -> 52.6% (owner's rule: wins before matching creators). Tables rebuilt on 120,480 games. */
+export const AUG_WEIGHTS = { strength: 13, link: 6 };
 /** Points the champion-free part gives an offered card, and the held cards it links to. */
 export function augmentPart(id: number, held: number[]): { strength: number; link: number; linked: number[] } {
   const strength = AUG_WEIGHTS.strength * (CARD_STRENGTH[String(id)] ?? 0);
@@ -168,6 +173,33 @@ export function augmentPart(id: number, held: number[]): { strength: number; lin
   const linked = (AUG_LINKS[String(id)] ?? []).flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
   return { strength, link: AUG_WEIGHTS.link * linked.reduce((s, [, v]) => s + v, 0), linked: linked.map(([h]) => h) };
 }
+
+/** T396 (owner 2026-12-03 «نعم، ابدأ»: the websites in the app): the sites' champion x card win points (src/ai/siteCardData.ts: arammeta,
+ *  aramhex, mayhemmeta; above the champion's average card, shrunk) times SITE_WEIGHT, added to the fit. Weight chosen in
+ *  knowledge/aug-item-trial-2026-12-03/site-weight-calibrate.mjs (mutable for that). Weight 30: on 19,648 unseen NA 16.23 games (tables made
+ *  without them) fit-win r 0.0736 -> 0.0890, gain [0.0134, 0.0173] (flat from 30 to 50); on 3,979 newer NA games 0.0796 -> 0.0986 [0.0141,
+ *  0.0248]. Creator agreement 53.3% -> 50.4% (1,404 rounds; owner's rule: wins before matching creators). The sites are snapshots
+ *  (16.21-16.23): regenerate siteCardData.ts when the patch moves. */
+export const SITE_WEIGHTS = { card: 30 };
+/** T399 (owner 2026-12-04 «اصلحها», Zwag's Karthus: the tree put Arcane Axiom first by its reason, card strength -23 and sites -42 put it
+ *  last): the two win-rate tables together move a card by at most this many points, so the tree's reasoned score leads and the data adjusts
+ *  it (owner rule: thinking decides, data tests). Links between held cards (AUG_LINKS) are not capped. Mutable for the calibration.
+ *  Cap 20 = the smallest that met the gate declared before measuring (knowledge/codex-claude/T399-stats-cap/DECLARED.md,
+ *  knowledge/aug-item-trial-2026-12-03/cap-calibrate.mjs): Zwag's Arcane Axiom first; fit-win r keeps half the tables' gain
+ *  (19,199 unseen NA games, test-clean tables: no cap 0.0890, cap 0 0.0580, cap 20 0.0753; 3,979 newer NA games: 0.0986, 0.0584, 0.0790);
+ *  creator agreement 50.4% -> 55.6% (1,404 rounds). */
+export const STATS_CAP = { points: 20 };
+/** T396: the sites' reason texts. They come last in `because`; a board that shows one reason skips them for the tree's own why. */
+export const SITE_WHY = { up: 'في مواقع الإحصاء يفوز على بطلك أكثر من بطاقاته الأخرى.', down: 'في مواقع الإحصاء يفوز على بطلك أقل من بطاقاته الأخرى.' } as const;
+export const isSiteWhy = (s: string) => s === SITE_WHY.up || s === SITE_WHY.down;
+/** T396: the champion id of each bundled tree, so fitOffer (which gets the tree) finds the sites' row. */
+const champByTree = new Map<CompactTree, string>();
+let champReady = false;
+export const sitePoints = (tree: CompactTree, id: number): number => {
+  if (!champReady) { for (const [c, t] of Object.entries(AUGMENT_TREES)) champByTree.set(t, c); champReady = true; }
+  const c = champByTree.get(tree);
+  return c === undefined ? 0 : SITE_CARD[c]?.[String(id)] ?? 0;
+};
 
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
   const followed = held.length ? buildLine(tree, held) : undefined;
@@ -203,9 +235,15 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const ck = cardKind(id), wrongKind = !!kindNow && !!ck && ck !== kindNow && !inFollowed(id) && !(kindNow === 'ap' && onHitFits(lineItems, id)), noMana = !!tree.nm && manaCards.has(id), noCrit = have === 0 && critScale.has(id), noCond = !!tree.nc?.includes(id);
     const dest = id === WEAPON_OF_DESTINY ? destiny : { step: 0 };
     const aug = augmentPart(id, held);
-    const augWhy = [...(aug.link > 0 ? ['يرتبط بتعزيز عندك: من أخذهما معًا فاز أكثر في المتوسط.'] : []), ...(aug.strength >= 4 ? ['يفوز أكثر من غيره في المتوسط عبر الأبطال.'] : aug.strength <= -4 ? ['يفوز أقل من غيره في المتوسط عبر الأبطال.'] : [])];
+    const sp = sitePoints(tree, id), site = SITE_WEIGHTS.card * sp; // T396
+    // T399: the win-rate tables (card strength + sites) adjust the tree's reasoned score but never move it by more than STATS_CAP.
+    const stats = Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, aug.strength + site));
+    // T399 (Codex review P2): a table's reason is shown only when the capped move it fed points the same way (no "wins more" on a card the cap left at zero or pushed down)
+    const siteWhy = SITE_WEIGHTS.card > 0 && sp >= 1.5 && stats > 0 ? [SITE_WHY.up] : SITE_WEIGHTS.card > 0 && sp <= -1.5 && stats < 0 ? [SITE_WHY.down] : [];
+    const cs = CARD_STRENGTH[String(id)] ?? 0;
+    const augWhy = [...(aug.link > 0 ? ['يرتبط بتعزيز عندك: من أخذهما معًا فاز أكثر في المتوسط.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['يفوز أكثر من غيره في المتوسط عبر الأبطال.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['يفوز أقل من غيره في المتوسط عبر الأبطال.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
-    return { id, base, fit: base + line + off + after + dest.step + aug.strength + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : [])], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    return { id, base, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : []), ...siteWhy], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -233,6 +271,24 @@ export const abilityFits = (tree: CompactTree, champion: number | undefined, id:
 export const buildLine = (tree: CompactTree, held: number[]) => strongLine(tree, held) ?? (tree.lines[0] ? lineAt(tree, 0) : undefined);
 export type LineView = { name: string; why: string; items: string[] };
 const lineAt = (tree: CompactTree, i: number): LineView => ({ name: tree.lines[i][0], why: tree.lines[i][1], items: tree.lines[i][2] });
+
+/** T397 (owner 2026-12-03 «أضف العلامة أولاً»): the build of a line, the most common build among its finished items (ITEM_ROUTE, from
+ *  the items' stat text; boots have none); a tie or a single item of each = no build (link-stats.mjs's 'mixed'). */
+export function lineRoute(items: string[]): StrongRoute | undefined {
+  const c = new Map<StrongRoute, number>();
+  for (const n of items) { const k = ITEM_ROUTE[n]; if (k) c.set(k, (c.get(k) ?? 0) + 1); }
+  let best: StrongRoute | undefined, most = 1;
+  for (const [k, v] of c) if (v > most) { best = k; most = v; }
+  return best;
+}
+/** T397: «أرقام قوية» — the offered card's effect on the main number of the build of the line shown (damage, soak or heal per gold, above
+ *  players on the same champion, item count and build; src/ai/strongCardData.ts). Only cards over the threshold have a row. Strong numbers,
+ *  NOT more wins: it never enters the fit. */
+export function strongTag(tree: CompactTree, id: number, held: number[]): { kind: 'dmg' | 'tank' | 'heal'; pct: number } | undefined {
+  const line = buildLine(tree, held); const r = line && lineRoute(line.items);
+  const pct = r === undefined ? undefined : STRONG_CARD[String(id)]?.[r];
+  return r === undefined || pct === undefined ? undefined : { kind: STRONG_MAIN[r], pct };
+}
 
 /** T349: each champion's line strength (src/ai/lineStrengthData.ts, T348's P_win model fitted on all our games), found by tree. */
 const strengthByTree = new Map<CompactTree, LineStrength>();

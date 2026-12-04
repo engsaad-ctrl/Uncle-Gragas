@@ -3,7 +3,7 @@
 // of the tree grouped prismatic, gold, silver, event, each group by name, with the tree's score from 100 and how it moved on the last pick,
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, buildKind, buildLine, championPairs, fitOffer, fitRaw, lineTitle, neededItems, popularLine, strongEdge, targetHints, type CompactTree } from '../app/augmentTree.js';
+import { adaptItems, buildKind, buildLine, championPairs, fitOffer, fitRaw, isSiteWhy, lineTitle, neededItems, popularLine, strongEdge, targetHints, type CompactTree } from '../app/augmentTree.js';
 import { byId, isError, lcuNow, shownName } from './dom.js';
 import { findChampions } from './search.js';
 
@@ -125,7 +125,8 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     }).join('');
     // The "next stop" board: the three best cards not taken, each with one reason from the same scoring code.
     const top = rows.filter((r) => !held.includes(r.id)).sort((a, b) => b.fit - a.fit).slice(0, 3);
-    const why = new Map(fitOffer(tree, top.map((r) => r.id), held).map((f) => [f.id, f.because[0] ?? f.why ?? '']));
+    // T396: the sites' reason never displaces the tree's own why on this one-reason board.
+    const why = new Map(fitOffer(tree, top.map((r) => r.id), held).map((f) => [f.id, f.because.find((b) => !isSiteWhy(b)) ?? f.why ?? '']));
     byId('tv-next').innerHTML = top.map((r, i) => {
       const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before;
       const inks = [...new Set(linesOf(r.id).map((l) => routeInk(tree.lines[l]?.[2] ?? [])))];

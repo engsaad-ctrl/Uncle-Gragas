@@ -2,6 +2,9 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, AUG_WEIGHTS, augmentPart, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree } from '../../src/app/augmentTree.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../../src/ai/augmentWeightData.js';
+import { SITE_CARD } from '../../src/ai/siteCardData.js';
+import { SITE_WEIGHTS, STATS_CAP, isSiteWhy, sitePoints, lineRoute, strongTag } from '../../src/app/augmentTree.js';
+import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN } from '../../src/ai/strongCardData.js';
 
 const tree: CompactTree = {
   lines: [['Burn', 'burns tick', ['Liandry']], ['Crit', 'abilities crit', ['IE']]],
@@ -57,6 +60,29 @@ describe('augment tree fit', () => {
   it('heldLine names the line most held cards point to', () => {
     expect(heldLine(tree, [])).toBeUndefined();
     expect(heldLine(tree, [1, 4, 3])?.name).toBe('Burn');
+  });
+});
+
+describe('sites layer (T396)', () => {
+  const champ = Object.keys(SITE_CARD).find((c) => AUGMENT_TREES[c] && Object.keys(SITE_CARD[c]).length)!;
+  const real = AUGMENT_TREES[champ], [cardId, pts] = Object.entries(SITE_CARD[champ]).sort((x, y) => y[1] - x[1])[0];
+  const fitAt = (w: number, id: number) => { const keep = SITE_WEIGHTS.card; SITE_WEIGHTS.card = w; try { return fitOffer(real, [id], [])[0]; } finally { SITE_WEIGHTS.card = keep; } };
+  it('reads the champion row of a bundled tree, and nothing for a tree the bundle does not hold', () => {
+    expect(sitePoints(real, Number(cardId))).toBe(pts);
+    expect(sitePoints(tree, Number(cardId))).toBe(0);
+    expect(sitePoints(real, -1)).toBe(0);
+  });
+  it('moves the fit by the site points times the weight, and says why for a clear edge', () => {
+    // T399: the move is weight x points, clamped to STATS_CAP (card strength is 0 in this file)
+    expect(fitAt(30, Number(cardId)).fit - fitAt(0, Number(cardId)).fit).toBeCloseTo(Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, 30 * pts)), 6);
+    expect(pts >= 1.5 ? fitAt(30, Number(cardId)).because.some((b) => b.includes('مواقع')) : true).toBe(true);
+    expect(fitAt(0, Number(cardId)).because.some((b) => b.includes('مواقع'))).toBe(false);
+  });
+  it('ships at weight 30', () => { expect(SITE_WEIGHTS.card).toBe(30); });
+  it('the sites reason comes last, so it never hides another reason', () => {
+    for (const [c, t] of Object.entries(AUGMENT_TREES).slice(0, 40)) for (const f of fitOffer(t, Object.keys(t.a).map(Number).slice(0, 12), Object.keys(t.a).map(Number).slice(12, 14))) {
+      const i = f.because.findIndex(isSiteWhy); if (i >= 0) expect(i, c).toBe(f.because.length - 1);
+    }
   });
 });
 
@@ -439,5 +465,80 @@ describe('strongest line with his cards (T349)', () => {
   });
   it('the bundled trees all have strength data and a strong line', () => {
     for (const tree of Object.values(AUGMENT_TREES)) expect(lineStrengthScores(tree, [])).toHaveLength(tree.lines.length);
+  });
+});
+describe('strong-numbers tag (T397)', () => {
+  const of = (r: string) => Object.keys(ITEM_ROUTE).filter((n) => ITEM_ROUTE[n] === r);
+  const lineOf = (r: string): CompactTree => ({ lines: [['L', 'why', [...of(r).slice(0, 3), 'Sorcerer\'s Shoes']]], a: {}, after: [] });
+  it('reads the build from the line items; boots and a tie give none', () => {
+    expect(lineRoute(of('crit').slice(0, 3))).toBe('crit');
+    expect(lineRoute(['Sorcerer\'s Shoes', 'Plated Steelcaps'])).toBeUndefined();
+    expect(lineRoute([of('crit')[0], of('tank')[0]])).toBeUndefined();
+  });
+  it('tags a card from its row in the line build, with the build main number', () => {
+    for (const r of ['crit', 'tank', 'supp'] as const) {
+      const [id, row] = Object.entries(STRONG_CARD).find(([, v]) => v[r] !== undefined)!;
+      expect(strongTag(lineOf(r), Number(id), [])).toEqual({ kind: STRONG_MAIN[r], pct: row[r] });
+    }
+  });
+  it('no tag for a card without a row, or a line without a build', () => {
+    expect(strongTag(lineOf('crit'), 999999, [])).toBeUndefined();
+    const [id] = Object.keys(STRONG_CARD);
+    expect(strongTag({ lines: [['L', 'why', ['Sorcerer\'s Shoes']]], a: {}, after: [] }, Number(id), [])).toBeUndefined();
+  });
+  it('rows are over the thresholds and rare; the tag never moves the fit', () => {
+    for (const row of Object.values(STRONG_CARD)) for (const [r, p] of Object.entries(row)) expect(p).toBeGreaterThanOrEqual({ dmg: 8, tank: 6, heal: 20 }[STRONG_MAIN[r as keyof typeof STRONG_MAIN]]);
+    const [id] = Object.keys(STRONG_CARD); const t = lineOf('crit');
+    expect(fitOffer(t, [Number(id), 999999]).map((f) => f.fit)).toEqual(fitOffer(t, [999998, 999999]).map((f) => f.fit));
+  });
+  it('every bundled line item except boots has a build', () => {
+    const boots = /Shoes|Greaves|Steelcaps|Treads|Boots/;
+    for (const tree of Object.values(AUGMENT_TREES)) for (const l of tree.lines) for (const n of l[2]) if (!boots.test(n)) expect(ITEM_ROUTE[n], n).toBeDefined();
+  });
+});
+describe('stats cap (T399)', () => {
+  it('card strength + sites move a card by at most STATS_CAP; links and the tree are untouched', () => {
+    const champ = Object.keys(SITE_CARD).find((c) => AUGMENT_TREES[c] && Object.values(SITE_CARD[c]).some((v) => Math.abs(v) >= 3))!;
+    const real = AUGMENT_TREES[champ], [cardId] = Object.entries(SITE_CARD[champ]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))[0];
+    const id = Number(cardId), was = STATS_CAP.points;
+    try {
+      STATS_CAP.points = 0; const tree0 = fitOffer(real, [id])[0].fit;
+      STATS_CAP.points = 5; const five = fitOffer(real, [id])[0].fit;
+      expect(Math.abs(five - tree0)).toBeLessThanOrEqual(5 + 1e-9);
+      STATS_CAP.points = Infinity; const all = fitOffer(real, [id])[0].fit;
+      expect(Math.abs(all - tree0)).toBeGreaterThan(5);
+    } finally { STATS_CAP.points = was; }
+  });
+  it("Zwag's Karthus round (video LORjtPv_T-c, round 2): the tree's Arcane Axiom stays first under the cap, last without it", () => {
+    Object.assign(AUG_WEIGHTS, SHIPPED); // the file zeroes the weights before each test
+    const tree = AUGMENT_TREES['30']!, has = (ids: number[]) => ids.find((x) => tree.a[String(x)])!;
+    const axiom = 3118, offer = [has([98, 1098]), has([211, 1211]), axiom], held = [has([65, 1390])];
+    const top = () => [...fitOffer(tree, offer, held)].sort((a, b) => b.fit - a.fit).map((r) => r.id);
+    const was = STATS_CAP.points;
+    try {
+      STATS_CAP.points = 0; const tree0 = fitOffer(tree, offer, held); expect(top()[0]).toBe(axiom);
+      STATS_CAP.points = was; expect(top()[0]).toBe(axiom);
+      // the applied move is exactly the clamped table sum
+      for (const r of fitOffer(tree, offer, held)) {
+        const raw = augmentPart(r.id, held).strength + SITE_WEIGHTS.card * sitePoints(tree, r.id);
+        expect(r.fit - tree0.find((x) => x.id === r.id)!.fit).toBeCloseTo(Math.max(-was, Math.min(was, raw)), 6);
+      }
+      STATS_CAP.points = Infinity; expect(top()[2]).toBe(axiom); // the regression the cap fixes
+    } finally { STATS_CAP.points = was; }
+  });
+  it('a card-to-card link is added in full and is not capped', () => {
+    Object.assign(AUG_WEIGHTS, SHIPPED);
+    const champ = Object.keys(AUGMENT_TREES).find((c) => Object.keys(AUGMENT_TREES[c]!.a).some((id) => (AUG_LINKS[id] ?? []).some(([ids, v]) => v > 1 && ids.some((x) => AUGMENT_TREES[c]!.a[String(x)]))))!;
+    const tree = AUGMENT_TREES[champ]!;
+    const id = Number(Object.keys(tree.a).find((k) => (AUG_LINKS[k] ?? []).some(([ids, v]) => v > 1 && ids.some((x) => tree.a[String(x)])))!);
+    const partner = AUG_LINKS[String(id)]!.find(([ids, v]) => v > 1 && ids.some((x) => tree.a[String(x)]))![0][0];
+    const link = augmentPart(id, [partner]).link, was = STATS_CAP.points, lw = AUG_WEIGHTS.link;
+    expect(link).toBeGreaterThan(0);
+    try {
+      STATS_CAP.points = 0;
+      const withLink = fitOffer(tree, [id], [partner])[0].fit;
+      AUG_WEIGHTS.link = 0; const noLink = fitOffer(tree, [id], [partner])[0].fit; AUG_WEIGHTS.link = lw;
+      expect(withLink - noLink).toBeCloseTo(link, 6);
+    } finally { STATS_CAP.points = was; AUG_WEIGHTS.link = lw; }
   });
 });
