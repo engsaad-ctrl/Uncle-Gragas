@@ -10,6 +10,14 @@ describe('offerPlanIds', () => {
     expect(offerPlanIds(new Set([10, 20]), true)).toEqual([10, 20]);
     expect(offerPlanIds(new Set(), true)).toEqual([]);
   });
+  // T408 (owner 2026-12-04 «f7 not shown any thing»): a read with a reroll holds up to 8 cards, but main plans at most 4 (more was refused
+  // as "bad ids" and F7 showed no card values at all): the 4 that fit his tree best get full plans, ties in read order.
+  it('plans at most four cards, the best-fitting first', () => {
+    const fit = new Map([[10, 20], [20, 90], [30, 50], [40, 90], [50, 10], [60, 70]]);
+    expect(offerPlanIds(new Set([10, 20, 30, 40, 50, 60]), false, (id) => fit.get(id))).toEqual([20, 40, 60, 30]);
+    expect(offerPlanIds(new Set([10, 20, 30, 40, 50]), false)).toEqual([10, 20, 30, 40]); // no fit known: the first four read
+    expect(offerPlanIds(new Set([10, 20, 30, 40]), false, (id) => fit.get(id))).toEqual([10, 20, 30, 40]); // four or fewer: unchanged
+  });
 });
 
 describe('rankOffer', () => {

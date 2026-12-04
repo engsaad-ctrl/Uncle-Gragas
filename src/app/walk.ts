@@ -1,8 +1,16 @@
 // The player's own walk: the cards on offer and the items he really bought, typed in by him, since the engine can't see them.
 
-/** Search complete builds once three cards are entered (a four-card round recomputes on the fourth) or the player requests a partial comparison. */
-export const offerPlanIds = (offer: ReadonlySet<number>, comparePartial: boolean): number[] =>
-  offer.size >= 3 || comparePartial ? [...offer] : [];
+/** Main computes full plans for at most this many cards (services.cardValues; more is refused and no card gets a value). */
+export const MAX_PLANS = 4;
+/** Search complete builds once three cards are entered (a four-card round recomputes on the fourth) or the player requests a partial comparison.
+ *  T408: a read with a reroll holds up to 8 cards; the MAX_PLANS that fit his tree best get plans (ties and unknown fit: read order). */
+export const offerPlanIds = (offer: ReadonlySet<number>, comparePartial: boolean, fit?: (id: number) => number | undefined): number[] => {
+  if (offer.size < 3 && !comparePartial) return [];
+  const ids = [...offer];
+  if (ids.length <= MAX_PLANS) return ids;
+  const score = (id: number) => fit?.(id) ?? -Infinity;
+  return ids.map((id, i) => ({ id, i })).sort((a, b) => score(b.id) - score(a.id) || a.i - b.i).slice(0, MAX_PLANS).map((x) => x.id);
+};
 
 /** Settled cards first by percent, then cards with an open condition by percent (the owner, 2026-11-09: kept apart), then unknown. */
 export const rankOffer = <T>(cards: T[], percent: (card: T) => number | undefined, open: (card: T) => boolean = () => false): T[] =>

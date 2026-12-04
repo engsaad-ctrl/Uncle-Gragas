@@ -3,7 +3,7 @@
 import type { Advice } from '../ai/advisor.js';
 import { EZREAL, MANAMUNE, MURAMANA, TEAR, ezrealNextItems, ezrealTearStage } from '../app/ezrealPurchases.js';
 import { walkedPath, type BuildPath } from '../app/buildPath.js';
-import { offerPlanIds, pathChange, pathChangeLine, planReason, rankOffer, walkItems } from '../app/walk.js';
+import { MAX_PLANS, offerPlanIds, pathChange, pathChangeLine, planReason, rankOffer, walkItems } from '../app/walk.js';
 import { cardFit, conflictsWith, itemPart, openLines, placesOf, type ChampionDamage } from '../ai/lines.js';
 import { CHAMPION_KITS } from '../ai/championKits.js';
 import { augmentStage, HIT_QUEST_AUGMENTS, MAYHEM_MAX_LEVEL, type AugmentProgress } from '../ai/augmentProgress.js';
@@ -121,7 +121,10 @@ const cardContext = () => `${loadId}|${data?.game}|${data?.champion?.id}|${[...p
 async function refreshCardMath() {
   const champion = data?.champion;
   const held = data?.live?.items ?? owned;
-  const plans = offerPlanIds(offer, comparePartialOffer);
+  // T408: more than four cards read: the best-fitting four on his tree get full plans; every card still gets its value.
+  const fitTree = champion ? AUGMENT_TREES[String(champion.id)] : undefined;
+  const fitPct = offer.size > MAX_PLANS && fitTree ? new Map(fitOffer(fitTree, [...offer], [...picked]).map((f) => [f.id, f.pct])) : undefined;
+  const plans = offerPlanIds(offer, comparePartialOffer, fitPct && ((id) => fitPct.get(id)));
   const context = cardContext();
   const key = `${context}|${plans.join()}`;
   if (key === cardMathFor || !champion || data?.mode !== 'mayhem') return;

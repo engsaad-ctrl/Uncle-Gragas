@@ -143,6 +143,32 @@ function adoptGameChampion(state: LcuState): boolean {
   }
   return false;
 }
+/** T408 (owner 2026-12-04 «still the problem the app dosnt know im in game»): the watcher calls back only when the client's state changes,
+ *  so a game whose teams or puuid were not readable at that one moment stayed unknown to its end. While a game runs, look again every few
+ *  seconds; if his champion still can't be found in the game's teams after 30 s, note once per match what the client gave (no identities). */
+let inGameSince = 0;
+let identityNoted = -1;
+function retryGameChampion() {
+  const state = watcher.state;
+  if (!IN_GAME.has(state.phase)) { inGameSince = 0; return; }
+  inGameSince ||= Date.now();
+  if (adoptGameChampion(state)) {
+    if (state.phase === 'InProgress' && overlayOn && lastPick?.mode === 'mayhem') cards.warm();
+    followIdentity();
+    return;
+  }
+  if (myChampionInGame(watcher.session, myPuuid) !== null || Date.now() - inGameSince < 30_000 || identityNoted === matchEpoch.value) return;
+  identityNoted = matchEpoch.value;
+  const data = (watcher.session as { gameData?: Record<string, unknown> } | null | undefined)?.gameData;
+  const team = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
+  const all = [...team(data?.teamOne), ...team(data?.teamTwo)];
+  logError('identity', new Error(`in game, own champion not in the teams: ${JSON.stringify({
+    phase: state.phase, mode: state.mode, queueId: state.queueId, gameMode: state.gameMode, pick: lastPick ? `${lastPick.championId}/${lastPick.mode}` : null,
+    puuidKnown: !!myPuuid, teamOne: team(data?.teamOne).length, teamTwo: team(data?.teamTwo).length,
+    withPuuid: all.filter((p) => typeof p?.puuid === 'string' && p.puuid).length, withChampion: all.filter((p) => Number(p?.championId) > 0).length,
+    fields: Object.keys(all[0] ?? {}).sort().join(','), selections: team(data?.playerChampionSelections).length,
+  })}`));
+}
 /** The open F7 page and the cards round follow a new champion, mode or match (T037). */
 function followIdentity() {
   const now = overlayIdentity();
@@ -667,6 +693,7 @@ app.whenReady().then(() => {
   createWindow();
   services.warm();
   watcher.start();
+  setInterval(retryGameChampion, 3_000); // T408: a game's champion is looked for again until found
   overlay.prepare();
   void updates.check();
   // The app stays open for days: look again every half hour, but never start a download during a game.
