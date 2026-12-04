@@ -186,20 +186,13 @@ body { min-height: 100vh; background: var(--enamel); }
 .line-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: var(--bar-h); box-sizing: border-box; padding: 8px 24px; background: var(--enamel); border-bottom: 1px solid var(--rule); }
 .line-bar .brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--porcelain); font-size: 15px; font-weight: 700; letter-spacing: .01em; direction: ltr; }
 .line-bar .brand img { width: 32px; height: 32px; border-radius: 8px; }
-.stations { --gap: 4px; position: relative; display: flex; flex: none; align-items: center; gap: var(--gap); }
-.stations::before { content: ""; position: absolute; inset-inline: 22px; top: 50%; height: 3px; margin-top: -1.5px; background: color-mix(in srgb, var(--porcelain) 22%, transparent); border-radius: 2px; }
-.stations a { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 9px; color: var(--porcelain-2); font-weight: 600; white-space: nowrap; border-radius: 999px; transition: color .15s, background-color .15s; }
-.stations a::before { content: ""; position: relative; z-index: 1; flex: none; width: 12px; height: 12px; box-sizing: border-box; background: var(--enamel); border: 3px solid color-mix(in srgb, var(--porcelain) 55%, transparent); border-radius: 50%; transition: border-color .15s, background-color .15s, box-shadow .25s; }
-.stations a span { position: relative; z-index: 1; padding: 0 4px; background: var(--enamel); }
-.stations a:hover { color: var(--porcelain); }
-.stations a:hover::before { border-color: var(--porcelain); }
-.stations a.active { color: var(--porcelain); }
-.stations a.active::before { width: 16px; height: 16px; background: var(--porcelain); border-color: var(--porcelain); box-shadow: 0 0 0 4px color-mix(in srgb, var(--route-ap) 45%, transparent); }
-.stations a.active span { font-weight: 700; }
-.stations img { width: 22px; height: 22px; flex: none; border-radius: 50%; }
-.stations img[hidden] { display: none; }
-.stations img:not([hidden]) ~ span { padding-inline-start: 0; }
-.stations a:has(img:not([hidden]))::before { display: none; }
+/* Top menu: plain tabs, the open page underlined (owner 2026-12-04 «القائمه اللي فوق سيئة», preview «اعتمد»). */
+.top-tabs { display: flex; flex: none; align-self: stretch; align-items: stretch; gap: 2px; margin-block: -8px; }
+.top-tabs a { display: flex; align-items: center; gap: 6px; padding: 0 14px; color: var(--porcelain-2); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; transition: color .15s, border-color .15s; }
+.top-tabs a:hover { color: var(--porcelain); }
+.top-tabs a.active { color: var(--porcelain); font-weight: 700; border-bottom-color: var(--route-ap); }
+.top-tabs img { width: 22px; height: 22px; flex: none; border-radius: 50%; }
+.top-tabs img[hidden] { display: none; }
 .modes { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px; background: var(--enamel-2); border: 1px solid var(--rule); border-radius: 999px; }
 .modes-label { padding: 0 10px 0 6px; color: var(--porcelain-2); font-size: 12px; font-weight: 600; }
 .modes button { padding: 5px 12px; color: var(--porcelain-2); font: inherit; font-size: 13px; font-weight: 600; background: none; border: 0; border-radius: 999px; cursor: pointer; transition: color .15s, background-color .15s; }

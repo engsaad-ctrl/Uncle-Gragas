@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { teamsInGame } from '../../src/lcu/teams.js';
+import { myChampionInGame, teamsInGame } from '../../src/lcu/teams.js';
+
+describe('myChampionInGame', () => {
+  const flow = { gameData: { teamOne: [{ championId: 131, puuid: 'a' }], teamTwo: [{ championId: 222, puuid: 'c' }, { championId: 0, puuid: 'd' }] } };
+  it('finds his champion by his puuid on either team (app or client restarted mid-game)', () => {
+    expect(myChampionInGame(flow, 'a')).toBe(131);
+    expect(myChampionInGame(flow, 'c')).toBe(222);
+  });
+  it('gives null when he is not listed, has no champion, or his puuid is unknown', () => {
+    expect(myChampionInGame(flow, 'x')).toBeNull();
+    expect(myChampionInGame(flow, 'd')).toBeNull();
+    expect(myChampionInGame(flow, null)).toBeNull();
+    expect(myChampionInGame(null, 'a')).toBeNull();
+  });
+});
 
 describe('teamsInGame', () => {
   const flow = {

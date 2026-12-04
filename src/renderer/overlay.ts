@@ -1626,6 +1626,21 @@ window.lolh.onOverlayPicks((snap) => {
   if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); comparePartialOffer = false; readNote = ''; }
   afterMarks();
 });
+// T404 mini read (owner 2026-12-04 «اذا قريت البطاقات الشاشة f7 ماتتحدث عشان اختار منها»): the cards read on the small button fill
+// this offer (a reroll's new cards added), for this match and champion only, so he can pick here as well as on the app's cards page.
+window.lolh.onCardRound((round) => {
+  if (!round || !data || data.champion?.id !== round.championId || data.game !== round.game) return;
+  if (round.ids.some((id) => picked.has(id))) return; // a card of it is already taken: that offer is over
+  offerGen++; // a read started here belongs to the offer this round replaces
+  for (const id of offer) if (!round.ids.includes(id)) delete abilityTargets[id];
+  offer.clear(); comparePartialOffer = false;
+  for (const id of round.ids.slice(0, MAX_OFFER)) offer.add(id);
+  const added = round.fresh.length < round.ids.length ? round.fresh.length : 0;
+  readNote = added ? `أضاف الرول ${added} بطاقات` : `قرأت ${round.ids.length}`;
+  openFolds.add('offer');
+  void refreshCardMath().catch(() => undefined);
+  redrawBuild();
+});
 window.lolh.onOverlayState((s) => {
   const same = (s.championId ?? undefined) === data?.champion?.id && (s.mode ?? undefined) === data?.mode && (s.game ?? undefined) === data?.game;
   if (same) return;

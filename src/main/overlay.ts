@@ -152,6 +152,11 @@ export function overlayWindow(root: string, dataDir?: string) {
     picks(snap: unknown) {
       win?.webContents.send('overlay:picks', snap);
     },
+    /** T404 mini read (owner 2026-12-04 «اذا قريت البطاقات الشاشة f7 ماتتحدث عشان اختار منها»): the round read on the small button;
+     *  an open F7 puts its cards in its offer, so he can pick there too. */
+    round(r: unknown) {
+      win?.webContents.send('cards:round', r);
+    },
     /** T404: the game's window while it is known, so the card reader takes its picture of that screen. */
     gameRect() {
       return game;

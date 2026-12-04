@@ -12,6 +12,20 @@ export interface GamePlayer {
   name: string;
 }
 
+/** His own champion in a loaded game, found by his puuid in the session's teams: the app opened, or the client came back, after
+ *  champ select (owner 2026-12-04 «اذا سكرت البرنامج ورجعت فتحته مايعرف اني بقيم»). null when he is not listed or the client hides puuids. */
+export function myChampionInGame(gameflow: unknown, puuid: string | null | undefined): number | null {
+  if (!puuid) return null;
+  const data = obj(obj(gameflow)?.gameData);
+  for (const t of [data?.teamOne, data?.teamTwo]) {
+    for (const p of (Array.isArray(t) ? t : []).map(obj)) {
+      const id = Number(p?.championId) || 0;
+      if (id > 0 && str(p?.puuid) === puuid) return id;
+    }
+  }
+  return null;
+}
+
 export function teamsInGame(gameflow: unknown, myChampion: number | null | undefined, myTeam?: 'ORDER' | 'CHAOS'): { mine: GamePlayer[]; enemy: GamePlayer[] } | null {
   const data = obj(obj(gameflow)?.gameData);
   const team = (v: unknown): GamePlayer[] =>

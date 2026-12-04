@@ -11,9 +11,9 @@ import { findClient, lcuCaller, lcuGetter } from '../lcu/client.js';
 import { mayhemAugmentCheck } from '../lcu/diagnostics.js';
 import { collectMayhemGames } from '../lcu/mayhemGames.js';
 import { loadProfile, parsePuuid, toRanked, type RankedQueue } from '../lcu/profile.js';
-import { teamsInGame, type GamePlayer } from '../lcu/teams.js';
+import { myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js';
 import { LcuWatcher } from '../lcu/watcher.js';
-import { enemiesInGame } from '../lcu/state.js';
+import { enemiesInGame, type LcuState } from '../lcu/state.js';
 import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
@@ -115,8 +115,44 @@ async function followGame() {
     await new Promise((r) => setTimeout(r, 2000));
   }
 }
+/** His puuid, asked once per client connection: finds his champion in a game the app did not see picked. */
+let myPuuid: string | null = null;
+let puuidAsk: Promise<void> | undefined;
+const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
+/** In a game with no champ-select pick seen (the app or the client restarted mid-game), or a pick from an earlier game: take his
+ *  champion from the game's own teams. Returns true when the remembered pick changed. */
+function adoptGameChampion(state: LcuState): boolean {
+  if (!IN_GAME.has(state.phase)) return false;
+  const champ = myChampionInGame(watcher.session, myPuuid);
+  const mode = state.mode ?? lastPick?.mode;
+  if (champ && mode && (champ !== lastPick?.championId || mode !== lastPick.mode)) {
+    lastPick = { championId: champ, mode, position: lastPick?.championId === champ ? lastPick.position : null };
+    return true;
+  }
+  if (!myPuuid && !puuidAsk && watcher.creds) {
+    puuidAsk = lcuCaller(watcher.creds)('GET', '/lol-summoner/v1/current-summoner')
+      .then((me) => {
+        const p = (me as { puuid?: unknown } | null)?.puuid;
+        if (typeof p !== 'string' || !p) return;
+        myPuuid = p;
+        // The watcher calls back only on a change: apply the champion now, as a state change would.
+        if (adoptGameChampion(watcher.state)) { if (watcher.state.phase === 'InProgress' && overlayOn && lastPick?.mode === 'mayhem') cards.warm(); followIdentity(); }
+      })
+      .catch(() => undefined)
+      .finally(() => { puuidAsk = undefined; });
+  }
+  return false;
+}
+/** The open F7 page and the cards round follow a new champion, mode or match (T037). */
+function followIdentity() {
+  const now = overlayIdentity();
+  if (now.key !== sentIdentity) { sentIdentity = now.key; overlay.notify(now.state); }
+  dropStaleRound();
+}
 const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c), onError: (err) => logError('client', err) }, (state) => {
+  if (state.phase === 'Disconnected') myPuuid = null; // another account may sign in
   if (state.championId && state.mode) lastPick = { championId: state.championId, mode: state.mode, position: state.position };
+  else adoptGameChampion(state);
   const creds = watcher.creds;
   if (creds && state.phase !== lastPhase && COLLECT_ON.has(state.phase)) {
     collecting = collecting.then(() =>
@@ -146,9 +182,7 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   else if (state.phase !== 'InProgress') overlay.setGame(null);
   mainWindow?.webContents.send('lcu:state', state);
   // The open F7 page follows a new champion, mode or match without a reload (T037); level and items keep their own 10 s read.
-  const now = overlayIdentity();
-  if (now.key !== sentIdentity) { sentIdentity = now.key; overlay.notify(now.state); }
-  dropStaleRound();
+  followIdentity();
 });
 handle('lcu:state', () => watcher.state);
 let sentIdentity = '';
@@ -214,6 +248,7 @@ const publishRound = (round: CardRound | undefined) => {
   cardRound = round && { ...round, rev: ++roundStamp };
   roundShown = !!cardRound;
   mainWindow?.webContents.send('cards:round', cardRound ?? null);
+  if (cardRound) overlay.round(cardRound); // F7 shows the read cards too
 };
 /** Called on every client state change: a round of another match or champion, or after the match, is gone from main and from the page.
  *  A failed client poll reads as Disconnected: the round is kept but hidden from the page (no pick while it can't be checked), and shown

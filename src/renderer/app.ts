@@ -26,7 +26,8 @@ function route() {
   nextPage();
   const token = ++renderId;
   const alive = () => token === renderId; // a newer route started: drop late results
-  const [, view = 'tree', id, mode, position] = location.hash.split('/'); // the tree is the main page (PRODUCT.md: the tree is the face)
+  // The champions page opens first (owner 2026-12-04 «افتح لي صفحة الابطال على طول», preview «اعتمد»).
+  const [, view = 'champions', id, mode, position] = location.hash.split('/');
   const tab = view === 'champion' ? 'champions' : view;
   for (const a of byId('menu').querySelectorAll('a')) a.classList.toggle('active', a.dataset.tab === tab);
   for (const b of byId('modes').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === getAppMode());
@@ -445,9 +446,12 @@ window.lolh.onLcuState((s) => void onLcu(s));
 void window.lolh.lcuState().then(onLcu);
 
 // T404 mini read: a read on the small bar opens the cards page here (or redraws it with a reroll's new cards); a pick clears it.
+// A round gone (picked, the match over, or a lost client) leaves the champions page, not an empty cards page (owner 2026-12-04 screenshot:
+// the page stood empty after the game).
 window.lolh.onCardRound((round) => {
-  if (location.hash.startsWith('#/cards')) route();
-  else if (round) location.hash = '#/cards';
+  if (!round) { if (location.hash.startsWith('#/cards')) location.hash = '#/champions'; }
+  else if (location.hash.startsWith('#/cards')) route();
+  else location.hash = '#/cards';
 });
 window.lolh.onCardSaved((note) => toast([savedNote(note)]));
 

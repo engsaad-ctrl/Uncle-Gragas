@@ -25,7 +25,7 @@ Old names (`--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--muted`, `--acc
 Fonts: Cairo for Arabic and Inter for English card and item names. These are the owner's picks; keep them even though the design detector flags Inter.
 
 ## Components
-- **Line bar** (`header.line-bar`): the top navigation is a single line with stations. Every station has a word label. The current page is a filled porcelain ring with a cobalt halo. The mode switch (Mayhem / ARAM / Arena / Rift) is a pill segment, and the active mode is porcelain-filled.
+- **Line bar** (`header.line-bar`): the top navigation is plain word tabs (owner 2026-12-04 replaced the station line). The current page is porcelain text with a cobalt underline. The champions page is first and opens when the app starts. The mode switch (Mayhem / ARAM / Arena / Rift) is a pill segment, and the active mode is porcelain-filled.
 - **Route** (`.route`): one row per build line. Its ink comes from the line's items: AD scarlet, AP cobalt, two or more heal items green, otherwise amber. The followed line is at full strength and the others dim to 38%. Lines stay straight.
 - **Station** (`.stop`): a white ring on the track.
   - *Passed* (card taken): the ring fills with the route ink and the name is struck through.
