@@ -1,5 +1,6 @@
-// A hidden log of what went wrong, on this machine only: never shown and never sent. It leaves the machine only inside the
-// diagnostics file the player chooses to export. Account ids and the Windows user name are taken out of each line.
+// A hidden log of what went wrong, never shown. It leaves the machine inside the diagnostics file the player chooses to export, and,
+// with the player's yes (setting «إرسال الأخطاء»), grouped in error reports to the sharing server (errorReport.ts, owner 2026-12-05).
+// Account ids and the Windows user name are taken out of each line.
 
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 

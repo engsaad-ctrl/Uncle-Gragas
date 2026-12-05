@@ -97,6 +97,8 @@ declare global {
       onOverlayState(callback: (state: { championId: number | null; mode: 'mayhem' | 'arena' | 'aram' | null; game: number | null }) => void): void;
       /** Both teams once the game is loaded, with ranks and how they compare; null before. */
       setShareGames(on: boolean): Promise<boolean>;
+      /** Error reports (T419): the player's own yes, asked once apart from game sharing. True when a server exists to send to. */
+      setSendErrors(on: boolean): Promise<boolean>;
       gameTeams(): Promise<Reply<GameTeams | null>>;
       gameProgress(championId: number, fresh?: boolean): Promise<Reply<{ game: number; level?: number; items?: number[] }>>;
       /** The pick log main keeps for this match (src/main/pickLog.ts): mark or unmark one augment; main records the level and the order. */

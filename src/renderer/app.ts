@@ -210,8 +210,59 @@ function storedShare() {
 shareSection.hidden = true;
 void window.lolh.setShareGames(storedShare()).then((offered) => {
   shareSection.hidden = !offered;
+  shareChecked = true; // Codex review 4: the error question waits for this, so the two never open together
   if (offered && !askedShare()) askShare();
+  else nextAsk();
 });
+// Error reports (T419, owner «اعتمد» on the preview): their own yes, asked once of every player, after the sharing question if both are new.
+const ERRORS_TEXT = 'نوع الخطأ ومكانه ونسخة البرنامج فقط. بلا أسماء ولا حسابات ولا محادثات.';
+const stored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return 'off'; // nowhere to remember the answer: off, and not asked on every start
+  }
+};
+const errorsSection = section(
+  'إرسال الأخطاء',
+  pills('إرسال الأخطاء', [['on', 'مفعّل'], ['off', 'معطّل']], stored('sendErrors') === 'on' ? 'on' : 'off', (v) => {
+    try {
+      localStorage.setItem('sendErrors', v);
+    } catch {
+      // not remembered this time; harmless
+    }
+    void window.lolh.setSendErrors(v === 'on');
+  }),
+  el('p', 'hint', ERRORS_TEXT),
+);
+errorsSection.hidden = true;
+let errorsOffered = false;
+let shareChecked = false;
+void window.lolh.setSendErrors(stored('sendErrors') === 'on').then((offered) => {
+  errorsSection.hidden = !offered;
+  errorsOffered = offered;
+  if (!document.querySelector('.share-ask')) nextAsk();
+});
+/** The error question, once, when no other question is open. */
+function nextAsk() {
+  if (!shareChecked || !errorsOffered || stored('sendErrors') !== null || document.querySelector('.share-ask')) return;
+  const box = el('div', 'settings-pop share-ask');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'إرسال الأخطاء');
+  const answer = (index: number) => {
+    errorsSection.querySelectorAll<HTMLButtonElement>('.pills button')[index].click();
+    box.remove();
+  };
+  const yes = el('button', 'pill active', 'أرسل الأخطاء');
+  const no = el('button', 'pill', 'لا');
+  yes.type = no.type = 'button';
+  yes.addEventListener('click', () => answer(0));
+  no.addEventListener('click', () => answer(1));
+  const row = el('div', 'pills');
+  row.append(yes, no);
+  box.append(el('h4', '', 'ترسل أخطاء البرنامج لنصلحها؟'), el('p', 'hint', ERRORS_TEXT), row);
+  document.body.append(box);
+}
 // F7 on the phone (off by default): the link carries the access key, so it is shown only here.
 const WEB_HINT = 'يفتح نافذة F7 في متصفح جوالك على نفس الواي فاي. اكتب الرابط في متصفح الجوال مرة واحدة واحفظه. إن لم تفتح الصفحة في الجوال فاضغط «اسمح للجوال في جدار ويندوز» ووافق على طلب ويندوز، وتأكد أن الجوال على نفس الواي فاي لا على بيانات الجوال. لا تشارك الرابط: فيه رمز الدخول.';
 const webLink = el('p', 'hint en web-link');
@@ -252,6 +303,7 @@ function askShare() {
   const answer = (index: number) => {
     shareSection.querySelectorAll<HTMLButtonElement>('.pills button')[index].click();
     box.remove();
+    nextAsk();
   };
   const yes = el('button', 'pill active', 'شارك مبارياتي');
   const no = el('button', 'pill', 'لا');
@@ -263,7 +315,7 @@ function askShare() {
   box.append(el('h4', '', 'هل تشارك مبارياتك لتحسين التقييمات؟'), el('p', 'hint', SHARE_TEXT), row);
   document.body.append(box);
 }
-settings.append(shareSection);
+settings.append(shareSection, errorsSection);
 settings.append(section('مصادر البيانات', el('p', 'hint', 'نِسب فوز الأبطال والتعزيزات من AramHex (السيرفر الصيني): github.com/czgreat/aramhex-data برخصة CC BY-NC 4.0. ونِسب من ARAMKit (aramkit.com) تُقرأ لكل بطل عند فتحه للاستخدام الشخصي، وجدول تأثير التعزيزات في الأيتمات محسوب منها لكل باتش. غيّرناها بخلطها مع مبارياتنا لحساب الحروف، وليس البرنامج تجارياً.')));
 settings.append(
   section('التحديثات', updateButton, updateNote, versionNote),

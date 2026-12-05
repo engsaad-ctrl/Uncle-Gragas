@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('lolh', {
   clearAiKey: () => ipcRenderer.invoke('ai:key:clear'),
   setOverlayEnabled: (on) => ipcRenderer.invoke('overlay:enabled', on === true),
   setShareGames: (on) => ipcRenderer.invoke('share:enabled', on === true),
+  setSendErrors: (on) => ipcRenderer.invoke('errors:enabled', on === true),
   gameWindowMode: () => ipcRenderer.invoke('game:windowMode'),
   setBorderless: () => ipcRenderer.invoke('game:borderless'),
   updateStatus: () => ipcRenderer.invoke('update:status'),

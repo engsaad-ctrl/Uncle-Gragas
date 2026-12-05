@@ -21,6 +21,8 @@ import { createOfferLog, type OfferEntry } from './offerLog.js';
 import { markableInMayhem } from '../texts/augments.js';
 import type { Position } from '../stats/opgg.js';
 import { errorLog } from './errorLog.js';
+import { sendErrorReport } from './errorReport.js';
+import { release } from 'node:os';
 import { gameWindowRect } from './gameWindow.js';
 import { shareGames } from '../lcu/shareGames.js';
 import { withTimeout } from './fetchTimeout.js';
@@ -190,6 +192,7 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
         (n) => n && watcher.note(`mayhem games: ${n} added`),
         (err) => (logError('collect', err), watcher.note(`mayhem games: ${err instanceof Error ? err.message : String(err)}`)),
       ).then(() => {
+        reportErrors();
         if (!shareOn || !SHARE_URL) return;
         return shareGames(services.mayhemFile, SHARE_URL, fetchImpl).then(
           (r) => watcher.note(`shared games: ${r.sent} sent, ${r.taken} taken`),
@@ -202,6 +205,10 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   // teams, as other overlays do (only with F7 turned on).
   if (state.phase === 'InProgress' && lastPhase !== 'InProgress' && lastPick && lastPick.mode !== 'arena' && overlayOn) overlay.show('teams');
   const started = state.phase === 'InProgress' && lastPhase !== 'InProgress';
+  // Error reports (owner 12-05 «اداه ترصد الاخطاء»): the start of a match and a client lost in one are written to the log, so a report
+  // shows whether the app knew the match (no names: known or unknown only).
+  if (started) logError('game', `match started: mode ${state.mode ?? lastPick?.mode ?? 'unknown'}, champion ${lastPick ? 'known' : 'unknown'}`);
+  if (lastPhase === 'InProgress' && state.phase === 'Disconnected') logError('game', 'client lost during a match');
   // A match just ended (not a lost connection): his number from 100 for it, once the client's history has it.
   if (lastPhase === 'InProgress' && state.phase !== 'InProgress' && state.phase !== 'Disconnected') {
     const gameId = matchEpoch.gameId ?? sessionGameId();
@@ -338,7 +345,11 @@ const sameMatch = (game: number, champion: number) => activeMayhem() && lastPick
 handle('cards:mini', () => reply(async () => {
   if (roundBusy) throw new Error(roundBusy === 'read' ? 'جارٍ القراءة' : 'جارٍ تسجيل الاختيار');
   const champion = lastPick?.championId, game = matchEpoch.value;
-  if (!activeMayhem() || champion === undefined || game === undefined) throw new Error('القراءة أثناء مباراة Mayhem فقط');
+  if (!activeMayhem() || champion === undefined || game === undefined) {
+    // Error reports: why a read was refused (owner 12-05: his brother's reads said no cards).
+    logError('cards', `read refused: phase ${watcher.state.phase}, mode ${watcher.state.mode ?? lastPick?.mode ?? 'unknown'}, champion ${champion === undefined ? 'unknown' : 'known'}, match ${game === undefined ? 'none' : 'yes'}`);
+    throw new Error('القراءة أثناء مباراة Mayhem فقط');
+  }
   roundBusy = 'read';
   retryUnsaved();
   try {
@@ -346,6 +357,7 @@ handle('cards:mini', () => reply(async () => {
     const data = await services.overlayData({ ...lastPick!, mode: watcher.state.mode ?? lastPick!.mode });
     if (!sameMatch(game, champion) || data.champion?.id !== champion) throw new Error('تغيّرت المباراة أثناء القراءة');
     const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).map((h) => h.id);
+    if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms`);
     const next = addRead(liveRound() ?? undefined, game, champion, hits, heldNow(game, champion));
     if (next.full) throw new Error('وصلت حد القراءات لهذا العرض: اختر بطاقة');
     publishRound(next);
@@ -675,6 +687,29 @@ handle('share:enabled', (_e, on: unknown) => {
   shareOn = on === true;
   return Boolean(SHARE_URL);
 });
+// Codex review 3 (T419 P1): error reports have their own yes, asked once of every player (game sharing never agreed to them).
+let errorsOn = false;
+handle('errors:enabled', (_e, on: unknown) => {
+  errorsOn = on === true;
+  if (errorsOn) reportSoon();
+  else if (reportTimer) { clearTimeout(reportTimer); reportTimer = undefined; }
+  return Boolean(SHARE_URL);
+});
+// Error reports: sent with the player's yes, a minute after it is given, after each collection and every 15 minutes (only new lines travel).
+let reporting: Promise<unknown> | undefined;
+function reportErrors() {
+  if (!errorsOn || !SHARE_URL || reporting) return;
+  // A failed report is noted, not logged: logging it would make the next report about itself.
+  reporting = sendErrorReport({ logFile, url: SHARE_URL, fetchImpl, app: app.getVersion(), os: `windows ${release()}` })
+    .then((n) => n && watcher.note(`error report: ${n} kinds sent`), (err) => watcher.note(`error report: ${err instanceof Error ? err.message : String(err)}`))
+    .finally(() => { reporting = undefined; });
+}
+let reportTimer: ReturnType<typeof setTimeout> | undefined;
+function reportSoon() {
+  if (reportTimer) return;
+  reportTimer = setTimeout(() => { reportTimer = undefined; reportErrors(); }, 60_000);
+}
+setInterval(reportErrors, 15 * 60_000).unref();
 // F7 on the phone (off by default): served on the home network only while turned on in settings. The key is made once
 // and kept, so the phone's saved link keeps working.
 let web: Server | undefined;

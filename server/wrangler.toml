@@ -6,3 +6,7 @@ compatibility_date = "2026-10-01"
 binding = "DB"
 database_name = "uncle-gragas-games"
 database_id = "f605101c-5362-4951-bc4a-f299681be326"
+
+# Error reports: old ones are removed daily (worker.ts scheduled).
+[triggers]
+crons = ["0 4 * * *"]
