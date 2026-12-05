@@ -95,7 +95,7 @@ describe('champion-free augment part', () => {
   it('a held partner raises the card by its link points times the weight, on any champion, and says why', () => {
     const off = fitWith({ strength: 0, link: 0 }, [partner]), on = fitWith({ strength: 0, link: 2 }, [partner]);
     expect(on.fit - off.fit).toBeCloseTo(2 * pts, 6);
-    expect(on.because.some((b) => b.includes('يرتبط'))).toBe(true);
+    expect(on.because.some((b) => b.startsWith('يتركب مع '))).toBe(true);
     expect(fitWith({ strength: 0, link: 2 }, []).fit).toBe(fitWith({ strength: 0, link: 0 }, []).fit);
   });
   it('the card strength moves the fit by its points times the weight', () => {
@@ -114,8 +114,8 @@ describe('champion-free augment part', () => {
     expect(SHIPPED.strength * CARD_STRENGTH[String(strong)]).toBeGreaterThanOrEqual(4);
     expect(SHIPPED.strength * CARD_STRENGTH[String(weak)]).toBeLessThanOrEqual(-4);
     const rows = fitOffer(tree, [strong, weak, id], []);
-    expect(rows.find((r) => r.id === strong)!.because).toContain('يفوز أكثر من غيره في المتوسط عبر الأبطال.');
-    expect(rows.find((r) => r.id === weak)!.because).toContain('يفوز أقل من غيره في المتوسط عبر الأبطال.');
+    expect(rows.find((r) => r.id === strong)!.because).toContain('قوي عمومًا.');
+    expect(rows.find((r) => r.id === weak)!.because).toContain('ضعيف عمومًا.');
     expect(rows[0].id).not.toBe(weak);
     for (const r of rows) expect(Number.isFinite(r.pct)).toBe(true);
     expect(Math.abs(rows.reduce((s, r) => s + r.pct, 0) - 100)).toBeLessThanOrEqual(2);
@@ -190,7 +190,7 @@ describe('enemy rules', () => {
     expect(fitPercent(t, 1345, [], { tanks: 3, cc: 0 })).toBe(50 + ENEMY_STEP);
     expect(fitPercent(t, 1345, [], { tanks: 2, cc: 0 })).toBe(50);
     expect(fitPercent(t, 3150, [], { tanks: 3, cc: 0 })).toBe(50 - ENEMY_STEP);
-    expect(fitOffer(t, [3150], [], { tanks: 3, cc: 0 })[0].because.join(' ')).toMatch(/أضعف/);
+    expect(fitOffer(t, [3150], [], { tanks: 3, cc: 0 })[0].because.join(' ')).toMatch(/ضعيف/);
     expect(fitPercent(t, 9, [], { tanks: 5, cc: 5 })).toBe(50);
     expect(fitOffer(t, [1001], [], { tanks: 0, cc: 3 })[0].because).toHaveLength(1);
     expect(fitPercent(t, 3150)).toBe(50);
@@ -422,7 +422,7 @@ describe('no crit (T294)', () => {
     expect(fitPercent(none, 2024)).toBe(60 - NO_CRIT_STEP);
     const some: CompactTree = { ...none, lines: [['AD', '', ['Infinity Edge', 'The Collector']]] };
     expect(fitPercent(some, 2024)).toBe(60);
-    expect(fitOffer(none, [2024])[0].because.join(' ')).toContain('بلا ضربة حرجة');
+    expect(fitOffer(none, [2024])[0].because.join(' ')).toContain('يحتاج ضربة حرجة');
   });
 });
 

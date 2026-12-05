@@ -24,7 +24,7 @@ describe('items that win more with his cards', () => {
       expect(ITEM_KIND[s.in] ?? '-').toBe(ITEM_KIND[s.out] ?? '-');
       expect(row.b[s.in]! - row.b[s.out]!).toBeGreaterThanOrEqual(ITEM_WIN_STEP.min);
       expect(row.in).toContain(s.in);
-      expect(s.why).toContain('يفوز أكثر');
+      expect(s.why).toMatch(/^أقوى (مع بطاقاتك|على بطلك):$/);
     }
     for (const g of ITEM_GROUPS) expect(r.items.filter((x) => g.includes(x)).length).toBeLessThanOrEqual(1);
   });

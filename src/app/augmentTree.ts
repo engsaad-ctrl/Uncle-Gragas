@@ -9,6 +9,8 @@ import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
+import { BOOTS_WIN } from '../ai/bootsWinData.js';
+import { LINK_NAME } from '../ai/linkWhyData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
@@ -70,24 +72,24 @@ export const ENEMY_STEP = 5;
 // by lists measured on our games for tanky, magic-heavy and healing enemy teams (src/ai/enemyCardData.ts, knowledge/standout/
 // enemy-card-scan.mjs): +ENEMY_STEP for a card measured stronger, -ENEMY_STEP for one measured weaker. The crowd-control rule stays by hand.
 const ENEMY_RULES: { feat: keyof EnemyCounts; min: number; ids: Set<number>; sign: 1 | -1; why: string }[] = [
-  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.up), sign: 1, why: 'أمامك 3 مدرّعين أو أكثر: هذا التعزيز قيس أقوى أمام الفرق المدرّعة.' },
-  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.down), sign: -1, why: 'أمامك 3 مدرّعين أو أكثر: هذا التعزيز قيس أضعف أمام الفرق المدرّعة.' },
-  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.up), sign: 1, why: '3 من الخصوم أو أكثر ضررهم سحري: هذا التعزيز قيس أقوى أمامهم.' },
-  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.down), sign: -1, why: '3 من الخصوم أو أكثر ضررهم سحري: هذا التعزيز قيس أضعف أمامهم.' },
-  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.up), sign: 1, why: 'في فريق الخصم معالجون: هذا التعزيز قيس أقوى أمامهم.' },
-  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.down), sign: -1, why: 'في فريق الخصم معالجون: هذا التعزيز قيس أضعف أمامهم.' },
-  { feat: 'cc', min: 3, ids: new Set([112, 305, 1001, 1112, 1305]), sign: 1, why: 'فريق الخصم كثير التحكّم: الثبات ومقاومة الإبطاء أنفع.' },
+  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.up), sign: 1, why: 'قوي ضد المدرّعين.' },
+  { feat: 'tanks', min: 3, ids: new Set(ENEMY_CARDS.tanks.down), sign: -1, why: 'ضعيف ضد المدرّعين.' },
+  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.up), sign: 1, why: 'قوي ضد السحر.' },
+  { feat: 'magic', min: 3, ids: new Set(ENEMY_CARDS.magic.down), sign: -1, why: 'ضعيف ضد السحر.' },
+  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.up), sign: 1, why: 'قوي ضد المعالجين.' },
+  { feat: 'healers', min: 2, ids: new Set(ENEMY_CARDS.healers.down), sign: -1, why: 'ضعيف ضد المعالجين.' },
+  { feat: 'cc', min: 3, ids: new Set([112, 305, 1001, 1112, 1305]), sign: 1, why: 'مفيد ضد التحكّم.' },
 ];
 // T337 (owner 2026-11-30 «نعم، أضفها»): the same measure over his 4 teammates (knowledge/standout/ally-card-scan.txt, src/ai/allyCardData.ts).
 // The team fills what it lacks: with tanky teammates tank cards are weaker; with magic teammates AD and crit cards are stronger.
 // Thresholds over 4 teammates (an assumption, not tuned): 2+ tanks, 3+ magic, 2+ healers.
 const ALLY_RULES: typeof ENEMY_RULES = [
-  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.up), sign: 1, why: 'في فريقك مدرّعون: هذا التعزيز قيس أقوى مع فريق مثل فريقك.' },
-  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.down), sign: -1, why: 'في فريقك مدرّعون: هذا التعزيز قيس أضعف مع فريق مثل فريقك.' },
-  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.up), sign: 1, why: 'أغلب فريقك ضرره سحري: هذا التعزيز قيس أقوى معهم.' },
-  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.down), sign: -1, why: 'أغلب فريقك ضرره سحري: هذا التعزيز قيس أضعف معهم.' },
-  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.up), sign: 1, why: 'في فريقك معالجون: هذا التعزيز قيس أقوى معهم.' },
-  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.down), sign: -1, why: 'في فريقك معالجون: هذا التعزيز قيس أضعف معهم.' },
+  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.up), sign: 1, why: 'قوي مع فريقك.' },
+  { feat: 'tanks', min: 2, ids: new Set(ALLY_CARDS.tanks.down), sign: -1, why: 'ضعيف مع فريقك.' },
+  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.up), sign: 1, why: 'قوي مع فريقك.' },
+  { feat: 'magic', min: 3, ids: new Set(ALLY_CARDS.magic.down), sign: -1, why: 'ضعيف مع فريقك.' },
+  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.up), sign: 1, why: 'قوي مع فريقك.' },
+  { feat: 'healers', min: 2, ids: new Set(ALLY_CARDS.healers.down), sign: -1, why: 'ضعيف مع فريقك.' },
 ];
 const teamRules = (enemy: EnemyCounts | undefined, id: number) => !enemy ? [] : [
   ...ENEMY_RULES.filter((r) => (enemy[r.feat] as number | undefined ?? 0) >= r.min && r.ids.has(id)),
@@ -195,7 +197,7 @@ export const SITE_WEIGHTS = { card: 30 };
  *  creator agreement 50.4% -> 55.6% (1,404 rounds). */
 export const STATS_CAP = { points: 20 };
 /** T396: the sites' reason texts. They come last in `because`; a board that shows one reason skips them for the tree's own why. */
-export const SITE_WHY = { up: 'في مواقع الإحصاء يفوز على بطلك أكثر من بطاقاته الأخرى.', down: 'في مواقع الإحصاء يفوز على بطلك أقل من بطاقاته الأخرى.' } as const;
+export const SITE_WHY = { up: 'قوي على بطلك في المواقع.', down: 'ضعيف على بطلك في المواقع.' } as const;
 export const isSiteWhy = (s: string) => s === SITE_WHY.up || s === SITE_WHY.down;
 /** T396: the champion id of each bundled tree, so fitOffer (which gets the tree) finds the sites' row. */
 const champByTree = new Map<CompactTree, string>();
@@ -246,7 +248,9 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     // T399 (Codex review P2): a table's reason is shown only when the capped move it fed points the same way (no "wins more" on a card the cap left at zero or pushed down)
     const siteWhy = SITE_WEIGHTS.card > 0 && sp >= 1.5 && stats > 0 ? [SITE_WHY.up] : SITE_WEIGHTS.card > 0 && sp <= -1.5 && stats < 0 ? [SITE_WHY.down] : [];
     const cs = CARD_STRENGTH[String(id)] ?? 0;
-    const augWhy = [...(aug.link > 0 ? ['يرتبط بتعزيز عندك: من أخذهما معًا فاز أكثر في المتوسط.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['يفوز أكثر من غيره في المتوسط عبر الأبطال.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['يفوز أقل من غيره في المتوسط عبر الأبطال.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
+    // Owner 2026-12-05 «ابي كلمات مختصرة»: just the held card it goes with.
+    const linkName = aug.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
+    const augWhy = [...(aug.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['قوي عمومًا.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['ضعيف عمومًا.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
     const parts: FitPart[] = [
       { n: base, t: row ? 'أساس الشجرة لبطلك' : 'ليست في شجرة بطلك (محايد)' },
@@ -257,7 +261,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
       { n: wrongKind ? -KIND_STEP * kindSteps : 0, t: 'نوع ضرر لا يناسب بلدك' }, { n: noMana ? -NO_MANA_STEP : 0, t: 'بطلك بلا مانا' },
       { n: noCrit ? -NO_CRIT_STEP : 0, t: 'بلا ضربة حرجة تكبر معها' }, { n: noCond ? -NO_COND_STEP : 0, t: 'شرطها لا تحققه مهارات بطلك' },
     ].filter((x, i) => i === 0 || x.n !== 0);
-    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الضربة الحرجة تصل إلى 100% بما عندك: يضيع ${lost}% من هذا التعزيز.`] : []), ...(key && shift < 0 ? [`على ${key}: أقل من أنسب مهارة لبطلك.`] : []), ...(noCond ? ['شرط هذا التعزيز لا تحققه مهارات بطلك.'] : []), ...(noCrit ? ['بلدك بلا ضربة حرجة: قوة هذا التعزيز تكبر مع الضربة الحرجة.'] : []), ...(noMana ? ['بطلك بلا مانا: هذا التعزيز يعتمد على المانا فلا يعطيه شيئًا.'] : []), ...(wrongKind ? [`بلدك ${kindNow === 'ap' ? 'AP' : 'AD'}: هذا التعزيز يعطي ${ck === 'ap' ? 'AP' : 'AD'} لا يفيده.`] : []), ...siteWhy], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
+    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: mine.map((l) => tree.lines[l]?.[0]).filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -511,15 +515,41 @@ export function winItems(items: string[], champion: number | undefined, held: nu
       }
     });
     if (!best) break;
-    swaps.push({ out: out[best.i], in: best.it, why: `في مبارياتنا على بطلك${held.length ? ' ومع بطاقاتك' : ''} يفوز أكثر بـ${Math.round(best.g)} نقاط:` });
+    swaps.push({ out: out[best.i], in: best.it, why: held.length ? 'أقوى مع بطاقاتك:' : 'أقوى على بطلك:' });
     out[best.i] = best.it;
   }
   return { items: out, swaps };
 }
 
+/** Night 12-05 (owner «تقترح افضل ايتمات», «مضطرين يشترونها عشان التيم اللي ضدهم»): the line's boots answer the enemy. With the enemy team
+ *  known, the boots become the pair that wins at least BOOTS_WIN_MIN points more on this champion against this many magic damage dealers
+ *  (3+ or fewer; src/ai/bootsWinData.ts). Only boots 10%+ of his players buy, of the same kind: magic boots (the line's magic
+ *  penetration) and attack-speed boots stay in their kind; the other boots trade among themselves. Measured (knowledge/tree-improve-
+ *  2026-12-05, phase 4c, the strict kind): learned on even ids, on odd ids following the boots goes with winning r 0.0023 -> 0.0037,
+ *  gain [0.0005, 0.0023]; own performance +0.0016 [0.0004, 0.0026], absorbed per gold +0.0098, damage per gold unchanged. A looser kind
+ *  (magic or attack-speed boots could become defensive) won more (+0.0023) but cost damage per gold (-0.0033), and took an AP line's
+ *  Sorcerer's Shoes away. */
+export const BOOTS_WIN_MIN = 1;
+const BOOT_KIND: Record<string, string> = { "Sorcerer's Shoes": 'ap', "Spellslinger's Shoes": 'ap', "Berserker's Greaves": 'ad', 'Gunmetal Greaves': 'ad' };
+export function winBoots(items: string[], champion: number | undefined, enemy: EnemyCounts | undefined): { items: string[]; swaps: ItemSwap[] } {
+  const row = champion === undefined ? undefined : BOOTS_WIN[String(champion)];
+  const i = items.findIndex((x) => BOOTS.test(x));
+  if (!row || !enemy || i < 0) return { items: [...items], swaps: [] };
+  const many = (enemy.magic ?? 0) >= 3, t = many ? row.m : row.p, cur = items[i]!, kind = (b: string) => BOOT_KIND[b] ?? 'none';
+  let best: { it: string; g: number } | undefined;
+  for (const b of row.in) {
+    if (b === cur || kind(b) !== kind(cur)) continue;
+    const g = (t[b] ?? 0) - (t[cur] ?? 0); if (g >= BOOTS_WIN_MIN && (!best || g > best.g)) best = { it: b, g };
+  }
+  if (!best) return { items: [...items], swaps: [] };
+  const out = [...items]; out[i] = best.it;
+  return { items: out, swaps: [{ out: cur, in: best.it, why: many ? 'أفضل ضد السحر:' : 'أفضل ضد هذا الخصم:' }] };
+}
+
 export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
-  const out = [...first.items], swaps: ItemSwap[] = [...first.swaps];
+  const feet = win ? winBoots(first.items, win.champion, enemy) : { items: first.items, swaps: [] };
+  const out = [...feet.items], swaps: ItemSwap[] = [...first.swaps, ...feet.swaps];
   const need = needAll.filter((n) => !n.soft), soft = needAll.filter((n) => n.soft);
   questItems = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   let slot = out.length - 1;
@@ -538,9 +568,9 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   if (enemy) {
     const magic = me.damage === 'magic', crit = items.some((i) => (ITEM_CRIT[i] ?? 0) > 0);
     const needs: [boolean, string, string][] = [
-      [(enemy.healers ?? 0) >= 2, magic ? 'Morellonomicon' : me.frontline ? 'Thornmail' : crit ? 'Mortal Reminder' : 'Chempunk Chainsword', 'في فريق الخصم معالجون: غرض يقطع العلاج.'],
-      [enemy.tanks >= 3, magic ? 'Void Staff' : me.frontline ? 'Black Cleaver' : crit ? "Lord Dominik's Regards" : "Serylda's Grudge", 'أمامك 3 مدرّعين أو أكثر: غرض اختراق.'],
-      [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', '3 من الخصوم أو أكثر ضررهم سحري: غرض مقاومة سحر.'],
+      [(enemy.healers ?? 0) >= 2, magic ? 'Morellonomicon' : me.frontline ? 'Thornmail' : crit ? 'Mortal Reminder' : 'Chempunk Chainsword', 'ضد العلاج:'],
+      [enemy.tanks >= 3, magic ? 'Void Staff' : me.frontline ? 'Black Cleaver' : crit ? "Lord Dominik's Regards" : "Serylda's Grudge", 'ضد المدرّعين:'],
+      [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', 'ضد السحر:'],
     ];
     for (const [need, item, why] of needs) {
       if (!need || out.includes(item)) continue;
