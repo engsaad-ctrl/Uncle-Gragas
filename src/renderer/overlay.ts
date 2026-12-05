@@ -29,7 +29,7 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
-import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularLine, strongEdge, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
@@ -844,9 +844,10 @@ function renderOfferSection(): HTMLElement {
   if (tree) {
     const held = [...picked];
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
-    const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularLine(tree, held) : undefined;
+    const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularOther(tree, held, line) : undefined;
     if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${line.items.join(' › ')}`));
-    if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name} (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة).`));
+    // T420 (Codex review P2): the win-point gap only when the shown line is the measured strongest one
+    if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name}${strongShown(tree, held) ? ` (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة)` : ''}.`));
     if (cards.length) {
       const cardOf = new Map(cards.map((a) => [a.id, a]));
       const box = el('div', 'ov-adapted ov-offers ov-tree');
@@ -1173,8 +1174,8 @@ function treeBuildSection(): HTMLElement | null {
   const notes = swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`));
   // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one. T349: when the line most players build
   // differs from the strong one, it takes this slot under «ما يبنيه أغلب اللاعبين»; else the old alternative stays.
-  const popular = popularLine(tree, [...picked]);
-  const usePopular = !!popular && popular.name !== line.name;
+  const popular = popularOther(tree, [...picked], line); // T420: only when it really differs (more than 3 items)
+  const usePopular = !!popular;
   const alt = usePopular ? popular : altLine(tree, [...picked]);
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
   if (alt) altRow.append(...adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items.map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));

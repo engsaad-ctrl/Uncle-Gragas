@@ -3,7 +3,7 @@
 // of the tree grouped prismatic, gold, silver, event, each group by name, with the tree's score from 100 and how it moved on the last pick,
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, buildKind, buildLine, championPairs, fitOffer, fitRaw, isSiteWhy, lineTitle, neededItems, popularLine, strongEdge, targetHints, type CompactTree } from '../app/augmentTree.js';
+import { adaptItems, buildKind, buildLine, cardKey, championPairs, fitOffer, fitRaw, hasStrength, isSiteWhy, lineTitle, neededItems, popularOther, strongEdge, strongShown, targetHints, type CompactTree } from '../app/augmentTree.js';
 import { byId, isError, lcuNow, pageSignal, shownName } from './dom.js';
 import { findChampions } from './search.js';
 
@@ -80,20 +80,21 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     let group = '';
     byId('tv-list').innerHTML = rows.filter((r) => !q || nameOf(r.id).toLowerCase().includes(q)).map((r) => {
       const g = card.get(r.id)?.rarity ?? 'other', head = g !== group ? `<h3 class="tv-ghead r-${g}">${GROUP[g] ?? 'أخرى'}</h3>` : ''; group = g;
-      const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before, isHeld = held.includes(r.id);
+      // T420 (Codex re-review P2): a card's twin id counts as held, so the same card cannot be taken twice
+      const before = last.get(r.id), d = before === undefined ? 0 : r.fit - before, isHeld = held.some((h) => cardKey(h) === cardKey(r.id));
       return `${head}<div class="tv-row${rc(r.id)}${isHeld ? ' held' : ''}"><div class="tv-num">${Math.max(0, Math.min(100, r.fit))}</div><div class="tv-name">${esc(nameOf(r.id))}</div>
         <div class="tv-delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? (d > 0 ? '+' : '') + d : ''}</div>
         <button type="button" class="tv-take" data-take="${r.id}" ${isHeld || held.length >= MAX_HELD ? 'disabled' : ''}>${isHeld ? 'مأخوذة' : 'خذ'}</button></div>`;
     }).join('');
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards leads; the line most players build follows when it differs.
-    const line = buildLine(tree, held), popular = popularLine(tree, held), edge = strongEdge(tree, held);
-    const other = popular && line && popular.name !== line.name ? popular : undefined;
+    const line = buildLine(tree, held), edge = strongEdge(tree, held);
+    const other = popularOther(tree, held, line); // T420: only when it really differs (more than 3 items)
     const items = line ? line.items : [];
     const built = line ? adaptItems(items, { damage: items.filter((n) => magicItems.test(n)).length >= 3 ? 'magic' : 'physical', frontline: false }, undefined, neededItems(held.map((id) => ({ ids: [id], name: nameOf(id) }))), { champion: champ, held }) : { items: [], swaps: [] };
     const swapped = new Set(built.swaps.map((s) => s.in));
     const hints = targetHints(tree, champ, held, []);
     byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line ink-${routeInk(line.items)}"><i class="tv-bullet"></i>${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
-      <div class="muted small">${other ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.'}</div>
+      <div class="muted small">${other && strongShown(tree, held) ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : other ? `أغلب اللاعبين يبنون ${esc(other.name)}.` : hasStrength(tree) ? 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.' : 'ما يبنيه أغلب اللاعبين.'}</div>
       <div class="tv-items">${built.items.map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
       ${built.swaps.length ? `<div class="muted small">${built.swaps.map((s) => esc(s.why)).join('<br>')}</div>` : ''}

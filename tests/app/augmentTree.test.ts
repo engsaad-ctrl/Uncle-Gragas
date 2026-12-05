@@ -3,7 +3,8 @@ import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP,
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../../src/ai/augmentWeightData.js';
 import { SITE_CARD } from '../../src/ai/siteCardData.js';
-import { SITE_WEIGHTS, STATS_CAP, isSiteWhy, sitePoints, lineRoute, strongTag } from '../../src/app/augmentTree.js';
+import { SITE_WEIGHTS, STATS_CAP, isSiteWhy, sitePoints, lineRoute, strongTag, DIRECTION, strongShown, ltRows, hiddenIndex, LINE_LOGIC } from '../../src/app/augmentTree.js';
+import { DIRECTION_TWIN } from '../../src/ai/augmentTreesData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN } from '../../src/ai/strongCardData.js';
 
 const tree: CompactTree = {
@@ -304,10 +305,18 @@ describe('chosen-ability cards (owner 2026-11-27)', () => {
 describe('line choice from the data table (owner 2026-11-27)', () => {
   it('shows the line the holders of his cards built, and falls back to the lines a card serves without data', () => {
     const t: CompactTree = { lines: [['A', '', ['x']], ['B', '', ['y']]], a: { 1: [50, '', [0]], 2: [50, '', [0]] }, after: [], lt: { 1: [10, 90], 2: [20, 80] } };
-    expect(heldLine(t, [1])!.name).toBe('B');
-    expect(heldLine(t, [1, 2])!.name).toBe('B');
+    // the data alone (no tree-membership weight; T420 turned LINE_LOGIC on, see the next test)
+    expect(heldLine(t, [1], 0)!.name).toBe('B');
+    expect(heldLine(t, [1, 2], 0)!.name).toBe('B');
     expect(heldLine({ ...t, lt: undefined }, [1])!.name).toBe('A');
     expect(heldLine(t, [])).toBeUndefined();
+  });
+  it('T420: the tree writing a held card into a line tips two lines the data cannot tell apart', () => {
+    const t: CompactTree = { lines: [['A', '', ['x']], ['B', '', ['x']]], a: { 1: [50, '', [1]] }, after: [], lt: { 1: [50, 50], 2: [50, 50] } };
+    expect(LINE_LOGIC).toBe(1);
+    expect(heldLine(t, [1], 0)!.name).toBe('A'); // a tie: the earlier line
+    expect(heldLine(t, [1])!.name).toBe('B');
+    expect(popularLine(t, [1])!.name).toBe('A'); // what players build: the data only
   });
   it('a line no holder built (its items repeat another line) never wins after picks of the member line (T347, Nasus)', () => {
     // Line 1 repeats line 0's items, so the line table never assigns it (prior 0). Add-one smoothing let it win after 3 picks.
@@ -463,8 +472,41 @@ describe('strongest line with his cards (T349)', () => {
     expect(popularLine(t, [])!.name).toBe('Popular');
     expect(strongEdge(t, [1])).toBe(0);
   });
-  it('the bundled trees all have strength data and a strong line', () => {
-    for (const tree of Object.values(AUGMENT_TREES)) expect(lineStrengthScores(tree, [])).toHaveLength(tree.lines.length);
+  // T420: the lines are new builds with no measured strength yet, so no old strength row may be read against them
+  it('the bundled trees read no strength data and still show a line', () => {
+    for (const tree of Object.values(AUGMENT_TREES)) { expect(lineStrengthScores(tree, [])).toBeUndefined(); expect(buildLine(tree, [])).toBeDefined(); }
+  });
+  // T420 Codex review P2: with no card the shown line is the most built one (it agrees with the title), and no win gap is claimed
+  it('with no card shows the most built line and claims no win gap', () => {
+    for (const tree of Object.values(AUGMENT_TREES)) { expect(buildLine(tree, [])!.name).toBe(popularLine(tree, [])!.name); expect(strongShown(tree, [])).toBe(false); }
+  });
+  // T420: two builds of one kind share their players, so with no card the most built kind leads (crit 30+28 over AP 40)
+  it('with no card picks the most built kind, then its most built line', () => {
+    const t = { lines: [['C1', '', ['x']], ['C2', '', ['x']], ['AP', '', ['y']]], a: {}, after: [], lt: { '5': [30, 28, 40] },
+      hx: { b: [1], c: {}, l: [], tk: [0, 0, 2], top: 0 } } as unknown as CompactTree;
+    expect(popularLine(t, [])!.name).toBe('C1');
+    expect(popularLine({ ...t, hx: undefined }, [])!.name).toBe('AP');
+  });
+  // T420 Codex review P3: a card held under two twin ids counts once in the line table
+  it('reads a twin-held card once in the line table', () => {
+    const twin = Object.entries(DIRECTION_TWIN)[0]; expect(twin).toBeDefined();
+    const [tw, first] = [Number(twin![0]), twin![1]];
+    const row = [1, 40], t: CompactTree = { lines: [['A', '', ['x']], ['B', '', ['y']]], a: {}, after: [], lt: { [String(first)]: row, '5': [30, 1], '7': [100, 100] } };
+    // stored under the group's first id: found through the twin id, once for both ids
+    expect(ltRows(t, [tw])).toEqual([row]);
+    expect(ltRows(t, [first, tw])).toEqual([row]);
+    // an older table with the row only under the twin id: holding the first id first does not hide it
+    expect(ltRows({ ...t, lt: { [String(tw)]: row } }, [first, tw])).toEqual([row]);
+    // the card's evidence moves the line: without it A, with it (under either id) B
+    expect(heldLine(t, [5])!.name).toBe('A');
+    expect(heldLine(t, [5, tw])!.name).toBe('B');
+    expect(heldLine(t, [5, first, tw])!.name).toBe('B');
+  });
+  it('claims no win gap after a direction switch without strength data', () => {
+    let seen = 0;
+    for (const tree of Object.values(AUGMENT_TREES)) for (const id of Object.keys(tree.hx?.c ?? {}).slice(0, 40).map(Number)) {
+      if (hiddenIndex(tree, [id]) < 0) continue; seen++; expect(strongShown(tree, [id])).toBe(false); }
+    expect(seen).toBeGreaterThan(0);
   });
 });
 describe('strong-numbers tag (T397)', () => {
@@ -540,5 +582,84 @@ describe('stats cap (T399)', () => {
       AUG_WEIGHTS.link = 0; const noLink = fitOffer(tree, [id], [partner])[0].fit; AUG_WEIGHTS.link = lw;
       expect(withLink - noLink).toBeCloseTo(link, 6);
     } finally { STATS_CAP.points = was; AUG_WEIGHTS.link = lw; }
+  });
+});
+describe('direction lines follow the first cards (T418)', () => {
+  const h: CompactTree = {
+    lines: [['Tank', 'tank', ['Heartsteel', 'Thornmail']]],
+    a: { 900001: [50, 't', [0]], 900002: [50, 't', [0]] },
+    after: [],
+    // kinds: crit 0, onhit 1, ap 2, ad 3, tank 4, tankap 5, heal 6; this champion builds tank 60% of the time
+    hx: { b: [0.1, 0.05, 0.05, 0.05, 0.6, 0.1, 0.05], l: [['خطك: كرت', 'اخترته ببطاقاتك.', ['Berserker\'s Greaves', 'Infinity Edge', 'The Collector'], 0]], c: { 900011: [[0, 2.5]], 900012: [[0, 3]], 900013: [[0, 2.1]], 900014: [[4, 4]], 900015: [[0, 1]], 900016: [[1, -3], [2, -3], [3, -3], [4, -5], [5, -3], [6, -3]] }, tk: [4], top: 4 },
+  };
+  it('one card whose holders build another kind turns the build from the first pick', () => {
+    expect(buildLine(h, [900002])?.name).toBe('Tank');
+    expect(buildLine(h, [900011])?.name).toBe('خطك: كرت');
+  });
+  it('a card that leans only a little, or only away from the shown kind, does not turn it', () => {
+    expect(buildLine(h, [900015])?.name).toBe('Tank'); // crit odds stay under the tank odds
+    expect(buildLine(h, [900016])?.name).toBe('Tank'); // every other kind falls and crit leads past 40%, but no held card points to crit
+  });
+  it('a card held under its two twin ids counts once', () => {
+    const w: CompactTree = { ...h, hx: { ...h.hx!, c: { 9: [[0, 1.2]], 1009: [[0, 1.2]], 900018: [[0, 1.2]] } } };
+    expect(buildLine(w, [9, 1009])?.name).toBe('Tank');
+    expect(buildLine(w, [1009, 900018])?.name).toBe('خطك: كرت'); // two different cards do add up
+  });
+  it('a card of another damage kind that leans to the direction line is not wrong-kind; without the lean it is', () => {
+    // three AD items, so the line has a damage kind (buildKind) for the wrong-kind step to read
+    const l: [string, string, string[], number][] = [['خطك: كرت', 'اخترته ببطاقاتك.', ['Infinity Edge', 'The Collector', 'Bloodthirster'], 0]];
+    const lean: CompactTree = { ...h, hx: { ...h.hx!, l, c: { ...h.hx!.c, 129: [[0, 0.5]] } } };
+    const none: CompactTree = { ...h, hx: { ...h.hx!, l, c: { ...h.hx!.c, 129: [] } } };
+    const wrong = (t: CompactTree) => fitOffer(t, [129], [900011])[0].parts.some((p) => p.t === 'نوع ضرر لا يناسب بلدك');
+    expect(wrong(none)).toBe(true);
+    expect(wrong(lean)).toBe(false);
+  });
+  it('a card held under its two twin ids raises the wrong-kind step once', () => {
+    const l: [string, string, string[], number][] = [['خطك: كرت', 'اخترته ببطاقاتك.', ['Infinity Edge', 'The Collector', 'Bloodthirster'], 0]];
+    const t: CompactTree = { ...h, hx: { ...h.hx!, l, c: { 9: [[0, 2.5]], 1009: [[0, 2.5]], 129: [] } } };
+    const step = (held: number[]) => fitOffer(t, [129], held)[0].parts.find((p) => p.t === 'نوع ضرر لا يناسب بلدك')?.n;
+    expect(step([9])).toBe(-KIND_STEP);
+    expect(step([9, 1009])).toBe(-KIND_STEP);
+  });
+  it('cards add up: two that each lean a little turn the build together', () => {
+    expect(buildLine(h, [900015, 900015])?.name).toBe('Tank'); // the same card counts once
+    const w: CompactTree = { ...h, hx: { ...h.hx!, c: { ...h.hx!.c, 900017: [[0, 1]] } } };
+    expect(buildLine(w, [900015, 900017])?.name).toBe('خطك: كرت');
+  });
+  it('a card leaning to the kind but not the exact signal card completes the direction line too', () => {
+    const r = fitOffer(h, [900015, 900002], [900011]);
+    expect(r.find((x) => x.id === 900015)!.lines).toContain('خطك: كرت');
+    expect(r.find((x) => x.id === 900002)!.lines).not.toContain('خطك: كرت');
+  });
+  it('with DIRECTION.toTop off, the build never turns to the champion\'s most common kind', () => {
+    const t: CompactTree = { ...h, hx: { ...h.hx!, top: 0 } };
+    expect(buildLine(t, [900011])?.name).toBe('خطك: كرت');
+    DIRECTION.toTop = false;
+    try { expect(buildLine(t, [900011])?.name).toBe('Tank'); } finally { DIRECTION.toTop = true; }
+  });
+  it('a signal of the kind already shown changes nothing', () => {
+    expect(buildLine(h, [900014])?.name).toBe('Tank');
+  });
+  it('the cards of the direction line get the line step and are never wrong-kind; the title is the player line', () => {
+    const r = fitOffer(h, [900013, 900002], [900011, 900012]);
+    const c = r.find((x) => x.id === 900013)!, t = r.find((x) => x.id === 900002)!;
+    expect(c.fit - c.base).toBeGreaterThanOrEqual(2 * LINE_STEP);
+    expect(c.lines).toContain('خطك: كرت');
+    expect(t.parts.some((p) => p.t === 'نوع ضرر لا يناسب بلدك')).toBe(false);
+    expect(lineTitle(h, [900011])).toBe('خطك مع بطاقاتك');
+  });
+  it('of two held cards pointing to different kinds, the most likely kind leads, whatever the order', () => {
+    const two: CompactTree = { ...h, hx: { ...h.hx!, l: [...h.hx!.l, ['خطك: AP', 'اخترته ببطاقاتك.', ['Rabadon\'s Deathcap'], 2]], c: { 900021: [[0, 2.2]], 900022: [[2, 3.4]] } } };
+    expect(buildLine(two, [900021, 900022])?.name).toBe('خطك: AP');
+    expect(buildLine(two, [900022, 900021])?.name).toBe('خطك: AP');
+  });
+  it('a card of the direction line that also sits in another tree line is not dropped as off-line', () => {
+    const t2: CompactTree = { ...h, lines: [...h.lines, ['Other', 'o', ['Rylai']]], a: { ...h.a, 900013: [50, 'c', [1]], 900003: [50, 'x', [0]] } };
+    const r = fitOffer(t2, [900013], [900011, 900012, 900001, 900003]);
+    expect(r[0].parts.some((p) => p.t === 'خارج الخط الذي بدأته')).toBe(false);
+  });
+  it('a tree without direction lines is unchanged', () => {
+    const { hx: _, ...plain } = h;
+    expect(buildLine(plain as CompactTree, [900011, 900012])?.name).toBe('Tank');
   });
 });
