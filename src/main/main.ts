@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, screen, type IpcMainInvokeEvent } from 'electron';
 import type { Server } from 'node:http';
 import { lanAddress, WEB_PORT, webServer, type Handler } from './webPage.js';
-import { readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { renameSync, writeFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -27,7 +27,7 @@ import { withTimeout } from './fetchTimeout.js';
 import { overlayWindow } from './overlay.js';
 import { cardReader } from './cardReader.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
-import { addRead, type CardRound } from '../app/cardRound.js';
+import { addManual, addRead, type CardRound } from '../app/cardRound.js';
 import { appUpdater } from './updater.js';
 import { aiKeyStore } from './aiKey.js';
 import { geminiPost } from '../ai/advisor.js';
@@ -310,6 +310,34 @@ handle('cards:mini', () => reply(async () => {
   } finally { roundBusy = undefined; }
 }));
 handle('cards:round', () => liveRound());
+// Owner 2026-12-05 «اذا جاني اختيار بطاقة عشوائية، التصوير مايظهر البطاقة، هل يمكنني اضافتها يدويا؟», preview «اعتمد»: a card the read missed,
+// added by hand on the cards page; it joins the round (and F7) like a read card, marked as hand-added in the offer log.
+handle('cards:add', (_e, rev: unknown, id: unknown) => reply(async () => {
+  if (roundBusy) throw new Error(roundBusy === 'read' ? 'جارٍ القراءة: أعد المحاولة بعدها' : 'جارٍ تسجيل الاختيار');
+  const champion = lastPick?.championId, game = matchEpoch.value;
+  if (!activeMayhem() || champion === undefined || game === undefined) throw new Error('الإضافة أثناء مباراة Mayhem فقط');
+  if (typeof id !== 'number' || !(await markableInMayhem((await services.augments()).augments, id))) throw new Error('بطاقة غير معروفة');
+  if (!sameMatch(game, champion)) throw new Error('تغيّرت المباراة');
+  const round = liveRound();
+  if ((round?.rev ?? null) !== (rev ?? null)) throw new Error('تغيّرت البطاقات: أعد الإضافة من الصفحة الحالية');
+  publishRound(addManual(round ?? undefined, game, champion, id, heldNow(game, champion)));
+}));
+// Owner 2026-12-05 (Transmute → Tap Dancer in his Jax game): a held Transmute card is replaced in the pick log by the card it became, and
+// the pair is kept for study in transmute-log.jsonl beside the offer log (game id, champion, the two card ids; no names).
+const transmuteLogFile = () => join(dirname(services.mayhemFile), 'transmute-log.jsonl');
+handle('cards:transmute', (_e, game: unknown, championId: unknown, from: unknown, to: unknown) => reply(async () => {
+  const all = (await services.augments()).augments;
+  const card = all.find((a) => typeof from === 'number' && a.ids.includes(from));
+  if (!card || !/^Transmute: /.test(card.enName)) throw new Error('ليست بطاقة تحويل');
+  const marked = await picks.replace(game, championId, from, to);
+  overlay.picks(marked);
+  mainWindow?.webContents.send('cards:held');
+  const gameId = matchEpoch.gameId ?? sessionGameId();
+  const line = { v: 1, at: new Date().toISOString(), gameId, championId, from, to };
+  if (gameId) void appendFile(transmuteLogFile(), `${JSON.stringify(line)}\n`, 'utf8').catch((e: unknown) => watcher.note(`transmute log not saved: ${errText(e)}`));
+  else watcher.note('transmute log not saved: game id unknown');
+  return marked;
+}));
 /** The offer log for picked rounds (Codex reviews 3-6). Each pick's round is checked against the match once, given its own key (also
  *  written in its offer-log line as `sub`), and kept in a small file beside the settings BEFORE the card is marked; it leaves that file
  *  only once its line is in the offer log. Writes are tried again (3, 10, 30 s, then with every later read or pick, and after a restart),
@@ -390,7 +418,7 @@ handle('cards:pick', (_e, rev: unknown, id: unknown, fit: unknown, logVersion: u
     retryUnsaved();
     // The offer-log entry is checked against the match now, before the mark: if it can't be saved (the match's id not read yet), nothing
     // is marked and the round stays, so the pick can be pressed again (Codex review 4).
-    const raw = { game, championId, held, offered: round.ids, picked: id, reads: round.reads, ...(Array.isArray(fit) && fit.length ? { fit } : {}) };
+    const raw = { game, championId, held, offered: round.ids, picked: id, reads: round.reads, ...(round.manual?.length ? { manual: round.manual } : {}), ...(Array.isArray(fit) && fit.length ? { fit } : {}) };
     const checked = await offers.check(raw).catch((e: unknown) => { watcher.note(`offer log (mini read) refused: ${errText(e)}`); return null; });
     if (!checked) throw new Error('تعذّر تجهيز حفظ العرض: أعد الضغط بعد لحظة');
     await keptLoaded;
@@ -493,7 +521,14 @@ const picks = createPickDesk({
   readLive: async (id) => { const p = await playerNow(id, true); return p && { level: p.level, belowThree: p.belowThree }; },
   knownAugment: async (id) => markableInMayhem((await services.augments()).augments, id), // T050: by its pools, not its id's size
 });
-handle('picks:mark', (_e, game: unknown, championId: unknown, id: unknown, on: unknown) => reply(() => picks.mark(game, championId, id, on)));
+// A card of the read round taken in F7 ends that round on the app's page too (owner 2026-12-05: the list stayed after he took a card);
+// any mark tells the page, which then asks for a Transmute's result.
+handle('picks:mark', (_e, game: unknown, championId: unknown, id: unknown, on: unknown) => reply(async () => {
+  const marked = await picks.mark(game, championId, id, on);
+  if (on === true && typeof id === 'number' && liveRound()?.ids.includes(id)) publishRound(undefined);
+  mainWindow?.webContents.send('cards:held');
+  return marked;
+}));
 handle('picks:declare', (_e, game: unknown, championId: unknown) => reply(async () => picks.declare(game, championId)));
 handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => reply(async () => (wait === true ? picks.whenRecorded(game, championId) : picks.get(game, championId))));
 // T308: the offer he typed into F7 and the card he took, one line per round in offer-log.jsonl beside the collected games (no names).

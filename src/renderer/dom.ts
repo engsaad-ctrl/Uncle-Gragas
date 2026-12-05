@@ -54,6 +54,12 @@ declare global {
       onCardRound(callback: (round: import('../app/cardRound.js').CardRound | null) => void): void;
       /** The end of a round save that was still being retried when «اخترتها» answered. */
       onCardSaved(callback: (note: { key: string; picked?: number; saved: boolean }) => void): void;
+      /** A card the read missed, added by hand to the round state `rev` names (null when there is no round yet). */
+      addCard(rev: number | null, id: number): Promise<Reply<void>>;
+      /** The card a held Transmute card became: main swaps it in the pick log and keeps the pair for study. */
+      transmuteResult(game: number, championId: number, from: number, to: number): Promise<Reply<PickSnapshot>>;
+      /** The pick log changed (a mark from F7 or the cards page, or a Transmute result). */
+      onCardHeld(callback: () => void): void;
       aiBuild(championId: number, augmentIds: number[]): Promise<Reply<Advice>>;
       /** The last augments asked about (app or F7), so F7 can open on them. */
       lastAiPicks(): Promise<{ championId: number; augmentIds: number[] } | null>;

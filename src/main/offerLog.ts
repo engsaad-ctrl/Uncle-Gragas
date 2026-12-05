@@ -23,6 +23,8 @@ export interface OfferEntry {
   reads?: number[][];
   /** T404: the reader round's own key (a random id, set by main, never from the page), so a round is never written twice across restarts. */
   sub?: string;
+  /** Cards of the round he added by hand because the read missed them (owner 2026-12-05). */
+  manual?: number[];
 }
 export interface OfferLogDeps {
   file: string;
@@ -80,13 +82,18 @@ export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'ch
     }
     if (Object.keys(keys).length) entry.keys = keys;
   }
+  // Hand-added cards (a reader round only): offered cards, each once.
+  const manual = r.manual === undefined ? [] : ids(r.manual, MAX_OFFER);
+  if (!manual || (manual.length && r.reads === undefined) || manual.some((id) => !offered.includes(id))) throw rejected('bad manual');
   if (r.reads !== undefined) {
-    // Every read holds offered cards only, and together they hold every offered card.
+    // Every read holds offered cards only, and together with the hand-added cards they hold every offered card. A round of hand-added
+    // cards only has no read.
     const reads = Array.isArray(r.reads) && r.reads.length <= MAX_READS ? r.reads.map((x) => ids(x, MAX_OFFER)) : undefined;
-    if (!reads || !reads.length || reads.some((x) => !x || !x.length || x.some((id) => !offered.includes(id)))
-      || offered.some((id) => !reads.some((x) => x!.includes(id)))) throw rejected('bad reads');
+    if (!reads || (!reads.length && !manual.length) || reads.some((x) => !x || !x.length || x.some((id) => !offered.includes(id)))
+      || offered.some((id) => !manual.includes(id) && !reads.some((x) => x!.includes(id)))) throw rejected('bad reads');
     entry.reads = reads as number[][];
   }
+  if (manual.length) entry.manual = manual;
   return entry;
 }
 

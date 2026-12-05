@@ -4,7 +4,7 @@ import type { AppMode } from '../main/services.js';
 import type { UpdateStatus } from '../main/updater.js';
 import type { LanePosition, Position } from '../stats/opgg.js';
 import { augmentsView } from './augmentsView.js';
-import { cardsView, savedNote } from './cardsView.js';
+import { cardsView, cardsWaiting, savedNote } from './cardsView.js';
 import { championsView } from './championsView.js';
 import { championView } from './championView.js';
 import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, getNameLang, isError, MODE_TITLE, PAGE_MODE, pills, setAppMode, setFlashKey, setLcu, setNameLang, toast, type Reply } from './dom.js';
@@ -448,10 +448,20 @@ void window.lolh.lcuState().then(onLcu);
 // T404 mini read: a read on the small bar opens the cards page here (or redraws it with a reroll's new cards); a pick clears it.
 // A round gone (picked, the match over, or a lost client) leaves the champions page, not an empty cards page (owner 2026-12-04 screenshot:
 // the page stood empty after the game).
+// Owner 2026-12-05: a Transmute card he took keeps the page open (or opens it) to ask which card it became.
+const onCards = () => location.hash.startsWith('#/cards');
+const showCards = () => { if (onCards()) route(); else location.hash = '#/cards'; };
 window.lolh.onCardRound((round) => {
-  if (!round) { if (location.hash.startsWith('#/cards')) location.hash = '#/champions'; }
-  else if (location.hash.startsWith('#/cards')) route();
-  else location.hash = '#/cards';
+  if (round) return showCards();
+  void cardsWaiting().catch(() => ({ round: false, transmute: false })).then((w) => {
+    if (w.transmute) showCards();
+    else if (onCards()) location.hash = '#/champions';
+  });
+});
+// A mark in F7 (or a Transmute result): the cards page redraws with the cards he holds now; a Transmute just taken opens it.
+window.lolh.onCardHeld(() => {
+  if (onCards()) return route();
+  void cardsWaiting().then((w) => { if (w.transmute) showCards(); }, () => undefined);
 });
 window.lolh.onCardSaved((note) => toast([savedNote(note)]));
 

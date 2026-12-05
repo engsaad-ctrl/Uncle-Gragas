@@ -126,6 +126,25 @@ export function createPickDesk(deps: PickDeskDeps) {
         return snapshot(l);
       } finally { done(); }
     },
+    /** A held Transmute card turned into another card (owner 2026-12-05): the held card's mark takes the new card's id in place, keeping
+     *  its order and recorded level, since the new card arrived when the Transmute was taken. Not while a mark is still being recorded. */
+    async replace(expectedGame: unknown, championId: unknown, from: unknown, to: unknown): Promise<PickSnapshot> {
+      const at = check(expectedGame, championId);
+      if (!isId(from) || !isId(to) || from === to) throw rejected('bad pick request');
+      const known = await deps.knownAugment(to);
+      if (!same(now(), at)) throw stale();
+      if (!known) throw rejected('unknown augment');
+      const l = current(at);
+      if (!l) throw unavailable('no pick log');
+      if (l.pending.length) throw rejected('a mark is still being recorded');
+      const held = heldOf(l);
+      const e = held.find((x) => x.id === from);
+      if (!e) throw rejected('card not held');
+      if (held.some((x) => x.id === to)) throw rejected('card already held');
+      e.id = to;
+      l.version++;
+      return snapshot(l);
+    },
     declare(expectedGame: unknown, championId: unknown): PickSnapshot {
       const l = current(check(expectedGame, championId));
       if (!l) throw unavailable('no pick log');

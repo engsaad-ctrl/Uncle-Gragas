@@ -428,6 +428,19 @@ html.web #ov-scan { display: none !important; }
 .cr-slot.best { border-color: #c8a24a; }
 .cr-slot.best b { color: #e9c46a; }
 .cr-slot.empty { color: var(--muted); justify-content: center; opacity: .5; min-height: 22px; }
+.cr-slot.manual::after { content: 'يدوية'; position: absolute; top: 4px; inset-inline-start: 6px; font-size: 10px; color: var(--accent); }
+/* Owner 2026-12-05 (preview «اعتمد»): the hand-add box and the Transmute result box, inside the list, no popup. */
+.cr-add { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; margin-bottom: 10px; }
+.cr-add label { font-size: 13px; color: var(--muted); }
+.cr-add input { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.cr-hits { display: flex; gap: 6px; flex-wrap: wrap; }
+.cr-hits:empty { display: none; }
+.cr-hit { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.cr-hit img { width: 22px; height: 22px; border-radius: 5px; }
+.cr-hit:hover { border-color: var(--accent); }
+.cr-trans { border: 1px solid #b48cff; background: color-mix(in srgb, #b48cff 8%, var(--panel-2)); }
+.cr-trans .cr-from { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cr-trans .cr-from img { width: 30px; height: 30px; border-radius: 7px; }
 .cr-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); margin-bottom: 10px; }
 .cr-row.best { border-color: #c8a24a; background: linear-gradient(90deg, var(--panel-2), color-mix(in srgb, #c8a24a 10%, var(--panel-2))); }
 .cr-row > img { width: 46px; height: 46px; border-radius: 10px; }
