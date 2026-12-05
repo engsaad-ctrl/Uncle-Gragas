@@ -89,7 +89,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const line = buildLine(tree, held), popular = popularLine(tree, held), edge = strongEdge(tree, held);
     const other = popular && line && popular.name !== line.name ? popular : undefined;
     const items = line ? line.items : [];
-    const built = line ? adaptItems(items, { damage: items.filter((n) => magicItems.test(n)).length >= 3 ? 'magic' : 'physical', frontline: false }, undefined, neededItems(held.map((id) => ({ ids: [id], name: nameOf(id) })))) : { items: [], swaps: [] };
+    const built = line ? adaptItems(items, { damage: items.filter((n) => magicItems.test(n)).length >= 3 ? 'magic' : 'physical', frontline: false }, undefined, neededItems(held.map((id) => ({ ids: [id], name: nameOf(id) }))), { champion: champ, held }) : { items: [], swaps: [] };
     const swapped = new Set(built.swaps.map((s) => s.in));
     const hints = targetHints(tree, champ, held, []);
     byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line ink-${routeInk(line.items)}"><i class="tv-bullet"></i>${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>

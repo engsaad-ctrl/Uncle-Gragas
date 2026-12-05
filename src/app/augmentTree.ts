@@ -8,6 +8,7 @@ import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
 import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
+import { ITEM_WIN } from '../ai/itemWinData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
@@ -487,8 +488,38 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
   });
 }
 
-export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = []): { items: string[]; swaps: ItemSwap[] } {
+/** T413 (owner 2026-12-05 «تقترح افضل ايتمات على بناء التعزيزات»): up to ITEM_WIN_STEP.swaps of the line's items are replaced by an item of
+ *  the same kind (ITEM_KIND) that wins at least ITEM_WIN_STEP.min points more on this champion with the held cards (src/ai/itemWinData.ts,
+ *  win above players on the same champion, finished-item count and enemy frontline count). Only items 10%+ of the champion's players hold
+ *  can come in; boots stay; no unique-group clash. Measured (knowledge/tree-improve-2026-12-05): learned on even game ids, on the odd ids
+ *  following the list goes with winning r 0.0319 -> 0.0398, gain [0.0066, 0.0089]; creator items 161 -> 155 of 79 games (noise). */
+export const ITEM_WIN_STEP = { swaps: 2, min: 1 };
+export function winItems(items: string[], champion: number | undefined, held: number[]): { items: string[]; swaps: ItemSwap[] } {
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   const out = [...items], swaps: ItemSwap[] = [];
+  if (!row) return { items: out, swaps };
+  const val = (it: string) => { const b = row.b[it] ?? 0; return held.length ? held.reduce((s, id) => s + (row.c[String(id)]?.[it] ?? b), 0) / held.length : b; };
+  const clash = (a: string, b: string) => ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b));
+  for (let k = 0; k < ITEM_WIN_STEP.swaps; k++) {
+    let best: { i: number; it: string; g: number } | undefined;
+    out.forEach((cur, i) => {
+      if (BOOTS.test(cur)) return;
+      const now = val(cur);
+      for (const it of row.in) {
+        if (out.includes(it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clash(x, it))) continue;
+        const g = val(it) - now; if (g >= ITEM_WIN_STEP.min && (!best || g > best.g)) best = { i, it, g };
+      }
+    });
+    if (!best) break;
+    swaps.push({ out: out[best.i], in: best.it, why: `في مبارياتنا على بطلك${held.length ? ' ومع بطاقاتك' : ''} يفوز أكثر بـ${Math.round(best.g)} نقاط:` });
+    out[best.i] = best.it;
+  }
+  return { items: out, swaps };
+}
+
+export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+  const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
+  const out = [...first.items], swaps: ItemSwap[] = [...first.swaps];
   const need = needAll.filter((n) => !n.soft), soft = needAll.filter((n) => n.soft);
   questItems = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   let slot = out.length - 1;
