@@ -4,6 +4,7 @@ import type { AugmentsResult } from '../texts/augmentsLoader.js';
 import type { ItemEntry } from '../app/itemList.js';
 import type { TierRow } from '../app/tierList.js';
 import type { ProfilePage } from '../app/profilePage.js';
+import type { LastPerformance } from '../app/performance.js';
 import type { Suggestion } from '../app/suggestions.js';
 import type { ApplyResult, FlashKey } from '../lcu/apply.js';
 import type { LcuState } from '../lcu/state.js';
@@ -60,6 +61,9 @@ declare global {
       transmuteResult(game: number, championId: number, from: number, to: number): Promise<Reply<PickSnapshot>>;
       /** The pick log changed (a mark from F7 or the cards page, or a Transmute result). */
       onCardHeld(callback: () => void): void;
+      /** His number from 100 for the last Mayhem match that ended while the app ran (src/app/performance.ts), or null. */
+      lastPerformance(): Promise<LastPerformance | null>;
+      onPerformance(callback: (perf: LastPerformance) => void): void;
       aiBuild(championId: number, augmentIds: number[]): Promise<Reply<Advice>>;
       /** The last augments asked about (app or F7), so F7 can open on them. */
       lastAiPicks(): Promise<{ championId: number; augmentIds: number[] } | null>;

@@ -1,10 +1,21 @@
 import type { LcuState } from '../lcu/state.js';
 import type { ChampionListEntry } from '../texts/champions.js';
 import { champLink, el, getAppMode, icon, isError, lcuNow, MODE_TITLE, nameEl, PAGE_MODE, pageSignal, pct, searchBox, shownName, getNameLang, stagger } from './dom.js';
+import { perfCard } from './perfView.js';
 import { pickPanel } from './pickPanel.js';
 import { normalizeArabic } from './search.js';
 
 let cached: ChampionListEntry[] | undefined;
+/** The match whose card he closed: it stays closed until the next match. */
+let closedPerf: number | undefined;
+
+/** Owner 2026-12-05: his number from 100 for the match that just ended, at the top of the main page. */
+async function showLastPerformance(slot: HTMLElement, all: ChampionListEntry[], alive: () => boolean) {
+  const p = await window.lolh.lastPerformance().catch(() => null);
+  if (!alive() || !p || p.gameId === closedPerf) return;
+  const c = all.find((x) => x.id === p.championId);
+  slot.replaceChildren(perfCard(p, { name: c?.enName ?? String(p.championId), iconUrl: c?.portraitUrl ?? '' }, () => { closedPerf = p.gameId; slot.replaceChildren(); }));
+}
 
 export async function championsView(root: HTMLElement, alive: () => boolean) {
   const head = el('div', 'view-head');
@@ -16,7 +27,8 @@ export async function championsView(root: HTMLElement, alive: () => boolean) {
   head.append(title, el('p', 'sub', 'اختر بطلاً لترى بناءه وقدراته وأفضل تعزيزاته.'), filters);
   const status = el('p', 'status loading', 'جاري تحميل قائمة الأبطال…');
   const grid = el('div', 'champ-grid');
-  root.replaceChildren(head, pickPanel(), suggestionsPanel(alive), status, grid);
+  const perfSlot = el('div');
+  root.replaceChildren(head, perfSlot, pickPanel(), suggestionsPanel(alive), status, grid);
 
   if (!cached) {
     const reply = await window.lolh.listChampions();
@@ -30,6 +42,7 @@ export async function championsView(root: HTMLElement, alive: () => boolean) {
   }
   status.classList.remove('loading');
   const all = cached;
+  void showLastPerformance(perfSlot, all, alive);
 
   const render = () => {
     const q = normalizeArabic(search.input.value);

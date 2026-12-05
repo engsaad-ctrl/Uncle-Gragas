@@ -2,6 +2,7 @@ import type { MatchView, ProfilePage } from '../app/profilePage.js';
 import type { RankedQueue } from '../lcu/profile.js';
 import { el, icon, isError, PAGE_MODE, pct, stagger, withTooltip } from './dom.js';
 import { duration, gamesCount, kdaRatio, lastGames, timeAgo } from './format.js';
+import { perfBadge } from './perfView.js';
 
 const QUEUE_TITLE: Record<RankedQueue['queue'], string> = { solo: 'Ranked Solo/Duo', flex: 'Ranked Flex' };
 const TIER = (t: string) => t.charAt(0) + t.slice(1).toLowerCase(); // GOLD → Gold, as the English client writes it
@@ -68,6 +69,13 @@ function render(p: ProfilePage): HTMLElement[] {
       a.append(icon(t.champion.portraitUrl), el('span', '', t.champion.enName), el('small', '', `${gamesCount(t.games)} · ${pct(t.wins / t.games)}`));
       top.append(a);
     }
+    // Owner 2026-12-05: the mean of his Mayhem numbers from 100 over the matches shown.
+    if (s.perf) {
+      const pf = el('div', 'pf-avg');
+      const n = el('b', '', String(s.perf.score)); n.dir = 'ltr';
+      pf.append(el('span', '', `تقييم أدائك في Mayhem (${s.perf.games} ${s.perf.games === 1 ? 'مباراة' : 'مباريات'}، من 100)`), n);
+      sum.append(pf);
+    }
     sum.append(el('h3', '', 'الأكثر لعباً'), top);
     row.append(sum);
   }
@@ -128,6 +136,11 @@ function matchRow(m: MatchView): HTMLElement {
   const stats = el('div', 'match-stats');
   const minutes = m.durationSec / 60;
   const each = (n: number) => Math.round(n / minutes).toLocaleString('en');
+  if (m.perf) {
+    const s = el('div', 'match-stat pf-stat');
+    s.append(perfBadge(m.perf), el('small', '', 'تقييمك'));
+    stats.append(s);
+  }
   stats.append(matchStat(`${kdaRatio(m.kills, m.deaths, m.assists)} KDA`, `${m.kills} / ${m.deaths} / ${m.assists}`, 'القتل / الموت / المساعدة'));
   if (minutes && m.damage) stats.append(matchStat(`${each(m.damage)} DPM`, m.damage.toLocaleString('en'), 'الضرر على الأبطال في الدقيقة، وتحته الضرر كله'));
   if (minutes && m.gold) stats.append(matchStat(`${each(m.gold)} GPM`, m.cc ? `${m.cc} CC` : `${m.cs} CS`, m.cc ? 'الذهب في الدقيقة، وتحته ثواني التحكم بالخصوم' : 'الذهب في الدقيقة، وتحته الوحوش والجنود'));

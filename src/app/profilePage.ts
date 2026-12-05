@@ -1,6 +1,9 @@
 // The profile page the window shows: the client's raw profile joined with names and icons.
 
+import { CHAMPION_KITS } from '../ai/championKits.js';
+import { PERFORMANCE } from '../ai/performanceData.js';
 import type { MatchRow, RankedQueue, RawProfile } from '../lcu/profile.js';
+import { isMayhemMatch, performanceOf, type Performance, type PerformanceTable } from './performance.js';
 import { assetUrl } from '../texts/assets.js';
 import type { ChampionListEntry, NamedText } from '../texts/champions.js';
 import type { ItemText } from '../texts/items.js';
@@ -11,7 +14,17 @@ export interface MatchView extends Omit<MatchRow, 'items' | 'spells' | 'champion
   items: NamedText[];
   spells: NamedText[];
   augments: NamedText[];
+  /** Mayhem games only: his number from 100 against players of the same champion and result (src/app/performance.ts). */
+  perf?: Performance;
 }
+
+/** His number for one match row, or undefined outside Mayhem, for a short game or a champion the table lacks. */
+export const matchPerformance = (m: MatchRow, table: PerformanceTable = PERFORMANCE): Performance | undefined =>
+  isMayhemMatch(m) ? performanceOf(table, m.championId, m.win, { ...m, ...(m.enemies ? { enemyFront: frontlineCount(m.enemies) } : {}) }) : undefined;
+
+/** Frontline champions (their kits' «frontline» trait, the same list the table was built with) among these. */
+const FRONTLINE = new Set(CHAMPION_KITS.filter((k) => k.traits.includes('frontline')).map((k) => k.id));
+export const frontlineCount = (ids: readonly number[]) => ids.filter((id) => FRONTLINE.has(id)).length;
 
 export interface ProfilePage {
   puuid: string;
@@ -22,7 +35,9 @@ export interface ProfilePage {
   ranked: RankedQueue[];
   matches: MatchView[];
   /** Over the matches shown. */
-  summary: { games: number; wins: number; kills: number; deaths: number; assists: number; top: { champion: ChampionListEntry; games: number; wins: number }[] };
+  summary: { games: number; wins: number; kills: number; deaths: number; assists: number; top: { champion: ChampionListEntry; games: number; wins: number }[];
+    /** The mean of his Mayhem numbers over the matches shown, and how many had one. */
+    perf?: { score: number; games: number } };
   recent: { puuid: string; gameName: string; tagLine: string; champion: ChampionListEntry | null; playedAt: number }[];
   /** True for the logged-in player. */
   me: boolean;
@@ -51,14 +66,20 @@ export function composeProfile(
     const t = items.get(id);
     return t ? [{ id, name: t.name, enName: t.enName, html: t.html, iconUrl: assetUrl(t.iconPath) }] : [];
   };
-  const matches = raw.matches.map(({ items: ids, spells: sp, augments: augs, championId, ...m }) => ({
-    ...m,
-    champion: champ.get(championId) ?? null,
-    queue: QUEUES[m.queueId] ?? MODES[m.gameMode] ?? m.gameMode,
-    items: ids.flatMap(item),
-    spells: sp.flatMap((id) => (spells.has(id) ? [spells.get(id)!] : [])),
-    augments: augs.flatMap((id) => (augments.has(id) ? [augments.get(id)!] : [])),
-  }));
+  const matches: MatchView[] = raw.matches.map((row) => {
+    const { items: ids, spells: sp, augments: augs, championId, ...m } = row;
+    const perf = matchPerformance(row);
+    return {
+      ...m,
+      champion: champ.get(championId) ?? null,
+      queue: QUEUES[m.queueId] ?? MODES[m.gameMode] ?? m.gameMode,
+      items: ids.flatMap(item),
+      spells: sp.flatMap((id) => (spells.has(id) ? [spells.get(id)!] : [])),
+      augments: augs.flatMap((id) => (augments.has(id) ? [augments.get(id)!] : [])),
+      ...(perf ? { perf } : {}),
+    };
+  });
+  const scored = matches.flatMap((m) => (m.perf ? [m.perf.score] : []));
   const byChamp = new Map<number, { champion: ChampionListEntry; games: number; wins: number }>();
   for (const m of matches) {
     if (!m.champion) continue;
@@ -83,6 +104,7 @@ export function composeProfile(
       deaths: sum((m) => m.deaths),
       assists: sum((m) => m.assists),
       top: [...byChamp.values()].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 5),
+      ...(scored.length ? { perf: { score: Math.round(scored.reduce((a, b) => a + b, 0) / scored.length), games: scored.length } } : {}),
     },
     recent: raw.recent.slice(0, 20).map((r) => ({ puuid: r.puuid, gameName: r.gameName, tagLine: r.tagLine, champion: champ.get(r.championId) ?? null, playedAt: r.playedAt })),
     me,

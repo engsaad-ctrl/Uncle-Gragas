@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('lolh', {
   addCard: (rev, id) => ipcRenderer.invoke('cards:add', rev, id),
   transmuteResult: (game, championId, from, to) => ipcRenderer.invoke('cards:transmute', game, championId, from, to),
   onCardHeld: (callback) => ipcRenderer.on('cards:held', () => callback()),
+  lastPerformance: () => ipcRenderer.invoke('perf:last'),
+  onPerformance: (callback) => ipcRenderer.on('perf:last', (_event, perf) => callback(perf)),
   aiBuild: (championId, augmentIds) => ipcRenderer.invoke('ai:build', championId, augmentIds),
   lastAiPicks: () => ipcRenderer.invoke('ai:last'),
   augmentFit: (augmentIds) => ipcRenderer.invoke('mayhem:fit', augmentIds),

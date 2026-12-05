@@ -464,6 +464,12 @@ window.lolh.onCardHeld(() => {
   void cardsWaiting().then((w) => { if (w.transmute) showCards(); }, () => undefined);
 });
 window.lolh.onCardSaved((note) => toast([savedNote(note)]));
+// Owner 2026-12-05: after a Mayhem match the main page shows his number from 100 («حسابي» redraws with it instead).
+window.lolh.onPerformance(() => {
+  const h = location.hash;
+  if (h.startsWith('#/profile') || h === '#/champions' || h === '' || h === '#/') route();
+  else location.hash = '#/champions';
+});
 
 window.addEventListener('hashchange', route);
 route();

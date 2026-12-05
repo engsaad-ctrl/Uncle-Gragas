@@ -10,7 +10,7 @@ import { applyAll, toPayloads } from '../lcu/apply.js';
 import { findClient, lcuCaller, lcuGetter } from '../lcu/client.js';
 import { mayhemAugmentCheck } from '../lcu/diagnostics.js';
 import { collectMayhemGames } from '../lcu/mayhemGames.js';
-import { loadProfile, parsePuuid, toRanked, type RankedQueue } from '../lcu/profile.js';
+import { loadProfile, parsePuuid, toRanked, withEnemies, type RankedQueue } from '../lcu/profile.js';
 import { myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js';
 import { LcuWatcher } from '../lcu/watcher.js';
 import { enemiesInGame, type LcuState } from '../lcu/state.js';
@@ -28,6 +28,8 @@ import { overlayWindow } from './overlay.js';
 import { cardReader } from './cardReader.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
 import { addManual, addRead, type CardRound } from '../app/cardRound.js';
+import { isMayhemMatch, type LastPerformance } from '../app/performance.js';
+import { matchPerformance } from '../app/profilePage.js';
 import { appUpdater } from './updater.js';
 import { aiKeyStore } from './aiKey.js';
 import { geminiPost } from '../ai/advisor.js';
@@ -200,6 +202,11 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   // teams, as other overlays do (only with F7 turned on).
   if (state.phase === 'InProgress' && lastPhase !== 'InProgress' && lastPick && lastPick.mode !== 'arena' && overlayOn) overlay.show('teams');
   const started = state.phase === 'InProgress' && lastPhase !== 'InProgress';
+  // A match just ended (not a lost connection): his number from 100 for it, once the client's history has it.
+  if (lastPhase === 'InProgress' && state.phase !== 'InProgress' && state.phase !== 'Disconnected') {
+    const gameId = matchEpoch.gameId ?? sessionGameId();
+    if (gameId) scoreEndedGame(gameId);
+  }
   if (matchEpoch.observe(state.phase, watcher.session)) live = { at: 0, snapshot: null };
   else if (state.phase !== 'InProgress') live = { at: 0, snapshot: null };
   lastPhase = state.phase;
@@ -213,6 +220,39 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   followIdentity();
 });
 handle('lcu:state', () => watcher.state);
+// Owner 2026-12-05 «بعد كل قيم تقييم للاداءي الشخصي يطلع بواجهة البرنامج كم من 100» (preview «اعتمد»): after a Mayhem match, his
+// number from the client's own match history (src/app/performance.ts), shown on the app's main page. Kept in memory only.
+let lastPerf: LastPerformance | null = null;
+/** Enemy champions by game id, read once per game from the client's full game record. */
+const enemyCache = new Map<number, number[]>();
+let perfFor = 0;
+function scoreEndedGame(gameId: number) {
+  perfFor = gameId;
+  tryScore(gameId, [20_000, 45_000, 90_000, 180_000]);
+}
+/** One read of his history after a wait; again after the next wait while the history lacks the match. A newer match ends the tries. */
+function tryScore(gameId: number, waits: number[]) {
+  setTimeout(() => {
+    if (perfFor !== gameId) return;
+    const creds = watcher.creds;
+    const again = () => { if (waits.length > 1) tryScore(gameId, waits.slice(1)); };
+    if (!creds) return again();
+    const call = lcuCaller(creds);
+    void loadProfile(call, null).then(async (raw) => {
+      if (perfFor !== gameId) return;
+      const found = raw.matches.find((m) => m.gameId === gameId);
+      if (!found) return again(); // the history doesn't have it yet
+      const [row] = await withEnemies(call, raw.puuid, [found], enemyCache, isMayhemMatch);
+      if (perfFor !== gameId || !row) return;
+      const perf = matchPerformance(row);
+      watcher.note(`performance: game scored ${perf ? perf.score : 'none (not Mayhem, short, or champion not in the table)'}`);
+      if (!perf) return;
+      lastPerf = { gameId, championId: row.championId, win: row.win, durationSec: row.durationSec, at: Date.now(), ...perf };
+      mainWindow?.webContents.send('perf:last', lastPerf);
+    }, (e: unknown) => { watcher.note(`performance: history not read: ${errText(e)}`); again(); });
+  }, waits[0]);
+}
+handle('perf:last', () => lastPerf);
 let sentIdentity = '';
 function overlayIdentity() {
   const state = { championId: lastPick?.championId ?? null, mode: watcher.state.mode ?? lastPick?.mode ?? null, game: matchEpoch.value ?? null };
@@ -237,7 +277,10 @@ handle('profile:get', (_e, puuid: unknown) =>
   reply(async () => {
     const id = parsePuuid(puuid);
     if (!watcher.creds) throw new Error('افتح عميل اللعبة لعرض البروفايل وسجل المباريات.');
-    const raw = await loadProfile(lcuCaller(watcher.creds), id);
+    const call = lcuCaller(watcher.creds);
+    const loaded = await loadProfile(call, id);
+    // The enemy champions of each Mayhem game, for the number from 100 (owner 2026-12-05: tanks on the other side raise every number).
+    const raw = { ...loaded, matches: await withEnemies(call, loaded.puuid, loaded.matches, enemyCache, isMayhemMatch) };
     // Counts only, no names: enough to tell from a diagnostics export whether the client's answers were read.
     watcher.note(`profile ${id ? 'other' : 'me'}: ranked ${raw.ranked.length}, matches ${raw.matches.length}, recent ${raw.recent.length}`);
     return services.profilePage(raw, id === null);

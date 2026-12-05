@@ -51,6 +51,8 @@ if (!window.lolh) {
     addCard: async () => ({ error: 'قراءة البطاقات من نافذة F7 في الكمبيوتر فقط' }),
     transmuteResult: async () => ({ error: 'قراءة البطاقات من نافذة F7 في الكمبيوتر فقط' }),
     onCardHeld: () => undefined,
+    lastPerformance: async () => null,
+    onPerformance: () => undefined,
     // Coming back to the page is the phone's F7 press: read the current champion again.
     onOverlayShow: (callback) => document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && callback()),
     // No push to the phone: it reads the champion, mode and match every 10 s while the page is visible (T037).
