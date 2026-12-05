@@ -72,8 +72,19 @@ function processCommandLine(): Promise<string | null> {
 
 const testLockfile = process.env.LOLH_LCU_LOCKFILE; // smoke tests only: point at a fake client's lockfile
 
+/** Signal 0 only checks the process exists; EPERM means it exists but belongs to another user. */
+export const pidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
 export const findClient = () =>
   findCredentials({
     processCommandLine: testLockfile ? async () => null : processCommandLine,
     readFile: (p) => readFile(testLockfile ?? p, 'utf8'),
+    alive: testLockfile ? undefined : pidAlive,
   });

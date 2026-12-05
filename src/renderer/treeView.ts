@@ -4,7 +4,7 @@
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { adaptItems, buildKind, buildLine, championPairs, fitOffer, fitRaw, isSiteWhy, lineTitle, neededItems, popularLine, strongEdge, targetHints, type CompactTree } from '../app/augmentTree.js';
-import { byId, isError, lcuNow, shownName } from './dom.js';
+import { byId, isError, lcuNow, pageSignal, shownName } from './dom.js';
 import { findChampions } from './search.js';
 
 const MAX_HELD = 6;
@@ -25,6 +25,9 @@ export const hasTree = (championId: number) => !!AUGMENT_TREES[String(championId
 
 export async function treeView(root: HTMLElement, alive: () => boolean, championId?: number) {
   root.innerHTML = '<p class="status loading">جاري تحميل الشجرة…</p>';
+  // The page's own signal, taken before any wait: route() aborts it when another page shows (review 2026-12-05: #view is never
+  // replaced, so each visit used to add one more click listener that stayed for good).
+  const signal = pageSignal();
   const [augs, champs, shop] = await Promise.all([window.lolh.getAugments(), window.lolh.listChampions(), window.lolh.listItems('mayhem')]);
   // T333 (owner «أبيها بالصور»): the line's items as pictures, like the champion page; a name without a picture stays as text.
   const itemIcon = new Map<string, string>(isError(shop) ? [] : shop.list.map((i) => [i.enName, i.iconUrl] as [string, string]));
@@ -141,7 +144,7 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
   root.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-take]'); if (t) { snapshot(); held = [...held, Number(t.dataset.take)]; render(); return; }
     const d = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]'); if (d) { snapshot(); held = held.filter((x) => x !== Number(d.dataset.drop)); render(); }
-  });
+  }, { signal });
   sel.addEventListener('change', () => { champ = Number(sel.value); held = []; last = new Map(); render(); });
   // T339 (owner 2026-12-01 «نعم، ابنِه»): typing narrows the champion list; when the shown champion drops out, the first match opens.
   byId<HTMLInputElement>('tv-cq').addEventListener('input', (e) => {

@@ -37,6 +37,12 @@ describe('findCredentials', () => {
     expect(read[0]).toBe('C:\\Riot Games\\League of Legends\\lockfile');
   });
 
+  it('skips a lockfile whose client process is gone (crashed or killed League)', async () => {
+    const src = { processCommandLine: async () => null, readFile: async (p: string) => (p.startsWith('C:') ? LOCKFILE : Promise.reject(new Error('ENOENT'))) };
+    expect(await findCredentials({ ...src, alive: (pid) => pid !== 12345 })).toBeNull();
+    expect(await findCredentials({ ...src, alive: (pid) => pid === 12345 })).toEqual({ port: 54321, password: 'AbC-dEf_123', source: 'lockfile' });
+  });
+
   it('returns null when the client is not running', async () => {
     expect(await findCredentials({ processCommandLine: async () => null, readFile: async () => { throw new Error('ENOENT'); } })).toBeNull();
   });

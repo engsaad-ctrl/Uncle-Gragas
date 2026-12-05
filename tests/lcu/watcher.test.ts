@@ -50,11 +50,41 @@ describe('LcuWatcher', () => {
     expect(w.state.phase).toBe('Lobby');
     answers.fail = true;
     await w.tick();
+    await w.tick();
+    expect(w.state.phase).toBe('Lobby'); // two failed polls: still connected
+    await w.tick();
     expect(w.state.phase).toBe('Disconnected');
     delete answers.fail;
     await w.tick();
     expect(w.state.phase).toBe('Lobby');
     expect(connects).toBe(2);
+  });
+
+  it('rides out one failed poll in a game without announcing a new game', async () => {
+    const answers: Record<string, unknown> = { '/lol-gameflow/v1/gameflow-phase': 'InProgress', '/lol-gameflow/v1/session': FLOW };
+    const seen: LcuState[] = [];
+    const w = new LcuWatcher({ find: async () => ({ port: 1, password: 'p', source: 'process' as const }), connect: () => fakeClient(answers).get }, (s) => seen.push(s));
+    await w.tick();
+    answers.fail = true;
+    await w.tick();
+    delete answers.fail;
+    await w.tick();
+    expect(seen.map((s) => s.phase)).toEqual(['InProgress']);
+  });
+
+  it('a throwing listener does not drop the connection', async () => {
+    const answers: Record<string, unknown> = { '/lol-gameflow/v1/gameflow-phase': 'Lobby', '/lol-gameflow/v1/session': FLOW };
+    let connects = 0;
+    const errors: unknown[] = [];
+    const w = new LcuWatcher({ find: async () => ({ port: 1, password: 'p', source: 'process' as const }), connect: () => (connects++, fakeClient(answers).get), onError: (e) => errors.push(e) }, () => {
+      throw new Error('listener');
+    });
+    await w.tick();
+    answers['/lol-gameflow/v1/gameflow-phase'] = 'ChampSelect';
+    await w.tick();
+    expect(w.state.phase).toBe('ChampSelect');
+    expect(connects).toBe(1);
+    expect(errors).toHaveLength(2);
   });
 
   it('builds a scrubbed diagnostics report that keeps the last champ select', async () => {

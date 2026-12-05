@@ -4,6 +4,9 @@ import { DISCONNECTED, toLcuState, type LcuState } from './state.js';
 
 export type LcuGet = (path: string) => Promise<unknown>;
 
+/** Failed polls in a row before a connected client counts as gone. */
+export const MISS_LIMIT = 3;
+
 export interface WatcherDeps {
   find: () => Promise<(LcuCredentials & { source: 'process' | 'lockfile' }) | null>;
   connect: (creds: LcuCredentials) => LcuGet;
@@ -20,6 +23,7 @@ export class LcuWatcher {
   private lastRaw: Record<string, unknown> = {};
   private lastChampSelect: unknown = null;
   private log: string[] = [];
+  private misses = 0;
 
   constructor(
     private readonly deps: WatcherDeps,
@@ -43,9 +47,14 @@ export class LcuWatcher {
       this.lastRaw = { at: new Date().toISOString(), phase, gameflowSession: flow, champSelectSession: champSelect, offered };
       if (champSelect) this.lastChampSelect = champSelect;
       this.set(toLcuState(typeof phase === 'string' ? phase : 'None', flow, champSelect, offered));
+      this.misses = 0;
     } catch (err) {
       this.note(`error: ${err instanceof Error ? err.message : String(err)}`);
       this.deps.onError?.(err);
+      // Review 2026-12-05: one timed-out poll in a game used to read as the client closing, so the next tick looked like a new
+      // game (F7 popped up, the match was followed again). A connected client now needs MISS_LIMIT failed polls in a row.
+      if (this.get && ++this.misses < MISS_LIMIT) return;
+      this.misses = 0;
       this.get = undefined; // client closed or restarted: find it again next tick
       this.creds = undefined;
       this.set(DISCONNECTED);
@@ -85,7 +94,13 @@ export class LcuWatcher {
   private set(s: LcuState) {
     if (JSON.stringify(s) === JSON.stringify(this.state)) return;
     this.state = s;
-    this.onChange(s);
+    // A throwing listener is the app's error, not the client's: it must not drop the connection.
+    try {
+      this.onChange(s);
+    } catch (err) {
+      this.note(`listener error: ${err instanceof Error ? err.message : String(err)}`);
+      this.deps.onError?.(err);
+    }
   }
 
   /** Adds a line to the diagnostics log (also used by the rune/item writer). */

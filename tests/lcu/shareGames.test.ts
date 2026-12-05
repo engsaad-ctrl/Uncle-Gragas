@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { handle, type Env } from '../../server/worker.js';
 import { anonymous, shareId, uniqueGames, validGame, validShared } from '../../src/lcu/gameShape.js';
 import type { MayhemGame } from '../../src/lcu/mayhemGames.js';
-import { shareGames } from '../../src/lcu/shareGames.js';
+import { recentCount, shareGames } from '../../src/lcu/shareGames.js';
 
 const now = Date.now();
 const player = (champion: number, win: boolean) => ({ champion, win, augments: [1054], items: [3084], stats: { kills: 2 } });
@@ -116,6 +116,12 @@ describe('shareGames', () => {
     expect(JSON.parse(await readFile(f, 'utf8'))).toHaveLength(1);
     const env = memoryDb();
     expect(await shareGames(f, 'https://x', server(env))).toEqual({ sent: 1, taken: 0 });
+  });
+
+  it('counts only the two newest patches toward the cap', () => {
+    const v = (version: string) => ({ version });
+    expect(recentCount([v('16.21.1'), v('16.21.2'), v('16.22.1'), v('16.23.1'), v('16.23.5'), v('')])).toBe(3);
+    expect(recentCount([v('16.9.1'), v('16.10.1'), v('16.8.1')])).toBe(2); // 16.10 is newer than 16.9
   });
 
   it("does not take a game the server shouldn't have", async () => {

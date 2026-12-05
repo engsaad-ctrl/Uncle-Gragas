@@ -296,13 +296,18 @@ function markLocally(id: number, fresh: boolean) {
   }
 }
 
-let marking = false;
-async function toggleMark(id: number) {
-  if (marking) return;
-  marking = true;
-  try { if (!(await markNow(id))) return; }
-  finally { marking = false; }
-  afterMarks();
+// Marks run one after another. Review 2026-12-05: a mark asked while another ran used to be dropped, so «اخترتها» right after
+// «خذ» lost the pick with the offer already cleared. A second press on a card still waiting is ignored (no on-then-off).
+let markChain: Promise<void> = Promise.resolve();
+const markWaiting = new Set<number>();
+function toggleMark(id: number): Promise<void> {
+  if (markWaiting.has(id)) return markChain;
+  markWaiting.add(id);
+  markChain = markChain.then(async () => {
+    try { if (await markNow(id)) afterMarks(); }
+    finally { markWaiting.delete(id); }
+  }).catch(() => undefined);
+  return markChain;
 }
 /** One mark, through main's log when there is one. False when the answer belongs to an earlier match or champion and nothing changed. */
 async function markNow(id: number): Promise<boolean> {
@@ -396,10 +401,15 @@ function render() {
   const grades = gradesFor(pool, score);
   const places = mathPlaces(pool);
   const all = filterAugments(pool, search.value, 'all', 'all');
+  // Each card's fit once per render: the sort used to call it on every comparison (about 4,800 tree fits, 74-164 ms per render,
+  // several renders per pick and per F7 open; review 2026-12-05).
+  const byFit = tree || effects.size || picked.size;
+  const fitMemo = new Map(byFit ? all.map((a) => [a.id, fits(a)] as const) : []);
+  const fitOfRow = (a: OverlayData['augments'][number]) => fitMemo.get(a.id) ?? 0;
   const groups = (Object.keys(RARITY_LABEL) as (keyof typeof RARITY_LABEL)[]).filter((r) => shownRarity === 'all' || r === shownRarity).flatMap((rarity) => {
     const list = all
       .filter((a) => a.rarity === rarity)
-      .sort((x, y) => (tree || effects.size || picked.size ? fits(y) - fits(x) || 0 : 0) || rated(x) - rated(y) || (x.rank ?? 0) - (y.rank ?? 0) || shownName(x).localeCompare(shownName(y), getNameLang()));
+      .sort((x, y) => (byFit ? fitOfRow(y) - fitOfRow(x) || 0 : 0) || rated(x) - rated(y) || (x.rank ?? 0) - (y.rank ?? 0) || shownName(x).localeCompare(shownName(y), getNameLang()));
     if (!list.length) return [];
     return [el('h3', `ov-group r-${rarity}`, RARITY_LABEL[rarity]), ...list.map(row)];
   });
@@ -1220,12 +1230,12 @@ function treeCardsSection(): HTMLElement | null {
   return section('بطاقات الشجرة لبطلك', chips, search, list, ...more);
 }
 /** «ابدأ من جديد»: every mark removed, one by one through the same log as a single mark. */
-async function clearMarks() {
-  if (marking) return;
-  marking = true;
-  try { for (const id of [...picked]) if (!(await markNow(id))) break; }
-  finally { marking = false; }
-  afterMarks();
+function clearMarks(): Promise<void> {
+  markChain = markChain.then(async () => {
+    try { for (const id of [...picked]) if (!(await markNow(id))) break; }
+    finally { afterMarks(); }
+  }).catch(() => undefined);
+  return markChain;
 }
 
 function adaptedSection(): HTMLElement[] {

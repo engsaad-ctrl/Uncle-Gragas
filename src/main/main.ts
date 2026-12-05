@@ -23,6 +23,7 @@ import type { Position } from '../stats/opgg.js';
 import { errorLog } from './errorLog.js';
 import { gameWindowRect } from './gameWindow.js';
 import { shareGames } from '../lcu/shareGames.js';
+import { withTimeout } from './fetchTimeout.js';
 import { overlayWindow } from './overlay.js';
 import { cardReader } from './cardReader.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
@@ -44,7 +45,8 @@ const root = app.getAppPath();
 // Renamed from LOL_helper: keep its data folder so the downloaded game files and the settings stay.
 app.setPath('userData', join(app.getPath('appData'), 'LOL_helper'));
 const cacheDir = process.env.LOLH_CACHE_DIR ?? app.getPath('userData');
-const fetchImpl = net.fetch as typeof fetch; // Chromium network stack: follows Windows proxy settings
+// Chromium network stack (follows Windows proxy settings), with a time limit so a stalled download fails instead of hanging.
+const fetchImpl = withTimeout(net.fetch as typeof fetch);
 const services = createServices({ cacheDir, fetchImpl });
 
 /** Errors cross IPC as { error } so the window can show them instead of hanging. */
