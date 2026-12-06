@@ -305,7 +305,8 @@ handle('overlay:data', () => reply(async () => {
 handle('overlay:hide', () => overlay.hide());
 handle('overlay:mini', (_e, on: unknown) => overlay.setMini(on === true));
 // T404: the cards on offer read from a screenshot of the game's screen; the page matches the words to its champion's cards.
-const cards = cardReader();
+// Owner 2026-12-06: a scan that saw no text at all keeps its picture here (on this machine only), to see what the reader saw.
+const cards = cardReader(join(app.getPath('userData'), 'last-empty-scan.png'));
 handle('cards:warm', () => cards.warm());
 handle('cards:read', () => reply(() => cards.read(overlay.gameRect(), (on) => overlay.veil(on))));
 app.on('will-quit', () => cards.close());
@@ -357,7 +358,8 @@ handle('cards:mini', () => reply(async () => {
     const data = await services.overlayData({ ...lastPick!, mode: watcher.state.mode ?? lastPick!.mode });
     if (!sameMatch(game, champion) || data.champion?.id !== champion) throw new Error('تغيّرت المباراة أثناء القراءة');
     const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).map((h) => h.id);
-    if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms`);
+    if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms, ${r.attempts > 1 ? 'screen copy tried' : 'one picture'}${r.kept ? ', first picture kept' : ''}`);
+    else if (r.attempts > 1) logError('cards', `screen copy read ${hits.length} cards after the first picture read none (${r.ms.total} ms${r.kept ? ', first one kept' : ''})`);
     const next = addRead(liveRound() ?? undefined, game, champion, hits, heldNow(game, champion));
     if (next.full) throw new Error('وصلت حد القراءات لهذا العرض: اختر بطاقة');
     publishRound(next);

@@ -3,8 +3,57 @@ import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ desktopCapturer: {}, screen: {} }));
-const { stripPlan, readScale, bandRect, CARD_BAND, ocrWorker, captureWithVeil, blackFrame } = await import('../../src/main/cardReader.js');
+const { stripPlan, readScale, bandRect, CARD_BAND, ocrWorker, captureWithVeil, blackFrame, readWithRetry } = await import('../../src/main/cardReader.js');
 const { matchCards } = await import('../../src/app/cardRead.js');
+
+// Owner 2026-12-06 «نعم، طبّقه»: a scan that read no text at all (Taric game: "0 lines" in ~300 ms) takes its picture once more.
+describe('empty scan: second read from the screen copy (2026-12-06)', () => {
+  const line = { words: [{ t: 'Impassable', x: 0, y: 0, w: 10, h: 10 }] };
+  const L1 = { gameHeight: 1, top: 0, centerX: 0 }, L2 = { gameHeight: 2, top: 0, centerX: 0 };
+  const run = (a: (typeof line)[] | Error, b: (typeof line)[] | Error) => {
+    let keeps = 0, seconds = 0; const waits: number[] = [];
+    return readWithRetry(async () => { if (a instanceof Error) throw a; return { lines: a, layout: L1, keep: () => { keeps++; return true; } }; },
+      async () => { seconds++; if (b instanceof Error) throw b; return { lines: b, layout: L2 }; }, async (ms) => { waits.push(ms); })
+      .then((r) => ({ ...r, keeps, seconds, waits }));
+  };
+  it('a first picture with text is used alone', async () => {
+    expect(await run([line], [])).toMatchObject({ lines: [line], layout: L1, attempts: 1, kept: false, keeps: 0, seconds: 0, waits: [] });
+  });
+  it('an empty first picture is kept, and the screen copy read after a short wait gives the cards with its own layout', async () => {
+    expect(await run([], [line])).toMatchObject({ lines: [line], layout: L2, attempts: 2, kept: true, keeps: 1, seconds: 1, waits: [150] });
+  });
+  it('a screen copy that fails leaves the empty first read (no cards, as before), never an error', async () => {
+    expect(await run([], new Error('gdi failed'))).toMatchObject({ lines: [], layout: L1, attempts: 2, kept: true, seconds: 1 });
+  });
+  it('a first picture that could not be taken (black, none) is read from the screen copy instead', async () => {
+    expect(await run(new Error('صورة اللعبة سوداء'), [line])).toMatchObject({ lines: [line], layout: L2, attempts: 2, kept: false, keeps: 0 });
+  });
+  it('if the screen copy reads nothing or fails too, the first picture\'s own message reaches the player', async () => {
+    await expect(run(new Error('صورة اللعبة سوداء'), [])).rejects.toThrow('صورة اللعبة سوداء');
+    await expect(run(new Error('صورة اللعبة سوداء'), new Error('gdi failed'))).rejects.toThrow('صورة اللعبة سوداء');
+  });
+});
+
+// The helper's own screen copy (gdi:x,y,w,h then strip top and height), the second way above.
+describe('helper screen-copy request (2026-12-06)', () => {
+  it('readScreen sends the band rect in whole pixels and each strip as top and height', async () => {
+    const child = new EventEmitter() as unknown as ChildProcessWithoutNullStreams & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough };
+    Object.assign(child, { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill: () => true });
+    const sent: string[] = []; child.stdin.on('data', (d: Buffer) => sent.push(d.toString()));
+    const w = ocrWorker(() => child);
+    child.stdout.write('{"ready":true}\n');
+    let taken = 0;
+    const read = w.readScreen(1, { x: 77, y: 144, width: 2406, height: 1080 }, [{ y: 0, h: 504 }, { y: 454, h: 504 }], () => taken++);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sent.join('')).toBe('1\t1\tgdi:77,144,2406,1080\t0\t504\t454\t504\n');
+    child.stdout.write('{"shot":9}\n{"shot":1}\n');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(taken).toBe(1); // only its own request's picture
+    child.stdout.write('{"id":1,"ms":5,"lines":[]}\n');
+    await expect(read).resolves.toEqual({ lines: [], engineMs: 5 });
+    w.close();
+  });
+});
 
 // T404: Windows' reader finds almost nothing on a whole game screen but every name on a strip a third of it high (real frame 2026-12-04).
 describe('card reader strips (T404)', () => {

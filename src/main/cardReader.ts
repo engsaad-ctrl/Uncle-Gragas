@@ -4,6 +4,7 @@
 
 import { desktopCapturer, screen } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import type { Rect } from './gameWindow.js';
 import { withDeadline, type OcrLine, type CardLayout } from '../app/cardRead.js';
 
@@ -25,17 +26,52 @@ $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globaliz
 if ($null -eq $engine) {
   [Console]::Out.WriteLine('{"ready":false,"language":"en-US"}'); [Console]::Out.Flush(); exit
 }
+# The screen-copy code (2.2 s to load on the owner's PC) loads before "ready", while the match starts, so no scan waits for it.
+try {
+  Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class ObjectScanDpi{[DllImport("user32.dll")]public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);}'
+  Add-Type -AssemblyName System.Drawing
+} catch { }
 [Console]::Out.WriteLine('{"ready":true}'); [Console]::Out.Flush()
 while ($null -ne ($req = [Console]::In.ReadLine())) {
-  $fields = $req.Split([char]9)
-  $id = [long]$fields[0]; $scale = [double]$fields[1]
   $sw = [Diagnostics.Stopwatch]::StartNew()
+  $id = 0; $screen = $null; $start = 2
   try {
-    $lines = for ($i = 2; $i -lt $fields.Length; $i += 2) {
-      $top = [double]$fields[$i] * $scale
-      $memory = [IO.MemoryStream]::new([Convert]::FromBase64String($fields[$i + 1]))
-      $stream = $null; $bitmap = $null
+    $fields = $req.Split([char]9)
+    $id = [long]$fields[0]; $scale = [double]$fields[1]
+    # "gdi:x,y,w,h" (screen pixels): this helper takes the band's picture itself with Windows' plain screen copy, says {"shot":id}
+    # once it has it (so F7 shows again), then reads strips given as top and height. Owner 2026-12-06: Electron's picture read no
+    # text in his games while this copy did.
+    if ($fields.Length -gt 2 -and $fields[2].StartsWith('gdi:')) {
+      if (-not ('ObjectScanDpi' -as [type])) {
+        Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class ObjectScanDpi{[DllImport("user32.dll")]public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);}'
+        Add-Type -AssemblyName System.Drawing
+      }
+      $r = @($fields[2].Substring(4).Split(',') | ForEach-Object { [int]$_ })
+      if ($r.Length -ne 4 -or $r[2] -le 0 -or $r[3] -le 0) { throw 'bad rect' }
+      $previous = [ObjectScanDpi]::SetThreadDpiAwarenessContext([IntPtr](-4))
+      if ($previous -eq [IntPtr]::Zero) { throw 'no per-monitor DPI context' }
+      $g = $null
       try {
+        $screen = [Drawing.Bitmap]::new($r[2], $r[3])
+        $g = [Drawing.Graphics]::FromImage($screen); $g.CopyFromScreen($r[0], $r[1], 0, 0, $screen.Size)
+      } finally {
+        if ($null -ne $g) { $g.Dispose() }
+        [void][ObjectScanDpi]::SetThreadDpiAwarenessContext($previous)
+      }
+      [Console]::Out.WriteLine('{"shot":' + $id + '}'); [Console]::Out.Flush()
+      $start = 3
+    }
+    if ((($fields.Length - $start) % 2) -ne 0) { throw 'bad strips' }
+    $lines = for ($i = $start; $i + 1 -lt $fields.Length; $i += 2) {
+      $top = [double]$fields[$i] * $scale
+      $memory = $null; $stream = $null; $bitmap = $null; $crop = $null
+      try {
+        if ($null -ne $screen) {
+          $y0 = [int]$fields[$i]; $h0 = [int]$fields[$i + 1]
+          if ($y0 -lt 0 -or $h0 -le 0 -or $y0 + $h0 -gt $screen.Height) { throw 'bad strip' }
+          $crop = $screen.Clone([Drawing.Rectangle]::new(0, $y0, $screen.Width, $h0), $screen.PixelFormat)
+          $memory = [IO.MemoryStream]::new(); $crop.Save($memory, [Drawing.Imaging.ImageFormat]::Png); $memory.Position = 0
+        } else { $memory = [IO.MemoryStream]::new([Convert]::FromBase64String($fields[$i + 1])) }
         $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($memory)
         $decoder = Wait-Op ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
         if ($scale -gt 1.01) {
@@ -50,11 +86,13 @@ while ($null -ne ($req = [Console]::In.ReadLine())) {
       } finally {
         if ($null -ne $bitmap) { $bitmap.Dispose() }
         if ($null -ne $stream) { $stream.Dispose() }
-        $memory.Dispose()
+        if ($null -ne $memory) { $memory.Dispose() }
+        if ($null -ne $crop) { $crop.Dispose() }
       }
     }
     $out = [ordered]@{ id = $id; ms = $sw.ElapsedMilliseconds; lines = @($lines) }
   } catch { $out = [ordered]@{ id = $id; ms = $sw.ElapsedMilliseconds; error = $_.Exception.Message; lines = @() } }
+  finally { if ($null -ne $screen) { $screen.Dispose() } }
   [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush()
 }
 `;
@@ -90,16 +128,17 @@ export function stripPlan(bandHeight: number, gameHeight: number): { y: number; 
 /** How much to enlarge the picture for a game this many pixels high: names are read as if on a 1440-high screen, never smaller. */
 export const readScale = (gameHeight: number) => Math.min(2, Math.max(1, 1440 / gameHeight));
 
-export interface CardRead { lines: OcrLine[]; layout: CardLayout; ms: { capture: number; ocr: number; total: number } }
+export interface CardRead { lines: OcrLine[]; layout: CardLayout; attempts: number; kept: boolean; ms: { capture: number; ocr: number; total: number } }
 
 const CLOSED = 'توقّف قارئ النص في ويندوز. أعد المحاولة.';
 const UNREADABLE = 'صورة اللعبة سوداء أو غير متاحة. جرّب وضع النافذة بلا حدود.';
 const CAPTURE = 'تعذّر تصوير شاشة اللعبة. أعد المحاولة.';
 const MISSING_LANGUAGE = 'ثبّت ميزة التعرّف على النص للغة الإنجليزية (الولايات المتحدة) في إعدادات ويندوز.';
 type Strip = { y: number; png: string };
-type Response = { ms?: number; id?: number; ready?: boolean; language?: string; lines?: OcrLine[]; error?: string };
+type Response = { ms?: number; id?: number; ready?: boolean; language?: string; lines?: OcrLine[]; error?: string; shot?: number };
 
-export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupMs = 4000, readMs = 2500) {
+// startupMs: the reader and the screen-copy code load before "ready" (about 3 s on the owner's PC, 2026-12-06).
+export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupMs = 8000, readMs = 2500) {
   let current: ReturnType<typeof connect> | undefined;
   let nextId = 0;
   let closed = false;
@@ -109,6 +148,8 @@ export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupM
     let buffer = '';
     let pending: { accept: (value: Response) => boolean; resolve: (value: Response) => void; reject: (err: Error) => void } | undefined;
     let failure: Error | undefined;
+    /** The helper's {"shot":id}: its own screen copy is taken (the picture is in hand, F7 may show again). */
+    let shot: ((id: number) => void) | undefined;
     const stop = (err = new Error(CLOSED)) => {
       if (failure) return;
       failure = err;
@@ -142,6 +183,7 @@ export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupM
         let value: Response;
         try { value = JSON.parse(line) as Response; }
         catch { stop(); return; }
+        if (value.shot !== undefined) { try { shot?.(value.shot); } catch { /* showing F7 again is retried when the read ends */ } continue; }
         if (pending?.accept(value)) {
           const request = pending;
           pending = undefined;
@@ -158,7 +200,7 @@ export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupM
         throw err;
       });
     void ready.catch(() => undefined);
-    return { child, ready, receive, stop };
+    return { child, ready, receive, stop, onShot: (fn: ((id: number) => void) | undefined) => { shot = fn; } };
   }
 
   return {
@@ -166,28 +208,42 @@ export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupM
       if (closed) throw new Error(CLOSED);
       return (current ??= connect()).ready;
     },
-    async read(scale: number, strips: Strip[]): Promise<{ lines: OcrLine[]; engineMs: number }> {
-      if (closed) throw new Error(CLOSED);
-      const worker = current ??= connect();
-      await worker.ready;
-      const id = ++nextId;
-      const response = worker.receive((r) => r.id === id, readMs, 'انتهت مهلة قراءة البطاقات. أعد المحاولة.');
-      const message = [id, scale, ...strips.flatMap(({ y, png }) => [y, png])].join('\t');
-      worker.child.stdin.write(message + '\n', (err) => {
-        if (err) worker.stop();
-      });
-      const out = await response;
-      if (out.error || !Array.isArray(out.lines)) {
-        worker.stop();
-        throw new Error('تعذّر على ويندوز قراءة صورة البطاقات. أعد المحاولة.');
-      }
-      return { lines: out.lines, engineMs: out.ms ?? 0 };
+    read(scale: number, strips: Strip[]): Promise<{ lines: OcrLine[]; engineMs: number }> {
+      return send([scale, ...strips.flatMap(({ y, png }) => [y, png])]);
+    },
+    /** The helper takes the picture itself (Windows' screen copy) of `rect` in screen pixels, then reads its strips (band pixels). */
+    /** `rect` must be whole pixels and `plan` made for its height; `taken` runs once the helper has the picture. */
+    readScreen(scale: number, rect: Rect, plan: { y: number; h: number }[], taken?: () => void): Promise<{ lines: OcrLine[]; engineMs: number }> {
+      // More time: the screen-copy code may still be loading (2.2 s on the owner's PC, 2026-12-06).
+      return send([scale, `gdi:${[rect.x, rect.y, rect.width, rect.height].join(',')}`, ...plan.flatMap(({ y, h }) => [y, h])], readMs + 3500, taken);
     },
     close() {
       closed = true;
       current?.stop();
     },
   };
+
+  async function send(parts: (string | number)[], ms = readMs, taken?: () => void): Promise<{ lines: OcrLine[]; engineMs: number }> {
+    {
+      // Fields are tab-separated: no part may hold a tab or a line break.
+      if (closed) throw new Error(CLOSED);
+      const worker = current ??= connect();
+      await worker.ready;
+      const id = ++nextId;
+      worker.onShot(taken ? (got) => { if (got === id) taken(); } : undefined);
+      const response = worker.receive((r) => r.id === id, ms, 'انتهت مهلة قراءة البطاقات. أعد المحاولة.');
+      const message = [id, ...parts].join('\t');
+      worker.child.stdin.write(message + '\n', (err) => {
+        if (err) worker.stop();
+      });
+      const out = await response.finally(() => worker.onShot(undefined));
+      if (out.error || !Array.isArray(out.lines)) {
+        worker.stop();
+        throw new Error('تعذّر على ويندوز قراءة صورة البطاقات. أعد المحاولة.');
+      }
+      return { lines: out.lines, engineMs: out.ms ?? 0 };
+    }
+  }
 }
 
 export function blackFrame(bitmap: Buffer): boolean {
@@ -208,7 +264,24 @@ export async function captureWithVeil<T>(veil: (on: boolean) => void, capture: (
   }
 }
 
-export function cardReader() {
+type Pass = { lines: OcrLine[]; layout: CardLayout };
+/** Owner 2026-12-06 «نعم، طبّقه» (scans in his games read no text at all, ~300 ms, while a separate reader read the same screen): when
+ *  the first picture reads no text (or could not be taken), the band is read again a moment later from Windows' plain screen copy. An
+ *  empty first picture is kept on this machine (`keep` says whether it was). If the second way fails or reads nothing too, the first
+ *  outcome stands: its empty read ("no cards", as before) or its own error. */
+export async function readWithRetry(first: () => Promise<Pass & { keep(): boolean }>, second: () => Promise<Pass>,
+  wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))): Promise<Pass & { attempts: number; kept: boolean }> {
+  let a: (Pass & { keep(): boolean }) | undefined, failed: unknown;
+  try { a = await first(); } catch (err) { failed = err; }
+  if (a?.lines.length) return { lines: a.lines, layout: a.layout, attempts: 1, kept: false };
+  const kept = a ? a.keep() : false;
+  await wait(150);
+  try { const b = await second(); if (b.lines.length || a) return { ...b, attempts: 2, kept }; } catch { /* the first outcome stands */ }
+  if (a) return { lines: a.lines, layout: a.layout, attempts: 2, kept };
+  throw failed;
+}
+
+export function cardReader(emptyPicture?: string) {
   const worker = ocrWorker(() => spawn('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(HELPER, 'utf16le').toString('base64'),
   ], { windowsHide: true }));
@@ -228,36 +301,67 @@ export function cardReader() {
         const at = game ? { x: game.x + game.width / 2, y: game.y + game.height / 2 } : screen.getCursorScreenPoint();
         const display = game ? screen.getDisplayMatching(game) : screen.getDisplayNearestPoint(at);
         const size = { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) };
-        const sources = await captureWithVeil(veil, async () => {
-          await new Promise((resolve) => setTimeout(resolve, 40));
-          return desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-        });
-        const source = sources.find((s) => s.display_id === String(display.id));
-        if (!source) throw new Error(CAPTURE);
-        const shot = source.thumbnail;
-        if (shot.isEmpty()) throw new Error(UNREADABLE);
-        const pixels = shot.getSize();
         const area = game ?? display.bounds;
-        const band = bandRect(area, display.bounds, pixels);
-        if (!band.width || !band.height) throw new Error(CAPTURE);
-        const image = shot.crop(band);
-        const sample = image.resize({ width: Math.min(64, band.width), height: Math.min(36, band.height) });
-        if (blackFrame(sample.toBitmap())) throw new Error(UNREADABLE);
-        const gameHeight = area.height * pixels.height / display.bounds.height;
-        const strips = stripPlan(band.height, gameHeight).map(({ y, h }) => ({
-          y, png: image.crop({ x: 0, y, width: band.width, height: h }).toPNG().toString('base64'),
-        }));
-        const capture = Date.now() - t0;
-        await opened;
-        const t1 = Date.now();
-        const scale = Number(readScale(gameHeight).toFixed(2));
-        const { lines } = await worker.read(scale, strips);
-        const layout = {
-          gameHeight: gameHeight * scale,
-          top: (band.y - (area.y - display.bounds.y) * pixels.height / display.bounds.height) * scale,
-          centerX: ((area.x - display.bounds.x + area.width / 2) * pixels.width / display.bounds.width - band.x) * scale,
+        let capture = 0, ocrMs = 0;
+        const first = async () => {
+          const c0 = Date.now();
+          const sources = await captureWithVeil(veil, async () => {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            return desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+          });
+          const source = sources.find((s) => s.display_id === String(display.id));
+          if (!source) throw new Error(CAPTURE);
+          const shot = source.thumbnail;
+          if (shot.isEmpty()) throw new Error(UNREADABLE);
+          const pixels = shot.getSize();
+          const band = bandRect(area, display.bounds, pixels);
+          if (!band.width || !band.height) throw new Error(CAPTURE);
+          const image = shot.crop(band);
+          const sample = image.resize({ width: Math.min(64, band.width), height: Math.min(36, band.height) });
+          if (blackFrame(sample.toBitmap())) throw new Error(UNREADABLE);
+          const gameHeight = area.height * pixels.height / display.bounds.height;
+          const strips = stripPlan(band.height, gameHeight).map(({ y, h }) => ({
+            y, png: image.crop({ x: 0, y, width: band.width, height: h }).toPNG().toString('base64'),
+          }));
+          capture += Date.now() - c0;
+          const scale = Number(readScale(gameHeight).toFixed(2));
+          await opened;
+          const o0 = Date.now();
+          const { lines } = await worker.read(scale, strips);
+          ocrMs += Date.now() - o0;
+          const layout = {
+            gameHeight: gameHeight * scale,
+            top: (band.y - (area.y - display.bounds.y) * pixels.height / display.bounds.height) * scale,
+            centerX: ((area.x - display.bounds.x + area.width / 2) * pixels.width / display.bounds.width - band.x) * scale,
+          };
+          // Kept only for a known game window (never a whole screen that may show other windows); overwritten by the next empty read.
+          const keep = () => {
+            if (!emptyPicture || !game) return false;
+            try { writeFileSync(emptyPicture, image.toPNG()); return true; } catch { return false; }
+          };
+          return { lines, layout, keep };
         };
-        return { lines, layout, ms: { capture, ocr: Date.now() - t1, total: Date.now() - t0 } };
+        // The same band in screen pixels, read by the helper's own screen copy. Only for a known game window: band and layout both come
+        // from the game's own screen rectangle (Codex review: one conversion, so a second screen's scale cannot skew them).
+        const second = async () => {
+          if (!game) throw new Error(CAPTURE);
+          const g = screen.dipToScreenRect(null, game);
+          const band = bandRect(g, g, { width: g.width, height: g.height });
+          const rect = { x: g.x + band.x, y: g.y + band.y, width: band.width, height: band.height };
+          if (!rect.width || !rect.height) throw new Error(CAPTURE);
+          const scale = Number(readScale(g.height).toFixed(2));
+          const o0 = Date.now();
+          let shown = false;
+          const show = () => { if (!shown) { veil(false); shown = true; } };
+          try {
+            veil(true);
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            const { lines } = await worker.readScreen(scale, rect, stripPlan(rect.height, g.height), show);
+            return { lines, layout: { gameHeight: g.height * scale, top: band.y * scale, centerX: (g.width / 2 - band.x) * scale } };
+          } finally { show(); ocrMs += Date.now() - o0; }
+        };
+        const { lines, layout, attempts, kept } = await readWithRetry(first, second);
+        return { lines, layout, attempts, kept, ms: { capture, ocr: ocrMs, total: Date.now() - t0 } };
       } catch (err) {
         // Native errors often contain an English stack or implementation detail.
         if (err instanceof Error && /[\u0600-\u06ff]/.test(err.message)) throw err;
