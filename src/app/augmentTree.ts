@@ -382,7 +382,9 @@ const strengthOf = (tree: CompactTree): LineStrength | undefined => {
 /** T349: each line's measured win edge (points) with these cards: the line's shrunk win plus each held card's extra on that line. */
 export function lineStrengthScores(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): number[] | undefined {
   if (!s) return undefined;
-  return s.l.map((m, l) => m + held.reduce((acc, h) => acc + (s.c[String(h)]?.find(([li]) => li === l)?.[1] ?? 0), 0));
+  // T421: card terms are keyed by the twin group's first id; a card held under two twin ids counts once
+  const ids = [...new Set(held.map(oneId))];
+  return s.l.map((m, l) => m + ids.reduce((acc, h) => acc + (s.c[String(h)]?.find(([li]) => li === l)?.[1] ?? 0), 0));
 }
 /** T349 (owner 2026-12-01 «نعم، ضع الشرط»): the strongest line replaces the popular one only when it is measured at least this many win
  *  points above it; a smaller edge keeps the line most players build (small edges flipped Nasus to a tank line after 3 AP picks). */
@@ -420,7 +422,9 @@ export function strongEdge(tree: CompactTree, held: number[], s: LineStrength | 
  *  and fitOffer follows it. */
 export function strongLine(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): LineView | undefined {
   if (!lineStrengthScores(tree, held, s)) return heldLine(tree, held);
-  return strongLeads(tree, held, s) ? strongestLine(tree, held, s) : popularLine(tree, held);
+  // T421: when the strong line does not lead, the line his cards point to (heldLine, with the tree-membership weight LINE_LOGIC), as
+  // without strength data; popularLine (data only) is the fallback before any card signal.
+  return strongLeads(tree, held, s) ? strongestLine(tree, held, s) : heldLine(tree, held) ?? popularLine(tree, held);
 }
 /** T372 (owner 2026-12-02, Ben D0ver's Shaco: Upgrade Collector moved the tree to the AP boxes line, so Ultra Hydra lost 8 as wrong-kind):
  *  once cards are held, the strongest line does not replace the popular line (the one the held cards point to) when the two lines are of
@@ -429,7 +433,8 @@ function strongLeads(tree: CompactTree, held: number[], s: LineStrength | undefi
   const edge = strongEdge(tree, held, s);
   if (!(edge >= MIN_STRONG_EDGE)) return false; // Codex T372: a positive check, so NaN never lets the strong line lead
   if (!held.length) return true;
-  const strong = strongestLine(tree, held, s), pop = popularLine(tree, held);
+  // T421 (Codex P3): the kind guard compares with the line his cards point to (what shows when strength does not lead)
+  const strong = strongestLine(tree, held, s), pop = heldLine(tree, held) ?? popularLine(tree, held);
   const ks = strong ? buildKind(strong.items) : null, kp = pop ? buildKind(pop.items) : null;
   return !(ks && kp && ks !== kp);
 }

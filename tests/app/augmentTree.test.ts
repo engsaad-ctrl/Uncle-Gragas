@@ -5,6 +5,7 @@ import { AUG_LINKS, CARD_STRENGTH } from '../../src/ai/augmentWeightData.js';
 import { SITE_CARD } from '../../src/ai/siteCardData.js';
 import { SITE_WEIGHTS, STATS_CAP, isSiteWhy, sitePoints, lineRoute, strongTag, DIRECTION, strongShown, ltRows, hiddenIndex, LINE_LOGIC } from '../../src/app/augmentTree.js';
 import { DIRECTION_TWIN } from '../../src/ai/augmentTreesData.js';
+import { LINE_STRENGTH } from '../../src/ai/lineStrengthData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN } from '../../src/ai/strongCardData.js';
 
 const tree: CompactTree = {
@@ -472,13 +473,42 @@ describe('strongest line with his cards (T349)', () => {
     expect(popularLine(t, [])!.name).toBe('Popular');
     expect(strongEdge(t, [1])).toBe(0);
   });
-  // T420: the lines are new builds with no measured strength yet, so no old strength row may be read against them
-  it('the bundled trees read no strength data and still show a line', () => {
-    for (const tree of Object.values(AUGMENT_TREES)) { expect(lineStrengthScores(tree, [])).toBeUndefined(); expect(buildLine(tree, [])).toBeDefined(); }
+  // T421: strength refitted on the T420 lines; a row is read only when it has one number per line
+  it('every bundled strength row has its tree\'s line count, and all trees show a line', () => {
+    const ids = Object.keys(LINE_STRENGTH); expect(ids.length).toBeGreaterThan(150);
+    for (const id of ids) expect(LINE_STRENGTH[id].l).toHaveLength(AUGMENT_TREES[id].lines.length);
+    for (const tree of Object.values(AUGMENT_TREES)) expect(buildLine(tree, [])).toBeDefined();
   });
-  // T420 Codex review P2: with no card the shown line is the most built one (it agrees with the title), and no win gap is claimed
-  it('with no card shows the most built line and claims no win gap', () => {
-    for (const tree of Object.values(AUGMENT_TREES)) { expect(buildLine(tree, [])!.name).toBe(popularLine(tree, [])!.name); expect(strongShown(tree, [])).toBe(false); }
+  it('reads a card term through either twin id, once', () => {
+    const twin = Object.entries(DIRECTION_TWIN)[0]; expect(twin).toBeDefined();
+    const [tw, first] = [Number(twin![0]), twin![1]];
+    const t: CompactTree = { lines: [['A', '', ['x']], ['B', '', ['y']]], a: {}, after: [] }, s = { l: [0, 0], c: { [String(first)]: [[1, 3]] as [number, number][] } };
+    expect(lineStrengthScores(t, [first], s)).toEqual([0, 3]);
+    expect(lineStrengthScores(t, [tw], s)).toEqual([0, 3]);
+    expect(lineStrengthScores(t, [first, tw], s)).toEqual([0, 3]);
+  });
+  // T420 Codex review P2 / T421: with no card the shown line is the strongest one when it leads (then the win gap is claimed), else the
+  // most built one (no claim)
+  it('with no card shows the strongest line only when it leads, else the most built line', () => {
+    for (const tree of Object.values(AUGMENT_TREES)) {
+      if (strongShown(tree, [])) expect(buildLine(tree, [])!.name).toBe(strongestLine(tree, [])!.name);
+      else expect(buildLine(tree, [])!.name).toBe(popularLine(tree, [])!.name);
+    }
+  });
+  // T421: when the strong line does not lead, the line follows the held cards (LINE_LOGIC), as without strength data
+  it('keeps following the held cards when strength data exists but no line leads', () => {
+    const t: CompactTree = { lines: [['A', '', ['x']], ['B', '', ['x']]], a: { 1: [50, '', [1]] }, after: [], lt: { 1: [50, 50], 2: [50, 50] } };
+    const s = { l: [0, 0], c: {} };
+    expect(strongLine(t, [1], s)!.name).toBe('B');
+    // T421 (Codex P3): the AD/AP guard compares with the line the cards point to: cards point to the AP line C, the data's line A and the
+    // strongest B are AD, so B does not take over
+    const AD = ['Infinity Edge', 'The Collector', "Lord Dominik's Regards"], AP = ["Rabadon's Deathcap", 'Shadowflame', "Luden's Echo"];
+    expect(buildKind(AD)).toBe('ad'); expect(buildKind(AP)).toBe('ap');
+    const k: CompactTree = { lines: [['A', '', AD], ['B', '', [...AD].reverse()], ['C', '', AP]], a: { 1: [50, '', [2]] }, after: [], lt: { 1: [10, 10, 10] } };
+    expect(popularLine(k, [1])!.name).toBe('A');
+    expect(strongLine(k, [1], { l: [0, 5, 0], c: {} })!.name).toBe('C');
+    // a clear edge (5 >= 2) over the most built line (B here) leads
+    expect(strongLine({ ...t, lt: { 1: [10, 90] } }, [1], { l: [0, 0], c: { 1: [[0, 5]] } } as typeof s)!.name).toBe('A');
   });
   // T420: two builds of one kind share their players, so with no card the most built kind leads (crit 30+28 over AP 40)
   it('with no card picks the most built kind, then its most built line', () => {
