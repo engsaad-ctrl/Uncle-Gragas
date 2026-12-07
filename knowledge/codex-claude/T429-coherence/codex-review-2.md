@@ -1,0 +1,8 @@
+- **P2 · `src/renderer/overlay.ts:849`** — The card-offer summary still prints `line.items` in raw tree order. On Annie’s Deathcap-opening line, the summary shows Deathcap before Malignance while the build row puts Malignance first when both survive adaptation.
+- **P2 · `src/app/buyOrder.ts:11`** — The header’s stacking rule covers Heartsteel and other items that grow through stacks. The implementation only prioritizes Heartsteel. Aurelion Sol’s published Blackfire Torch and Rod of Ages line still shows Rod fourth, delaying its stacks.
+- **P3 · `src/app/buyOrder.ts:28`** — The splice moves boots if they sit between the first core item and the promoted item. `[Spirit Visage, Plated Steelcaps, Heartsteel]` becomes `[Heartsteel, Spirit Visage, Plated Steelcaps]`. I found no published line with boots after the first slot.
+- **P3 · `tests/app/buyOrder.test.ts:32`** — The boot assertion checks only the first matching index, and its regex omits Armored Advance, Chainlaced Crushers, and Forever Forward. The mage audit also only logs violations and asserts a move count above 50, so a regression that leaves Karma’s Diadem behind Moonstone can pass.
+
+The reordered arrays feed rendering only. Client item sets use champion-page build choices, swap marks and notes use item names, and owned-item pins use the engine plan. The hardcoded mage list contains no tree entries flagged `nm`. I couldn’t verify its exact membership against the patch 16.23 role snapshot because the local file was outside the readable workspace and the remote copy was inaccessible.
+
+Fix

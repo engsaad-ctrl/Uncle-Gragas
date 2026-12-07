@@ -1,0 +1,59 @@
+﻿builds 416
+
+game: 0 builds
+
+openStat: 8 builds
+  Graves | سيف الشوتغن (crit): Draw Your Sword grows with hp (w 0.24), no item gives it
+  Lulu | حارس البروتين (heal): Protein Shake grows with armor (w 0.94), no item gives it; Protein Shake grows with mr (w 1.05), no item gives it
+  Zyra | شوك متآكل (ap): Twin Fire grows with crit (w 0.50), no item gives it
+  Soraka | نجمة صلبة (tankap): Protein Shake grows with armor (w 0.94), no item gives it
+  Morgana | نحل مكرر (ap): Twin Fire grows with crit (w 0.50), no item gives it
+  Samira | سيف قريب ماص (crit): Draw Your Sword grows with hp (w 0.24), no item gives it
+  Samira | ألتي القدر (crit): Draw Your Sword grows with hp (w 0.24), no item gives it
+  Heimerdinger | أبراج عملاقة (ap): Hand of Baron grows with ad (w 0.25), no item gives it
+
+cardSide: 4 builds
+  Vi | قبضة معززة (ad): card Ravenous Bind is ap, build is ad
+  Aatrox | عملاق سحب الحياة (ad): core card Ravenous Bind is ap, build is ad
+  Renekton | غضب الألتي (ad): card Ravenous Bind is ap, build is ad
+  Jarvan IV | رمح مقوّى (ad): core card Ravenous Bind is ap, build is ad
+
+attackItemsNoAttacks: 28 builds
+  Lulu | فراشات مؤمنة (heal): Ardent Censer is an attack item, the champion does not attack
+  Lulu | قنبلة الروح (heal): Ardent Censer is an attack item, the champion does not attack
+  Lulu | حارس البروتين (heal): Ardent Censer is an attack item, the champion does not attack
+  Hecarim | لكمة أثيرية (ad): Manamune is an attack item, the champion does not attack
+  Hecarim | صمود متراكم (ad): Manamune is an attack item, the champion does not attack
+  Diana | قمر الضربات (ap): Dusk and Dawn is an attack item, the champion does not attack
+  Diana | قمر محترق (tankap): Dusk and Dawn is an attack item, the champion does not attack
+  Seraphine | لحن الشفاء (heal): Ardent Censer is an attack item, the champion does not attack
+
+stackFirst: 0 builds
+
+heartsteelBackline: 15 builds
+  Diana | قمر محترق (tankap): Heartsteel on a champion who is not frontline
+  Warwick | ذئب مدرّع (tank): Heartsteel on a champion who is not frontline
+  Bel'Veth | قلب ضارب (tank): Heartsteel on a champion who is not frontline
+  Briar | عملاقة ضاربة (tank): Heartsteel on a champion who is not frontline
+  Vi | مدرّعة الصحة (tank): Heartsteel on a champion who is not frontline
+  Irelia | قلب الشفرات (tank): Heartsteel on a champion who is not frontline
+  Rakan | اندفاع مدرّع (tank): Heartsteel on a champion who is not frontline
+  Rakan | قلب ضارب (tank): Heartsteel on a champion who is not frontline
+
+mageManaFirst: 4 builds
+  Azir | جنود ماصّة (ap): none: no mana item (first Nashor's Tooth)
+  Azir | ساحر الضربات (ap): none: no mana item (first Nashor's Tooth)
+  Swain | طاغية صامد (tankap): order: Rod of Ages is in the build at place 3
+  Sylas | متمرد صلب (tankap): order: Rod of Ages is in the build at place 4
+
+twin (same items as another build of the champion): 63
+  Graves | crit = crit
+  Fizz | ap = ap
+  Master Yi | crit = crit
+  Sejuani | tank = tank
+  Fiora | ad = ad
+  Lulu | heal = heal
+  Lulu | heal = heal
+  Lulu | heal = heal
+
+builds with any finding: 108 of 416

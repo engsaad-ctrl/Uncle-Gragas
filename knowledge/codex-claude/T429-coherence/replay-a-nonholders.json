@@ -1,0 +1,1878 @@
+[
+ {
+  "c": 90,
+  "held": [
+   1060,
+   1104,
+   1044,
+   1311
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 3,
+   "healers": 4
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Rod of Ages",
+   "Rylai's Crystal Scepter",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Rod of Ages",
+   "Rylai's Crystal Scepter",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 163,
+  "held": [
+   1072,
+   1004,
+   1046,
+   1097
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 4,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass",
+   "Stormsurge",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Zhonya's Hourglass",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Stormsurge",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 134,
+  "held": [
+   3150,
+   1388,
+   1305,
+   1046
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 3,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Stormsurge",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Stormsurge",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 112,
+  "held": [
+   3150,
+   1097,
+   1384,
+   1373,
+   1180
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Void Staff",
+   "Stormsurge",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Void Staff",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Stormsurge",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 143,
+  "held": [
+   1388,
+   1068,
+   1318,
+   2123
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Void Staff",
+   "Banshee's Veil",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Void Staff",
+   "Banshee's Veil",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 34,
+  "held": [
+   3081,
+   1062,
+   1097,
+   1325
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 4,
+   "magic": 2,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Archangel's Staff",
+   "Rod of Ages",
+   "Rabadon's Deathcap",
+   "Blackfire Torch"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Archangel's Staff",
+   "Liandry's Torment",
+   "Rod of Ages",
+   "Rabadon's Deathcap",
+   "Blackfire Torch"
+  ]
+ },
+ {
+  "c": 518,
+  "held": [
+   2099,
+   2116,
+   3118,
+   2072
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Malignance"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Malignance"
+  ]
+ },
+ {
+  "c": 1,
+  "held": [
+   3176,
+   3170,
+   2100,
+   2103,
+   1384,
+   1150
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 5,
+   "magic": 3,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Shadowflame",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Rylai's Crystal Scepter",
+   "Rabadon's Deathcap",
+   "Blackfire Torch",
+   "Shadowflame",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 50,
+  "held": [
+   3055,
+   1353,
+   1243,
+   2077
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Mercury's Treads",
+   "Spirit Visage",
+   "Rod of Ages",
+   "Riftmaker",
+   "Rylai's Crystal Scepter",
+   "Force of Nature"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Rod of Ages",
+   "Spirit Visage",
+   "Riftmaker",
+   "Rylai's Crystal Scepter",
+   "Force of Nature"
+  ]
+ },
+ {
+  "c": 800,
+  "held": [
+   2083,
+   2077,
+   1045,
+   3086
+  ],
+  "enemy": {
+   "tanks": 3,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Banshee's Veil",
+   "Void Staff"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Banshee's Veil",
+   "Void Staff"
+  ]
+ },
+ {
+  "c": 63,
+  "held": [
+   1068,
+   2100,
+   1028,
+   3004
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Bloodletter's Curse",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Bloodletter's Curse",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 136,
+  "held": [
+   1388,
+   1084,
+   1129,
+   1349
+  ],
+  "enemy": {
+   "tanks": 3,
+   "cc": 5,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Void Staff",
+   "Blackfire Torch",
+   "Nashor's Tooth",
+   "Shadowflame"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Void Staff",
+   "Nashor's Tooth",
+   "Shadowflame"
+  ]
+ },
+ {
+  "c": 34,
+  "held": [
+   1156,
+   2103,
+   3004,
+   1044
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Rylai's Crystal Scepter",
+   "Blackfire Torch",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Archangel's Staff",
+   "Rylai's Crystal Scepter",
+   "Blackfire Torch",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 112,
+  "held": [
+   2123,
+   1373,
+   3088,
+   3055
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Lich Bane",
+   "Stormsurge",
+   "Void Staff"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Lich Bane",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Stormsurge",
+   "Void Staff"
+  ]
+ },
+ {
+  "c": 910,
+  "held": [
+   1133,
+   1373,
+   1028,
+   2087
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 5,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Imperial Mandate",
+   "Banshee's Veil",
+   "Cryptbloom"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Imperial Mandate",
+   "Banshee's Veil",
+   "Cryptbloom"
+  ]
+ },
+ {
+  "c": 34,
+  "held": [
+   1373,
+   1045,
+   1103,
+   1129
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 3,
+   "magic": 4,
+   "healers": 3
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Nashor's Tooth",
+   "Malignance",
+   "Banshee's Veil",
+   "Morellonomicon",
+   "Blackfire Torch"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Malignance",
+   "Nashor's Tooth",
+   "Banshee's Veil",
+   "Morellonomicon",
+   "Blackfire Torch"
+  ]
+ },
+ {
+  "c": 50,
+  "held": [
+   3116,
+   1029,
+   1318,
+   3086
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 2,
+   "healers": 3
+  },
+  "old": [
+   "Mercury's Treads",
+   "Rylai's Crystal Scepter",
+   "Dusk and Dawn",
+   "Morellonomicon",
+   "Malignance",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Malignance",
+   "Rylai's Crystal Scepter",
+   "Dusk and Dawn",
+   "Morellonomicon",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 50,
+  "held": [
+   2091,
+   1353,
+   1323,
+   2077
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 1,
+   "healers": 0
+  },
+  "old": [
+   "Mercury's Treads",
+   "Spirit Visage",
+   "Rod of Ages",
+   "Riftmaker",
+   "Rylai's Crystal Scepter",
+   "Warmog's Armor"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Rod of Ages",
+   "Spirit Visage",
+   "Riftmaker",
+   "Rylai's Crystal Scepter",
+   "Warmog's Armor"
+  ]
+ },
+ {
+  "c": 800,
+  "held": [
+   2087,
+   1404,
+   3150,
+   1243
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 1,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Imperial Mandate",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Imperial Mandate",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 800,
+  "held": [
+   1045,
+   1046,
+   1373,
+   1105
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 497,
+  "held": [
+   1112,
+   2077,
+   1019,
+   2043
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 1,
+   "magic": 3,
+   "healers": 2
+  },
+  "old": [
+   "Mercury's Treads",
+   "Winter's Approach",
+   "Banshee's Veil",
+   "Jak'Sho, The Protean",
+   "Spirit Visage",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Jak'Sho, The Protean",
+   "Winter's Approach",
+   "Banshee's Veil",
+   "Spirit Visage",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 75,
+  "held": [
+   1015,
+   1045,
+   3078,
+   1138,
+   1028
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 4,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Mercury's Treads",
+   "Spirit Visage",
+   "Trinity Force",
+   "Force of Nature",
+   "Death's Dance",
+   "Heartsteel"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Heartsteel",
+   "Spirit Visage",
+   "Trinity Force",
+   "Force of Nature",
+   "Death's Dance"
+  ]
+ },
+ {
+  "c": 61,
+  "held": [
+   2087,
+   1308,
+   2018,
+   3039
+  ],
+  "enemy": {
+   "tanks": 3,
+   "cc": 4,
+   "magic": 3,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Imperial Mandate",
+   "Banshee's Veil",
+   "Void Staff",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Imperial Mandate",
+   "Banshee's Veil",
+   "Void Staff",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 75,
+  "held": [
+   1996,
+   1060,
+   1181,
+   1115
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 4,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Mercury's Treads",
+   "Spirit Visage",
+   "Sundered Sky",
+   "Hexoptics C44",
+   "Force of Nature",
+   "Sheen"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Jak'Sho, The Protean",
+   "Hexoptics C44",
+   "Sundered Sky",
+   "Force of Nature",
+   "Sheen"
+  ]
+ },
+ {
+  "c": 127,
+  "held": [
+   3075,
+   1318,
+   1034,
+   1413
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 4,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Blackfire Torch",
+   "Luden's Echo",
+   "Morellonomicon",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Malignance",
+   "Luden's Echo",
+   "Blackfire Torch",
+   "Morellonomicon",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 115,
+  "held": [
+   1180,
+   3075,
+   1113,
+   1045
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 4,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Horizon Focus",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Horizon Focus",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 161,
+  "held": [
+   1154,
+   2131,
+   2077,
+   3055
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 5,
+   "magic": 4,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Runaan's Hurricane",
+   "Blackfire Torch",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Runaan's Hurricane",
+   "Blackfire Torch",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 910,
+  "held": [
+   2123,
+   1373,
+   3150,
+   1211
+  ],
+  "enemy": {
+   "tanks": 3,
+   "cc": 4,
+   "magic": 4,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Banshee's Veil",
+   "Void Staff",
+   "Stormsurge"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Banshee's Veil",
+   "Void Staff",
+   "Stormsurge"
+  ]
+ },
+ {
+  "c": 420,
+  "held": [
+   3053,
+   1413,
+   3055,
+   1013
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Plated Steelcaps",
+   "Spirit Visage",
+   "Heartsteel",
+   "Overlord's Bloodmail",
+   "Thornmail",
+   "Sterak's Gage"
+  ],
+  "neu": [
+   "Plated Steelcaps",
+   "Heartsteel",
+   "Spirit Visage",
+   "Overlord's Bloodmail",
+   "Thornmail",
+   "Sterak's Gage"
+  ]
+ },
+ {
+  "c": 518,
+  "held": [
+   1305,
+   2077,
+   1068,
+   1323
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 2,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Liandry's Torment"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Liandry's Torment"
+  ]
+ },
+ {
+  "c": 161,
+  "held": [
+   1390,
+   2087,
+   1243,
+   3060
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 4,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Imperial Mandate",
+   "Banshee's Veil",
+   "Morellonomicon",
+   "Blackfire Torch"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Imperial Mandate",
+   "Stormsurge",
+   "Banshee's Veil",
+   "Morellonomicon",
+   "Blackfire Torch"
+  ]
+ },
+ {
+  "c": 74,
+  "held": [
+   1373,
+   3086,
+   1211,
+   2127,
+   1104
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Void Staff",
+   "Rabadon's Deathcap",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Void Staff",
+   "Rabadon's Deathcap",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 910,
+  "held": [
+   1113,
+   3116,
+   1044,
+   1105,
+   1133
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 5,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Banshee's Veil",
+   "Cryptbloom"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Rylai's Crystal Scepter",
+   "Banshee's Veil",
+   "Cryptbloom"
+  ]
+ },
+ {
+  "c": 34,
+  "held": [
+   1045,
+   1156,
+   1384,
+   1112
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Banshee's Veil",
+   "Malignance",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Archangel's Staff",
+   "Blackfire Torch",
+   "Malignance",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 711,
+  "held": [
+   2100,
+   1138,
+   1129,
+   1403
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Luden's Echo",
+   "Nashor's Tooth",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Nashor's Tooth",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 518,
+  "held": [
+   1392,
+   2100,
+   3055,
+   3150
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 4,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Stormsurge",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 63,
+  "held": [
+   3176,
+   3172,
+   2083,
+   1045,
+   1097,
+   3118
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 4,
+   "magic": 2,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Bloodletter's Curse",
+   "Stormsurge",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Bloodletter's Curse",
+   "Stormsurge",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 518,
+  "held": [
+   1308,
+   3081,
+   2072,
+   1084
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 2,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Shadowflame",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 115,
+  "held": [
+   1373,
+   3075,
+   2136,
+   3116
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 4,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Banshee's Veil",
+   "Stormsurge",
+   "Morellonomicon",
+   "Horizon Focus"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Banshee's Veil",
+   "Morellonomicon",
+   "Horizon Focus"
+  ]
+ },
+ {
+  "c": 800,
+  "held": [
+   3176,
+   3170,
+   1390,
+   2100,
+   1136,
+   1103
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 2,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Liandry's Torment",
+   "Void Staff"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Rabadon's Deathcap",
+   "Liandry's Torment",
+   "Void Staff"
+  ]
+ },
+ {
+  "c": 143,
+  "held": [
+   3176,
+   3171,
+   1104,
+   3081,
+   1136,
+   3039
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 2,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Malignance",
+   "Shadowflame",
+   "Rabadon's Deathcap"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Malignance",
+   "Shadowflame",
+   "Rabadon's Deathcap"
+  ]
+ },
+ {
+  "c": 103,
+  "held": [
+   1038,
+   2116,
+   2123,
+   1103
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 4,
+   "healers": 3
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Blackfire Torch",
+   "Rabadon's Deathcap",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Blackfire Torch",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 99,
+  "held": [
+   3150,
+   1390,
+   1243,
+   1420
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 4,
+   "magic": 2,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Moonstone Renewer"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Moonstone Renewer"
+  ]
+ },
+ {
+  "c": 19,
+  "held": [
+   1181,
+   3078,
+   1103,
+   1353
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 4,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Mercury's Treads",
+   "Spirit Visage",
+   "Death's Dance",
+   "Maw of Malmortius",
+   "Wit's End",
+   "Titanic Hydra"
+  ],
+  "neu": [
+   "Mercury's Treads",
+   "Heartsteel",
+   "Death's Dance",
+   "Maw of Malmortius",
+   "Wit's End",
+   "Titanic Hydra"
+  ]
+ },
+ {
+  "c": 63,
+  "held": [
+   1335,
+   1044,
+   3078,
+   1034
+  ],
+  "enemy": {
+   "tanks": 3,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Rylai's Crystal Scepter",
+   "Void Staff",
+   "Banshee's Veil",
+   "Rylai's Crystal Scepter"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Void Staff",
+   "Banshee's Veil",
+   "Rylai's Crystal Scepter"
+  ]
+ },
+ {
+  "c": 45,
+  "held": [
+   2054,
+   2123,
+   1243,
+   1311
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 1,
+   "magic": 1,
+   "healers": 3
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rod of Ages",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Rod of Ages",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 45,
+  "held": [
+   2054,
+   2073,
+   1097,
+   3150
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 3,
+   "healers": 4
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Banshee's Veil",
+   "Stormsurge",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Rabadon's Deathcap",
+   "Banshee's Veil",
+   "Stormsurge",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 45,
+  "held": [
+   3088,
+   1204,
+   2123,
+   1180
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 2,
+   "magic": 3,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Luden's Echo",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 99,
+  "held": [
+   1156,
+   1390,
+   1325,
+   1314
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Banshee's Veil",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Banshee's Veil",
+   "Rabadon's Deathcap",
+   "Zhonya's Hourglass"
+  ]
+ },
+ {
+  "c": 74,
+  "held": [
+   1154,
+   1113,
+   2123,
+   1060
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Void Staff",
+   "Runaan's Hurricane",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Void Staff",
+   "Runaan's Hurricane",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 1,
+  "held": [
+   3176,
+   3170,
+   1104,
+   1403,
+   3088,
+   1133
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 3
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Rylai's Crystal Scepter",
+   "Rabadon's Deathcap",
+   "Blackfire Torch",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 99,
+  "held": [
+   3176,
+   3170,
+   1068,
+   3039,
+   1301,
+   3150
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 4,
+   "magic": 4,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Banshee's Veil"
+  ]
+ },
+ {
+  "c": 112,
+  "held": [
+   1390,
+   2123,
+   1403,
+   1097
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 3,
+   "magic": 3,
+   "healers": 2
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Lich Bane",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Lich Bane",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 74,
+  "held": [
+   1104,
+   3081,
+   2123,
+   1062
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 5,
+   "magic": 2,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Void Staff",
+   "Rabadon's Deathcap",
+   "Shadowflame"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Liandry's Torment",
+   "Void Staff",
+   "Rabadon's Deathcap",
+   "Shadowflame"
+  ]
+ },
+ {
+  "c": 127,
+  "held": [
+   2077,
+   2072,
+   1105,
+   1133
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Shadowflame",
+   "Void Staff",
+   "Banshee's Veil",
+   "Blackfire Torch"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Void Staff",
+   "Stormsurge",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Blackfire Torch"
+  ]
+ },
+ {
+  "c": 99,
+  "held": [
+   1113,
+   1325,
+   1097,
+   3088
+  ],
+  "enemy": {
+   "tanks": 2,
+   "cc": 3,
+   "magic": 3,
+   "healers": 1
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Horizon Focus"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Banshee's Veil",
+   "Horizon Focus"
+  ]
+ },
+ {
+  "c": 90,
+  "held": [
+   1046,
+   1068,
+   2127,
+   2087
+  ],
+  "enemy": {
+   "tanks": 0,
+   "cc": 2,
+   "magic": 2,
+   "healers": 4
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Bloodletter's Curse",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Imperial Mandate",
+   "Morellonomicon"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Blackfire Torch",
+   "Bloodletter's Curse",
+   "Rylai's Crystal Scepter",
+   "Imperial Mandate",
+   "Morellonomicon"
+  ]
+ },
+ {
+  "c": 45,
+  "held": [
+   1996,
+   1180,
+   1054,
+   1084
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 1,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Rabadon's Deathcap",
+   "Rod of Ages",
+   "Shadowflame",
+   "Dusk and Dawn",
+   "Sheen"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Rod of Ages",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Dusk and Dawn",
+   "Sheen"
+  ]
+ },
+ {
+  "c": 99,
+  "held": [
+   1133,
+   2100,
+   3159,
+   3163
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 1,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Luden's Echo",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Malignance"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Luden's Echo",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Malignance"
+  ]
+ },
+ {
+  "c": 63,
+  "held": [
+   2083,
+   2116,
+   1349,
+   3088
+  ],
+  "enemy": {
+   "tanks": 1,
+   "cc": 2,
+   "magic": 1,
+   "healers": 0
+  },
+  "old": [
+   "Sorcerer's Shoes",
+   "Stormsurge",
+   "Bloodletter's Curse",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Rylai's Crystal Scepter"
+  ],
+  "neu": [
+   "Sorcerer's Shoes",
+   "Bloodletter's Curse",
+   "Stormsurge",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Rylai's Crystal Scepter"
+  ]
+ }
+]

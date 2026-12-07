@@ -1,0 +1,3623 @@
+[
+ {
+  "id": 1,
+  "champion": "Annie",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 1,
+  "champion": "Annie",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Malignance is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "champion": "Kayle",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 10,
+  "champion": "Kayle",
+  "build": 1,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 101,
+  "champion": "Xerath",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 101,
+  "champion": "Xerath",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 102,
+  "champion": "Shyvana",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 102,
+  "champion": "Shyvana",
+  "build": 1,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 102,
+  "champion": "Shyvana",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 102,
+  "champion": "Shyvana",
+  "build": 3,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 103,
+  "champion": "Ahri",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 103,
+  "champion": "Ahri",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 104,
+  "champion": "Graves",
+  "build": 0,
+  "kind": "crit",
+  "found": {
+   "openStat": [
+    "Draw Your Sword grows with hp (w 0.24), no item gives it"
+   ]
+  }
+ },
+ {
+  "id": 104,
+  "champion": "Graves",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "سيف الشوتغن"
+   ]
+  }
+ },
+ {
+  "id": 105,
+  "champion": "Fizz",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 105,
+  "champion": "Fizz",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "شر متسارع"
+   ]
+  }
+ },
+ {
+  "id": 106,
+  "champion": "Volibear",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 106,
+  "champion": "Volibear",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 106,
+  "champion": "Volibear",
+  "build": 2,
+  "kind": "tankap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 2, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 107,
+  "champion": "Rengar",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 107,
+  "champion": "Rengar",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 107,
+  "champion": "Rengar",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 11,
+  "champion": "Master Yi",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 11,
+  "champion": "Master Yi",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "سيف الأرواح"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "champion": "Master Yi",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 110,
+  "champion": "Varus",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 110,
+  "champion": "Varus",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 110,
+  "champion": "Varus",
+  "build": 2,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 111,
+  "champion": "Nautilus",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 111,
+  "champion": "Nautilus",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 111,
+  "champion": "Nautilus",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 112,
+  "champion": "Viktor",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 112,
+  "champion": "Viktor",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 113,
+  "champion": "Sejuani",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 113,
+  "champion": "Sejuani",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "أشواك الجليد"
+   ]
+  }
+ },
+ {
+  "id": 113,
+  "champion": "Sejuani",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 114,
+  "champion": "Fiora",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 114,
+  "champion": "Fiora",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "twin": [
+    "ضربة بعد المهارة"
+   ]
+  }
+ },
+ {
+  "id": 115,
+  "champion": "Ziggs",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 115,
+  "champion": "Ziggs",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 117,
+  "champion": "Lulu",
+  "build": 0,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 117,
+  "champion": "Lulu",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "فراشات مؤمنة"
+   ]
+  }
+ },
+ {
+  "id": 117,
+  "champion": "Lulu",
+  "build": 2,
+  "kind": "heal",
+  "found": {
+   "openStat": [
+    "Protein Shake grows with armor (w 0.94), no item gives it",
+    "Protein Shake grows with mr (w 1.05), no item gives it"
+   ],
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "قنبلة الروح"
+   ]
+  }
+ },
+ {
+  "id": 119,
+  "champion": "Draven",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 119,
+  "champion": "Draven",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "فؤوس دوّارة"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "champion": "Alistar",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 12,
+  "champion": "Alistar",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 12,
+  "champion": "Alistar",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 120,
+  "champion": "Hecarim",
+  "build": 0,
+  "kind": "ad",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Manamune is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 120,
+  "champion": "Hecarim",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Manamune is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "لكمة أثيرية"
+   ]
+  }
+ },
+ {
+  "id": 121,
+  "champion": "Kha'Zix",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 121,
+  "champion": "Kha'Zix",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "twin": [
+    "جامع الموشور"
+   ]
+  }
+ },
+ {
+  "id": 121,
+  "champion": "Kha'Zix",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 122,
+  "champion": "Darius",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 122,
+  "champion": "Darius",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "بونك متين"
+   ]
+  }
+ },
+ {
+  "id": 122,
+  "champion": "Darius",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 126,
+  "champion": "Jayce",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 127,
+  "champion": "Lissandra",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Malignance is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 127,
+  "champion": "Lissandra",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 13,
+  "champion": "Ryze",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 13,
+  "champion": "Ryze",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 131,
+  "champion": "Diana",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Dusk and Dawn is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 131,
+  "champion": "Diana",
+  "build": 1,
+  "kind": "tankap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Dusk and Dawn is an attack item, the champion does not attack"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 133,
+  "champion": "Quinn",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 133,
+  "champion": "Quinn",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 134,
+  "champion": "Syndra",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 134,
+  "champion": "Syndra",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ],
+   "twin": [
+    "كرات متسارعة"
+   ]
+  }
+ },
+ {
+  "id": 136,
+  "champion": "Aurelion Sol",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 136,
+  "champion": "Aurelion Sol",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "champion": "Sion",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 14,
+  "champion": "Sion",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "عملاق لا يموت"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "champion": "Sion",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 141,
+  "champion": "Kayn",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 141,
+  "champion": "Kayn",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 142,
+  "champion": "Zoe",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 142,
+  "champion": "Zoe",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "نجمة واحدة"
+   ]
+  }
+ },
+ {
+  "id": 143,
+  "champion": "Zyra",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 143,
+  "champion": "Zyra",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "openStat": [
+    "Twin Fire grows with crit (w 0.50), no item gives it"
+   ],
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 145,
+  "champion": "Kai'Sa",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 145,
+  "champion": "Kai'Sa",
+  "build": 1,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 147,
+  "champion": "Seraphine",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 147,
+  "champion": "Seraphine",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "نغمة القوة"
+   ]
+  }
+ },
+ {
+  "id": 147,
+  "champion": "Seraphine",
+  "build": 2,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "champion": "Sivir",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 15,
+  "champion": "Sivir",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "إيقاع القوة"
+   ]
+  }
+ },
+ {
+  "id": 150,
+  "champion": "Gnar",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 150,
+  "champion": "Gnar",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 154,
+  "champion": "Zac",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 154,
+  "champion": "Zac",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "دائرة الفجر"
+   ]
+  }
+ },
+ {
+  "id": 154,
+  "champion": "Zac",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 157,
+  "champion": "Yasuo",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 157,
+  "champion": "Yasuo",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "ريح كاسرة"
+   ]
+  }
+ },
+ {
+  "id": 157,
+  "champion": "Yasuo",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 16,
+  "champion": "Soraka",
+  "build": 0,
+  "kind": "tankap",
+  "found": {
+   "openStat": [
+    "Protein Shake grows with armor (w 0.94), no item gives it"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "champion": "Soraka",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 161,
+  "champion": "Vel'Koz",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 161,
+  "champion": "Vel'Koz",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 163,
+  "champion": "Taliyah",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 163,
+  "champion": "Taliyah",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 166,
+  "champion": "Akshan",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 166,
+  "champion": "Akshan",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 166,
+  "champion": "Akshan",
+  "build": 2,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 17,
+  "champion": "Teemo",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 17,
+  "champion": "Teemo",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 17,
+  "champion": "Teemo",
+  "build": 2,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 18,
+  "champion": "Tristana",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 18,
+  "champion": "Tristana",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 19,
+  "champion": "Warwick",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 19,
+  "champion": "Warwick",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "champion": "Olaf",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 2,
+  "champion": "Olaf",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 2,
+  "champion": "Olaf",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "champion": "Olaf",
+  "build": 3,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 20,
+  "champion": "Nunu & Willump",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 20,
+  "champion": "Nunu & Willump",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 20,
+  "champion": "Nunu & Willump",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 20,
+  "champion": "Nunu & Willump",
+  "build": 3,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 200,
+  "champion": "Bel'Veth",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 200,
+  "champion": "Bel'Veth",
+  "build": 1,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 200,
+  "champion": "Bel'Veth",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 201,
+  "champion": "Braum",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 201,
+  "champion": "Braum",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 202,
+  "champion": "Jhin",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 202,
+  "champion": "Jhin",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "الرصاصة المصيرية"
+   ]
+  }
+ },
+ {
+  "id": 203,
+  "champion": "Kindred",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 21,
+  "champion": "Miss Fortune",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 21,
+  "champion": "Miss Fortune",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "طلقات المصير"
+   ]
+  }
+ },
+ {
+  "id": 21,
+  "champion": "Miss Fortune",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 21,
+  "champion": "Miss Fortune",
+  "build": 3,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 22,
+  "champion": "Ashe",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 22,
+  "champion": "Ashe",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 22,
+  "champion": "Ashe",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 221,
+  "champion": "Zeri",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 221,
+  "champion": "Zeri",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 222,
+  "champion": "Jinx",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 222,
+  "champion": "Jinx",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 223,
+  "champion": "Tahm Kench",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 223,
+  "champion": "Tahm Kench",
+  "build": 1,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 23,
+  "champion": "Tryndamere",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 23,
+  "champion": "Tryndamere",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 233,
+  "champion": "Briar",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 233,
+  "champion": "Briar",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 233,
+  "champion": "Briar",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 233,
+  "champion": "Briar",
+  "build": 3,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 234,
+  "champion": "Viego",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 234,
+  "champion": "Viego",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "ملك محطم"
+   ]
+  }
+ },
+ {
+  "id": 234,
+  "champion": "Viego",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 235,
+  "champion": "Senna",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 235,
+  "champion": "Senna",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "أرواح مضاعفة"
+   ]
+  }
+ },
+ {
+  "id": 235,
+  "champion": "Senna",
+  "build": 2,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 235,
+  "champion": "Senna",
+  "build": 3,
+  "kind": "heal",
+  "found": {}
+ },
+ {
+  "id": 236,
+  "champion": "Lucian",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 236,
+  "champion": "Lucian",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "الطلقة الكبيرة"
+   ]
+  }
+ },
+ {
+  "id": 238,
+  "champion": "Zed",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 238,
+  "champion": "Zed",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 24,
+  "champion": "Jax",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 24,
+  "champion": "Jax",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "twin": [
+    "لكمة لا تموت"
+   ]
+  }
+ },
+ {
+  "id": 245,
+  "champion": "Ekko",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Dusk and Dawn is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 245,
+  "champion": "Ekko",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Dusk and Dawn is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 246,
+  "champion": "Qiyana",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 246,
+  "champion": "Qiyana",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "twin": [
+    "تسريع العناصر"
+   ]
+  }
+ },
+ {
+  "id": 246,
+  "champion": "Qiyana",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 25,
+  "champion": "Morgana",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "openStat": [
+    "Twin Fire grows with crit (w 0.50), no item gives it"
+   ]
+  }
+ },
+ {
+  "id": 25,
+  "champion": "Morgana",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "نحل مكرر"
+   ]
+  }
+ },
+ {
+  "id": 254,
+  "champion": "Vi",
+  "build": 0,
+  "kind": "ad",
+  "found": {
+   "cardSide": [
+    "card Ravenous Bind is ap, build is ad"
+   ]
+  }
+ },
+ {
+  "id": 254,
+  "champion": "Vi",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 254,
+  "champion": "Vi",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 26,
+  "champion": "Zilean",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 26,
+  "champion": "Zilean",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "ساحر الزمن"
+   ]
+  }
+ },
+ {
+  "id": 266,
+  "champion": "Aatrox",
+  "build": 0,
+  "kind": "ad",
+  "found": {
+   "cardSide": [
+    "core card Ravenous Bind is ap, build is ad"
+   ]
+  }
+ },
+ {
+  "id": 266,
+  "champion": "Aatrox",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 266,
+  "champion": "Aatrox",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 267,
+  "champion": "Nami",
+  "build": 0,
+  "kind": "heal",
+  "found": {}
+ },
+ {
+  "id": 267,
+  "champion": "Nami",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 268,
+  "champion": "Azir",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "none: no mana item (first Nashor's Tooth)"
+   ]
+  }
+ },
+ {
+  "id": 268,
+  "champion": "Azir",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "none: no mana item (first Nashor's Tooth)"
+   ]
+  }
+ },
+ {
+  "id": 27,
+  "champion": "Singed",
+  "build": 0,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 27,
+  "champion": "Singed",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 28,
+  "champion": "Evelynn",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 28,
+  "champion": "Evelynn",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "صيد العاصفة"
+   ]
+  }
+ },
+ {
+  "id": 29,
+  "champion": "Twitch",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 29,
+  "champion": "Twitch",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 3,
+  "champion": "Galio",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 3,
+  "champion": "Galio",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "عملاق القلب"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "champion": "Galio",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 30,
+  "champion": "Karthus",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 30,
+  "champion": "Karthus",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 31,
+  "champion": "Cho'Gath",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 31,
+  "champion": "Cho'Gath",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 31,
+  "champion": "Cho'Gath",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 32,
+  "champion": "Amumu",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 32,
+  "champion": "Amumu",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 32,
+  "champion": "Amumu",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 32,
+  "champion": "Amumu",
+  "build": 3,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 33,
+  "champion": "Rammus",
+  "build": 0,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 2, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 33,
+  "champion": "Rammus",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 2, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "champion": "Anivia",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Archangel's Staff is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "champion": "Anivia",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Archangel's Staff is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "champion": "Shaco",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 35,
+  "champion": "Shaco",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "طعنة حرجة"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "champion": "Shaco",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 350,
+  "champion": "Yuumi",
+  "build": 0,
+  "kind": "heal",
+  "found": {}
+ },
+ {
+  "id": 350,
+  "champion": "Yuumi",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "twin": [
+    "فراشات الشفاء"
+   ]
+  }
+ },
+ {
+  "id": 350,
+  "champion": "Yuumi",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 36,
+  "champion": "Dr. Mundo",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 36,
+  "champion": "Dr. Mundo",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 360,
+  "champion": "Samira",
+  "build": 0,
+  "kind": "crit",
+  "found": {
+   "openStat": [
+    "Draw Your Sword grows with hp (w 0.24), no item gives it"
+   ]
+  }
+ },
+ {
+  "id": 360,
+  "champion": "Samira",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "openStat": [
+    "Draw Your Sword grows with hp (w 0.24), no item gives it"
+   ],
+   "twin": [
+    "سيف قريب ماص"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "champion": "Sona",
+  "build": 0,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "champion": "Sona",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "champion": "Sona",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 38,
+  "champion": "Kassadin",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 38,
+  "champion": "Kassadin",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "درع المانا"
+   ]
+  }
+ },
+ {
+  "id": 39,
+  "champion": "Irelia",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 39,
+  "champion": "Irelia",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 39,
+  "champion": "Irelia",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 5, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "champion": "Twisted Fate",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 4,
+  "champion": "Twisted Fate",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "بطاقات مكررة"
+   ]
+  }
+ },
+ {
+  "id": 40,
+  "champion": "Janna",
+  "build": 0,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 40,
+  "champion": "Janna",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "قنبلة الدروع"
+   ]
+  }
+ },
+ {
+  "id": 40,
+  "champion": "Janna",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 41,
+  "champion": "Gangplank",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 41,
+  "champion": "Gangplank",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 412,
+  "champion": "Thresh",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 412,
+  "champion": "Thresh",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "سجّان الأرواح"
+   ]
+  }
+ },
+ {
+  "id": 412,
+  "champion": "Thresh",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 42,
+  "champion": "Corki",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 42,
+  "champion": "Corki",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 420,
+  "champion": "Illaoi",
+  "build": 0,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 2, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 420,
+  "champion": "Illaoi",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 2, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 427,
+  "champion": "Ivern",
+  "build": 0,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 427,
+  "champion": "Ivern",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "قنبلة الروح"
+   ]
+  }
+ },
+ {
+  "id": 429,
+  "champion": "Kalista",
+  "build": 0,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 429,
+  "champion": "Kalista",
+  "build": 1,
+  "kind": "onhit",
+  "found": {
+   "twin": [
+    "رماح متتالية"
+   ]
+  }
+ },
+ {
+  "id": 429,
+  "champion": "Kalista",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 43,
+  "champion": "Karma",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 43,
+  "champion": "Karma",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 43,
+  "champion": "Karma",
+  "build": 2,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 432,
+  "champion": "Bard",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack",
+    "Nashor's Tooth is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 432,
+  "champion": "Bard",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 44,
+  "champion": "Taric",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 44,
+  "champion": "Taric",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "درع متلألئ"
+   ]
+  }
+ },
+ {
+  "id": 44,
+  "champion": "Taric",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 45,
+  "champion": "Veigar",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 45,
+  "champion": "Veigar",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 2"
+   ],
+   "twin": [
+    "شر متضاعف"
+   ]
+  }
+ },
+ {
+  "id": 48,
+  "champion": "Trundle",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 48,
+  "champion": "Trundle",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 48,
+  "champion": "Trundle",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 497,
+  "champion": "Rakan",
+  "build": 0,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 497,
+  "champion": "Rakan",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 497,
+  "champion": "Rakan",
+  "build": 2,
+  "kind": "tankap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 498,
+  "champion": "Xayah",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 498,
+  "champion": "Xayah",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 5,
+  "champion": "Xin Zhao",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 5,
+  "champion": "Xin Zhao",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 50,
+  "champion": "Swain",
+  "build": 0,
+  "kind": "tankap",
+  "found": {
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 50,
+  "champion": "Swain",
+  "build": 1,
+  "kind": "tankap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 5, stacking items go first"
+   ],
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 50,
+  "champion": "Swain",
+  "build": 2,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 51,
+  "champion": "Caitlyn",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 51,
+  "champion": "Caitlyn",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 516,
+  "champion": "Ornn",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 516,
+  "champion": "Ornn",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 517,
+  "champion": "Sylas",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 517,
+  "champion": "Sylas",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 517,
+  "champion": "Sylas",
+  "build": 2,
+  "kind": "tankap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 4, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ],
+   "mageManaFirst": [
+    "order: Rod of Ages is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 518,
+  "champion": "Neeko",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 518,
+  "champion": "Neeko",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 523,
+  "champion": "Aphelios",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 523,
+  "champion": "Aphelios",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "قوة حرجة خام"
+   ]
+  }
+ },
+ {
+  "id": 526,
+  "champion": "Rell",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 526,
+  "champion": "Rell",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 526,
+  "champion": "Rell",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 53,
+  "champion": "Blitzcrank",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 53,
+  "champion": "Blitzcrank",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "صمود متزايد"
+   ]
+  }
+ },
+ {
+  "id": 53,
+  "champion": "Blitzcrank",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 53,
+  "champion": "Blitzcrank",
+  "build": 3,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 54,
+  "champion": "Malphite",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 54,
+  "champion": "Malphite",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "صخرة لا تُوقف"
+   ]
+  }
+ },
+ {
+  "id": 54,
+  "champion": "Malphite",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 55,
+  "champion": "Katarina",
+  "build": 0,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 55,
+  "champion": "Katarina",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 4, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 55,
+  "champion": "Katarina",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 555,
+  "champion": "Pyke",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 555,
+  "champion": "Pyke",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 56,
+  "champion": "Nocturne",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 56,
+  "champion": "Nocturne",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 57,
+  "champion": "Maokai",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 57,
+  "champion": "Maokai",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 58,
+  "champion": "Renekton",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 58,
+  "champion": "Renekton",
+  "build": 1,
+  "kind": "ad",
+  "found": {
+   "cardSide": [
+    "card Ravenous Bind is ap, build is ad"
+   ],
+   "twin": [
+    "تمساح صامد"
+   ]
+  }
+ },
+ {
+  "id": 58,
+  "champion": "Renekton",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 59,
+  "champion": "Jarvan IV",
+  "build": 0,
+  "kind": "ad",
+  "found": {
+   "cardSide": [
+    "core card Ravenous Bind is ap, build is ad"
+   ]
+  }
+ },
+ {
+  "id": 59,
+  "champion": "Jarvan IV",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 59,
+  "champion": "Jarvan IV",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 6,
+  "champion": "Urgot",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 6,
+  "champion": "Urgot",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "مدرعة قريبة"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "champion": "Urgot",
+  "build": 2,
+  "kind": "ad",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 60,
+  "champion": "Elise",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 60,
+  "champion": "Elise",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 61,
+  "champion": "Orianna",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 61,
+  "champion": "Orianna",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ],
+   "twin": [
+    "كرة الصواريخ"
+   ]
+  }
+ },
+ {
+  "id": 62,
+  "champion": "Wukong",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 62,
+  "champion": "Wukong",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 62,
+  "champion": "Wukong",
+  "build": 2,
+  "kind": "ad",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 63,
+  "champion": "Brand",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 63,
+  "champion": "Brand",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ],
+   "twin": [
+    "حرق متقن"
+   ]
+  }
+ },
+ {
+  "id": 64,
+  "champion": "Lee Sin",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 64,
+  "champion": "Lee Sin",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 64,
+  "champion": "Lee Sin",
+  "build": 2,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 67,
+  "champion": "Vayne",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 67,
+  "champion": "Vayne",
+  "build": 1,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 67,
+  "champion": "Vayne",
+  "build": 2,
+  "kind": "onhit",
+  "found": {
+   "twin": [
+    "سهام فضية"
+   ]
+  }
+ },
+ {
+  "id": 68,
+  "champion": "Rumble",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 68,
+  "champion": "Rumble",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "لهب الامتصاص"
+   ]
+  }
+ },
+ {
+  "id": 69,
+  "champion": "Cassiopeia",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Archangel's Staff is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 69,
+  "champion": "Cassiopeia",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Archangel's Staff is in the build at place 2"
+   ],
+   "twin": [
+    "سم ماصّ"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "champion": "LeBlanc",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 7,
+  "champion": "LeBlanc",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "من البداية للنهاية"
+   ]
+  }
+ },
+ {
+  "id": 711,
+  "champion": "Vex",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 711,
+  "champion": "Vex",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 2"
+   ],
+   "twin": [
+    "كآبة حرجة"
+   ]
+  }
+ },
+ {
+  "id": 72,
+  "champion": "Skarner",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 72,
+  "champion": "Skarner",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 74,
+  "champion": "Heimerdinger",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "openStat": [
+    "Hand of Baron grows with ad (w 0.25), no item gives it"
+   ],
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 74,
+  "champion": "Heimerdinger",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 75,
+  "champion": "Nasus",
+  "build": 0,
+  "kind": "tank",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 5, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 75,
+  "champion": "Nasus",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 75,
+  "champion": "Nasus",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 76,
+  "champion": "Nidalee",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 76,
+  "champion": "Nidalee",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 77,
+  "champion": "Udyr",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 77,
+  "champion": "Udyr",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 77,
+  "champion": "Udyr",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 777,
+  "champion": "Yone",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 777,
+  "champion": "Yone",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "سيف معزز"
+   ]
+  }
+ },
+ {
+  "id": 777,
+  "champion": "Yone",
+  "build": 2,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 78,
+  "champion": "Poppy",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 78,
+  "champion": "Poppy",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 79,
+  "champion": "Gragas",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 79,
+  "champion": "Gragas",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Lich Bane is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 79,
+  "champion": "Gragas",
+  "build": 2,
+  "kind": "tankap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ]
+  }
+ },
+ {
+  "id": 799,
+  "champion": "Ambessa",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 799,
+  "champion": "Ambessa",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 8,
+  "champion": "Vladimir",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 8,
+  "champion": "Vladimir",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 8,
+  "champion": "Vladimir",
+  "build": 2,
+  "kind": "ap",
+  "found": {
+   "stackFirst": [
+    "Heartsteel at place 3, stacking items go first"
+   ],
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 80,
+  "champion": "Pantheon",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 80,
+  "champion": "Pantheon",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 80,
+  "champion": "Pantheon",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 80,
+  "champion": "Pantheon",
+  "build": 3,
+  "kind": "tank",
+  "found": {
+   "heartsteelBackline": [
+    "Heartsteel on a champion who is not frontline"
+   ]
+  }
+ },
+ {
+  "id": 800,
+  "champion": "Mel",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 800,
+  "champion": "Mel",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 800,
+  "champion": "Mel",
+  "build": 2,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 3"
+   ]
+  }
+ },
+ {
+  "id": 804,
+  "champion": "Yunara",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 804,
+  "champion": "Yunara",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 805,
+  "champion": "Locke",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 81,
+  "champion": "Ezreal",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 81,
+  "champion": "Ezreal",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 81,
+  "champion": "Ezreal",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 82,
+  "champion": "Mordekaiser",
+  "build": 0,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 82,
+  "champion": "Mordekaiser",
+  "build": 1,
+  "kind": "tankap",
+  "found": {
+   "twin": [
+    "قبضة ثقيلة صامدة"
+   ]
+  }
+ },
+ {
+  "id": 82,
+  "champion": "Mordekaiser",
+  "build": 2,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 83,
+  "champion": "Yorick",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 83,
+  "champion": "Yorick",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 84,
+  "champion": "Akali",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 84,
+  "champion": "Akali",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 85,
+  "champion": "Kennen",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 85,
+  "champion": "Kennen",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 86,
+  "champion": "Garen",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 86,
+  "champion": "Garen",
+  "build": 1,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 86,
+  "champion": "Garen",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 875,
+  "champion": "Sett",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 875,
+  "champion": "Sett",
+  "build": 1,
+  "kind": "tank",
+  "found": {
+   "twin": [
+    "عملاق القلب"
+   ]
+  }
+ },
+ {
+  "id": 876,
+  "champion": "Lillia",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 876,
+  "champion": "Lillia",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 887,
+  "champion": "Gwen",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 887,
+  "champion": "Gwen",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "مقص سحري"
+   ]
+  }
+ },
+ {
+  "id": 888,
+  "champion": "Renata Glasc",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 888,
+  "champion": "Renata Glasc",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Sword of Blossoming Dawn is an attack item, the champion does not attack",
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 888,
+  "champion": "Renata Glasc",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 89,
+  "champion": "Leona",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 89,
+  "champion": "Leona",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 89,
+  "champion": "Leona",
+  "build": 2,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 893,
+  "champion": "Aurora",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ]
+  }
+ },
+ {
+  "id": 893,
+  "champion": "Aurora",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 4"
+   ],
+   "twin": [
+    "عاصفة مصيرية"
+   ]
+  }
+ },
+ {
+  "id": 895,
+  "champion": "Nilah",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 895,
+  "champion": "Nilah",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "حرج ماص"
+   ]
+  }
+ },
+ {
+  "id": 897,
+  "champion": "K'Sante",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 897,
+  "champion": "K'Sante",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 9,
+  "champion": "Fiddlesticks",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 9,
+  "champion": "Fiddlesticks",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "twin": [
+    "حصاد ماصّ"
+   ]
+  }
+ },
+ {
+  "id": 90,
+  "champion": "Malzahar",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 90,
+  "champion": "Malzahar",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ],
+   "twin": [
+    "سرب الفراغ"
+   ]
+  }
+ },
+ {
+  "id": 901,
+  "champion": "Smolder",
+  "build": 0,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 901,
+  "champion": "Smolder",
+  "build": 1,
+  "kind": "crit",
+  "found": {
+   "twin": [
+    "نفس حرج"
+   ]
+  }
+ },
+ {
+  "id": 901,
+  "champion": "Smolder",
+  "build": 2,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 902,
+  "champion": "Milio",
+  "build": 0,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ]
+  }
+ },
+ {
+  "id": 902,
+  "champion": "Milio",
+  "build": 1,
+  "kind": "heal",
+  "found": {
+   "attackItemsNoAttacks": [
+    "Ardent Censer is an attack item, the champion does not attack"
+   ],
+   "twin": [
+    "سوناتا المؤمنين"
+   ]
+  }
+ },
+ {
+  "id": 904,
+  "champion": "Zaahen",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 904,
+  "champion": "Zaahen",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 91,
+  "champion": "Talon",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 91,
+  "champion": "Talon",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 91,
+  "champion": "Talon",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 910,
+  "champion": "Hwei",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 910,
+  "champion": "Hwei",
+  "build": 1,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Blackfire Torch is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 92,
+  "champion": "Riven",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 92,
+  "champion": "Riven",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 950,
+  "champion": "Naafiri",
+  "build": 0,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 950,
+  "champion": "Naafiri",
+  "build": 1,
+  "kind": "ad",
+  "found": {}
+ },
+ {
+  "id": 96,
+  "champion": "Kog'Maw",
+  "build": 0,
+  "kind": "ap",
+  "found": {}
+ },
+ {
+  "id": 96,
+  "champion": "Kog'Maw",
+  "build": 1,
+  "kind": "onhit",
+  "found": {}
+ },
+ {
+  "id": 96,
+  "champion": "Kog'Maw",
+  "build": 2,
+  "kind": "crit",
+  "found": {}
+ },
+ {
+  "id": 98,
+  "champion": "Shen",
+  "build": 0,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 98,
+  "champion": "Shen",
+  "build": 1,
+  "kind": "tank",
+  "found": {}
+ },
+ {
+  "id": 98,
+  "champion": "Shen",
+  "build": 2,
+  "kind": "tankap",
+  "found": {}
+ },
+ {
+  "id": 99,
+  "champion": "Lux",
+  "build": 0,
+  "kind": "ap",
+  "found": {
+   "mageManaFirst": [
+    "order: Luden's Echo is in the build at place 2"
+   ]
+  }
+ },
+ {
+  "id": 99,
+  "champion": "Lux",
+  "build": 1,
+  "kind": "ap",
+  "found": {}
+ }
+]

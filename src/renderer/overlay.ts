@@ -30,6 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { buyOrder } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
@@ -845,7 +846,7 @@ function renderOfferSection(): HTMLElement {
     const held = [...picked];
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
     const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularOther(tree, held, line) : undefined;
-    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${line.items.join(' › ')}`));
+    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(line.items, d.champion?.id).join(' › ')}`));
     // T420 (Codex review P2): the win-point gap only when the shown line is the measured strongest one
     if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name}${strongShown(tree, held) ? ` (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة)` : ''}.`));
     if (cards.length) {
@@ -1170,7 +1171,8 @@ function treeBuildSection(): HTMLElement | null {
   const need = neededItems(d.augments.filter((a) => picked.has(a.id)).map((a) => ({ ids: [a.id, ...(a.ids ?? [])], name: shownName(a) })));
   const { items, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] });
   const row = el('div', 'ov-tree-items');
-  row.append(...items.map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
+  row.append(...buyOrder(items, d.champion?.id).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const notes = swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`));
   // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one. T349: when the line most players build
   // differs from the strong one, it takes this slot under «ما يبنيه أغلب اللاعبين»; else the old alternative stays.
@@ -1178,7 +1180,7 @@ function treeBuildSection(): HTMLElement | null {
   const usePopular = !!popular;
   const alt = usePopular ? popular : altLine(tree, [...picked]);
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
-  if (alt) altRow.append(...adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items.map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items, d.champion?.id).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
   return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { buyOrder, MANA_MAGES, STACKING } from '../../src/app/buyOrder.js';
+import { AUGMENT_TREES, ITEM_KIND } from '../../src/ai/augmentTreesData.js';
+import { ITEM_BASE, ITEM_TAGS } from '../../src/ai/cardStatData.js';
+
+const mana = (n: string) => ((ITEM_TAGS[n] ?? ITEM_TAGS[ITEM_BASE[n] ?? n])?.mana ?? 0) > 0;
+const BOOTS = /Boots|Greaves|Treads|Steelcaps|Shoes|Swiftness|Lucidity|Symbiotic|Synchronized|Gunmetal|Crimson|Spellslinger|Armored Advance|Chainlaced|Forever Forward/;
+const bootPlaces = (l: readonly string[]) => l.map((n, i) => (BOOTS.test(n) ? `${i}:${n}` : '')).filter(Boolean).join();
+const apLean = (core: string[]) => { const k = core.map((n) => ITEM_KIND[n]); return k.filter((x) => x === 'ap' || x === 'both').length > k.filter((x) => x === 'ad' || x === 'both').length; };
+
+describe('the owner\'s buy order on the shown items (T429, 2026-12-07)', () => {
+  it('Heartsteel goes to the first item place; boots stay; the rest keep their order', () => {
+    expect(buyOrder(['Plated Steelcaps', 'Spirit Visage', 'Trinity Force', 'Heartsteel', 'Thornmail'], 75))
+      .toEqual(['Plated Steelcaps', 'Heartsteel', 'Spirit Visage', 'Trinity Force', 'Thornmail']);
+  });
+  it('boots keep their place wherever they sit (Codex review 2)', () => {
+    expect(buyOrder(['Spirit Visage', 'Plated Steelcaps', 'Heartsteel'], 75)).toEqual(['Heartsteel', 'Plated Steelcaps', 'Spirit Visage']);
+  });
+  it('Heartsteel leads over another stacking item; else the first stacking item leads', () => {
+    expect(buyOrder(["Mercury's Treads", 'Spirit Visage', 'Rod of Ages', 'Heartsteel'], 50)).toEqual(["Mercury's Treads", 'Heartsteel', 'Spirit Visage', 'Rod of Ages']);
+    expect(buyOrder(["Sorcerer's Shoes", 'Blackfire Torch', "Liandry's Torment", 'Rod of Ages'], 136)).toEqual(["Sorcerer's Shoes", 'Rod of Ages', 'Blackfire Torch', "Liandry's Torment"]);
+  });
+  it('a mana mage on an AP line starts with its first mana item', () => {
+    expect(MANA_MAGES.has(1)).toBe(true);
+    expect(buyOrder(["Sorcerer's Shoes", "Rabadon's Deathcap", "Zhonya's Hourglass", 'Malignance', 'Shadowflame'], 1))
+      .toEqual(["Sorcerer's Shoes", 'Malignance', "Rabadon's Deathcap", "Zhonya's Hourglass", 'Shadowflame']);
+  });
+  it('no change for a champion who is not a mana mage, or a line that already starts right', () => {
+    const l = ["Sorcerer's Shoes", "Rabadon's Deathcap", "Zhonya's Hourglass", 'Malignance', 'Shadowflame'];
+    expect(buyOrder(l, 8)).toEqual(l); // Vladimir: mage without mana
+    expect(buyOrder(l, 2)).toEqual(l); // Olaf: not a mage
+    expect(buyOrder(l)).toEqual(l);
+    const right = ["Sorcerer's Shoes", "Luden's Echo", "Rabadon's Deathcap"];
+    expect(buyOrder(right, 1)).toEqual(right);
+  });
+  it('every published line keeps its items and boot places, and afterwards follows both rules', () => {
+    let moved = 0;
+    for (const [id, t] of Object.entries(AUGMENT_TREES)) for (const [name, , items] of t.lines ?? []) {
+      const out = buyOrder(items, Number(id)), core = out.filter((n) => !BOOTS.test(n));
+      expect([...out].sort()).toEqual([...items].sort());
+      expect(bootPlaces(out)).toBe(bootPlaces(items));
+      if (out.join() !== items.join()) moved++;
+      // expected from the INPUT line (Codex review 3): its stacking item highest in STACKING's priority
+      const top = STACKING.find((s) => items.includes(s));
+      if (top) { expect(core[0], `${id} ${name}`).toBe(top); continue; }
+      if (MANA_MAGES.has(Number(id)) && apLean(core) && core.some(mana)) expect(mana(core[0]), `${id} ${name}`).toBe(true);
+    }
+    expect(moved).toBeGreaterThan(60);
+  });
+  it('Karma\'s support line starts with its mana item (the owner names Karma among the mages)', () => {
+    const line = AUGMENT_TREES['43']?.lines.find(([, , items]) => items.includes('Diadem of Songs') && items.includes('Moonstone Renewer'));
+    expect(line).toBeDefined();
+    const core = buyOrder(line![2], 43).filter((n) => !BOOTS.test(n)); expect(mana(core[0])).toBe(true);
+  });
+  it('a timer item completes before a Tear item; a Tear item counts under its finished name (Codex review 3)', () => {
+    expect(buyOrder(["Sorcerer's Shoes", "Liandry's Torment", "Archangel's Staff", 'Rod of Ages'], 34)).toEqual(["Sorcerer's Shoes", 'Rod of Ages', "Liandry's Torment", "Archangel's Staff"]);
+    expect(buyOrder(['Ionian Boots of Lucidity', 'Moonstone Renewer', 'Diadem of Songs'], 37)).toEqual(['Ionian Boots of Lucidity', 'Diadem of Songs', 'Moonstone Renewer']);
+  });
+});
