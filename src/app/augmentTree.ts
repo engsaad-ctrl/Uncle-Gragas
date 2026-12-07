@@ -12,6 +12,7 @@ import { ITEM_WIN } from '../ai/itemWinData.js';
 import { BOOTS_WIN } from '../ai/bootsWinData.js';
 import { LINK_NAME } from '../ai/linkWhyData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
+import { BOOT_KIND, statItems } from './statItems.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
 // Percentages are fit percentages over the offered cards (softmax), not win chances.
@@ -622,7 +623,6 @@ export function winItems(items: string[], champion: number | undefined, held: nu
  *  (magic or attack-speed boots could become defensive) won more (+0.0023) but cost damage per gold (-0.0033), and took an AP line's
  *  Sorcerer's Shoes away. */
 export const BOOTS_WIN_MIN = 1;
-const BOOT_KIND: Record<string, string> = { "Sorcerer's Shoes": 'ap', "Spellslinger's Shoes": 'ap', "Berserker's Greaves": 'ad', 'Gunmetal Greaves': 'ad' };
 export function winBoots(items: string[], champion: number | undefined, enemy: EnemyCounts | undefined): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : BOOTS_WIN[String(champion)];
   const i = items.findIndex((x) => BOOTS.test(x));
@@ -657,6 +657,8 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
       slot--;
     }
   }
+  // T427: every counter the enemy calls for stays through the stat pass (Codex review 2), the one already in the line too.
+  const counters = new Set<string>();
   if (enemy) {
     const magic = me.damage === 'magic', crit = items.some((i) => (ITEM_CRIT[i] ?? 0) > 0);
     const needs: [boolean, string, string][] = [
@@ -665,6 +667,7 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
       [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', 'ضد السحر:'],
     ];
     for (const [need, item, why] of needs) {
+      if (need) counters.add(item);
       if (!need || out.includes(item)) continue;
       // Codex review (T312): a card's own item stays too.
       while (slot >= 2 && (BOOTS.test(out[slot]) || pinned.has(out[slot]) || swaps.some((s) => s.in === out[slot]))) slot--;
@@ -694,7 +697,15 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
     kept.add(item);
     slot--;
   }
-  return uniqueOnly(out, swaps, me);
+  const clean = uniqueOnly(out, swaps, me);
+  if (!win) return clean;
+  // T427 (owner 2026-12-07 «اعتمد»): last, on the cleaned line, the held cards' stat pulls (src/app/statItems.ts). A card's own item, an
+  // enemy counter, every item an earlier step brought in, and the boots when they were weighed against this enemy (winBoots) stay. The
+  // stat pass checks clashes itself (one unique group, or one item under two names), so it adds no conflict to the line.
+  const lock = new Set([...pinned, ...kept, ...counters, ...clean.swaps.map((s) => s.in)]);
+  if (enemy && win.champion !== undefined && BOOTS_WIN[String(win.champion)]) for (const n of clean.items) if (BOOTS.test(n)) lock.add(n);
+  const st = statItems(clean.items, win.held, lock, questItems);
+  return { items: st.items, swaps: [...clean.swaps, ...st.swaps.map((s) => ({ out: s.out, in: s.in, why: s.why }))] };
 }
 
 /** Keeps one item of each unique group: a swapped-in item replaces its group's earlier item in place; a second item of a group already in

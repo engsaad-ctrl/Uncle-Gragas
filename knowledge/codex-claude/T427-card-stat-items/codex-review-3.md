@@ -1,0 +1,43 @@
+**Don’t ship.** The stat pass protects the earlier picks that reach it, but `adaptItems` can still discard an active enemy counter before the stat pass runs. The saved Part B result passes the declared point-estimate gate at **+0.854 percentage points**, with a bootstrap interval of **[−0.492, +2.123]**. It is the third look at Part B and measures an association among historical purchasers.
+
+## P1
+
+- **Enemy locks partly fixed — `src/app/augmentTree.ts:672`, `:675`, `:695`, `:702`.** The final lock covers surviving counters whether inserted or already present. Earlier replacement loops still ignore the active-counter set. I reproduced a soft pick replacing an already-present Lord Dominik’s Regards against three tanks. With two healers as well, I also reproduced Mortal Reminder displacing Lord Dominik’s during adaptation. **Fix.** Reserve active counters before choosing replacement slots and resolve incompatible counters explicitly by priority.
+- **Signed conversions partly fixed — `stat-items.mjs:58–61`.** ADAPt AD is **0.1935**, escAPADe AP is **0.1103**, and No Mana, No Problem item mana is **0.7866**. Purist – Caster still assumes the AS loss and emits no AS pull. That omission is acceptable to ship. **Fix.** Confirm whether Purist consumes AS before enabling its pull.
+
+## P2
+
+- **Canonical unique groups and hard requirements partly fixed — `src/app/augmentTree.ts:598`, `:651–655`, `:717–724`; `src/app/statItems.ts:20–26`, `:85`.** Tear aliases now conflict in `winItems`, soft insertion, cleanup, and non-boot stat swaps. Hard requirements use canonical presence but raw slot protection, so a requirement satisfied via an alias can lose that item to the next insertion. `winItems` runs before quest context is available. Cleanup still uses group membership rather than the full `clash` predicate, skips canonical duplicates outside a group, and can leave a conflict when every filler is blocked. I reproduced both cleanup cases. Ultra Hydra and the Sunfire/Hollow quest receive their group exemptions, but the exemption lifts the entire group, including Stridebreaker for Ultra Hydra. The boot candidate path also omits `clash`. **Fix.** Pass canonical quest and lock context through every stage, preserve required quest items during cleanup, and use one conflict predicate with a defined no-filler outcome.
+- **No-stat-card behavior changed — `test-3.mjs:43–44`.** The saved reports found **38/20,000** changed main sets in A and **53/20,000** in B. An empty stat demand returns immediately, so the differences arise upstream in adaptation. The count also includes the changed soft-item selection order at `src/app/augmentTree.ts:689`, which now picks the first match in build order. The report does not isolate alias fixes from other adaptation changes. **Fix.** Preserve candidate-order preference for existing soft picks and classify the remaining non-holder deltas by cause.
+- **Effect coverage and conditions partly fixed — `stat-items.mjs:31`, `:53–69`.** Ominous Pact MS is **0.1785**, Don’t Blink MS **0.4167**, and Upgrade Infinity Edge crit **0.5000**. Mad Scientist produces **0.1000 HP** and **0.2000 MS** under the stated equal-state assumption. The app receives no active-state input, so it always uses those averages. The condition multiplier still applies to the whole card, and the state weighting applies only to `mult` ops. The fallback can also be suppressed by a recognized conversion whose effective contribution is zero. **Fix.** Apply uptime and state weights to individual contributions, use the active state when available, and suppress fallback only for a positive priced crit contribution.
+- **Stat units and crit headroom partly fixed — `stat-items.mjs:21–23`, `:73–78`; `src/app/statItems.ts:40–55`.** The crit and AS units are correct and flat held-card crit now reduces item headroom, including Gauntlet’s 25%. AP-derived crit from Gauntlet and Zealot is still missing from the cap, and their AP-to-crit pull retains full value even after that conversion saturates. Purchased mana also still shares the generic capped mana tag. **Fix.** Score both sides of each swap with the candidate build’s total crit and retain purchased mana separately for item-mana conversions.
+- **Swap safeguards partly fixed — `src/app/statItems.ts:53–55`, `:67–73`.** `LINE_KEEP` and worth now score against the surviving line. The sole-source rule still allows a stronger source or an untagged role-defining passive to leave. **Fix.** Add minimum retained values or passive constraints where the item data supports them.
+- **Declared omissions.** Flat versus percent MS, lifesteal versus omnivamp, untagged passives such as Rylai’s slow, and the lack of broader role constraints are acceptable for this heuristic. Big Shot’s unpriced AS conversion and the missing pulls for Heavy Hitter, Armored Impact, and Double Tap are also acceptable as documented coverage gaps. The latter cards have structured mechanics the reader does not price. The remaining unique enforcement and counter-priority defects are ship blockers.
+- **Replay fidelity partly fixed — `test-3.mjs:6–9`, `:20–28`; `src/renderer/overlay.ts:1170–1171`; `src/main/services.ts:455–461`.** Both supplied builds execute their own `buildLine`, `neededItems`, `enemyCounts`, and `adaptItems`. The replay supplies requirements in pick order, while the overlay filters its champion-rated augment list and supplies requirements in that list’s order. Competing requirements can therefore produce different items. The script also trusts the two emit paths without verifying their provenance. **Fix.** Share the overlay’s requirement-input construction and record the commit and patch identity of each emit.
+
+## P3
+
+- **Stat locks and non-boot search fixed — no findings.** The stat pass protects the first non-boot slot and every surviving canonical lock, including win-item picks, weighed boots, hard requirements, kept or inserted soft picks, and cleanup fillers. It checks all free non-boot slots and candidates, then recomputes open stats after each swap.
+- **Boot ranking and shared boot kinds fixed — no findings on ranking or kind.** Boots are filtered for a positive usable wanted-stat gain before ranking. Both passes use the same boot kinds. Both overlay lines call `adaptItems`, and the replay covers the main line. **No findings** on the Arabic wording or interpolation.
+- **Twin selection and cache order partly fixed — `stat-items.mjs:46–48`, `:75`; `test-3.mjs:26`.** Mechanics use op count and then lowest ID. Notes prefer the selected mechanics record’s ID and then the lowest twin ID. Equal sort keys still fall back to source order. The replay cache now preserves held order. **Fix.** Add a final stable tie-break for duplicate mechanics or note rows.
+- **Set comparison fixed, boots-only accounting still open — `test-3.mjs:17`, `:28`.** The main comparison uses sorted, deduplicated canonical non-boot sets. The boots-only flag compares the full raw arrays, so an alias rename or core reorder alone can count as a boot change. **Fix.** Compare extracted boot names directly when the canonical core sets agree.
+- **Split, grouping structure, resampling, and gate — no findings.** The script retains the odd-ID A/B split, champion × finished-item count × enemy frontline × team-strength grouping with supplied even-ID priors, 400 whole-game resamples with residuals recomputed, seed `12345`, and the Part B point-estimate gate of **−1 percentage point**. The broader alias map can change canonical finished-item counts for affected rows.
+
+## Ten largest emitted `w` values
+
+| Rank | Card | Stat | `w` |
+|---:|---|---|---:|
+| 1 | Protein Shake | MR | 1.0500 |
+| 2 | Jeweled Gauntlet | Crit | 1.0000 |
+| 3 | Mind to Matter | Mana | 0.9536 |
+| 4 | Protein Shake | Armor | 0.9450 |
+| 5 | No Mana, No Problem | Item mana | 0.7866 |
+| 6 | Gift of the Drowned | HP | 0.5618 |
+| 7= | Vulnerability | Crit | 0.5000 |
+| 7= | Upgrade Infinity Edge | Crit | 0.5000 |
+| 7= | Critical Missile | Crit | 0.5000 |
+| 7= | Twin Fire | Crit | 0.5000 |
+
+Big Shot also ties at **0.5000**, giving five entries at rank 7.
+
+I checked the patch in memory. All 13 added test cases passed under an in-memory assertion harness, and separate probes reproduced the counter and cleanup failures above. The sandbox denied access to the external item cache, so I could not regenerate the table or independently rerun Parts A and B. No files changed.
