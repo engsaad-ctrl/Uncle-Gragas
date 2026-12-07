@@ -1,0 +1,8 @@
+**Don’t ship**
+
+- **P2 — `src/main/cardReader.ts:334,364`** A failed helper startup is caught during window lookup, but the first OCR pass awaits the same rejected `opened` promise. With no usable game rect, the GDI retry is skipped, so the mouse-screen fallback never reaches OCR. Let `worker.read()` acquire the current worker and test recovery after startup failure.
+- **P2 — `src/main/gameWindow.ts:27–31,54`** Windows are ranked before the minimum-size filter. A 2560×200 window beats a valid 1024×768 window by neither area nor dimensions, but a 5120×200 window does beat it by area and then gets rejected, losing the valid candidate. Filter before ranking. Also skip candidates when `MapWindowPoints` fails, and return no rect if the DPI context switch fails. [Mapping API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-mapwindowpoints) · [DPI API](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setthreaddpiawarenesscontext)
+- **P3 — `src/main/cardReader.ts:334–340,384`** Both passes can still use the cached rect when lookup fails, and both share one snapshot if the window moves between passes. The thumbnail intersection can still shrink to 1×1. Keep fresh physical bounds for GDI to avoid the mixed-DPI round trip. [Electron screen API](https://www.electronjs.org/docs/latest/api/screen)
+- **P3 — `src/main/main.ts:116–120`** `followGame()` checks the phase after awaiting PowerShell. A result from a previous match can still overwrite the overlay rect if the phase has returned to `InProgress`. Guard with the match epoch as the F7 refresh does.
+
+The synchronous callback lifetime, PowerShell quoting through `String.raw`, and `continue` through `finally` look sound. I reviewed read-only and did not rerun the suite.

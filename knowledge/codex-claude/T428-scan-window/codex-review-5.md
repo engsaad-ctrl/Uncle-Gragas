@@ -1,0 +1,7 @@
+**Don’t ship.** The original 1×1 rect is rejected, and a genuine “no window” response now bypasses the cached rect.
+
+- **P2 · `src/main/cardReader.ts:34,46,246`** — `Add-Type` and native lookup failures can produce the same empty reply as a successful lookup with no window. `read()` marks that reply as successful, skips the known rect, and scans the cursor’s display. Return an explicit lookup failure while keeping the OCR worker usable.
+- **P2 · `src/main/cardReader.ts:338,381,391`** — The window can move, minimize, or close after lookup and before capture. The first pass can still save unrelated desktop pixels, and the GDI retry uses the same stale bounds after OCR and a 150 ms wait. Revalidate before capture and before saving the diagnostic image.
+- **P3 · `src/main/cardReader.ts:391–394`** — The GDI size check measures the requested band before clipping to the visible desktop. A mostly off-screen band can pass the 200×100 check with a much smaller visible portion. Check the visible region and account for the clip in the OCR layout.
+
+No issue found with synchronous delegate lifetime, PowerShell quoting or `continue` through `finally`, DPI restoration, or passing fresh device coordinates directly to GDI. Static review only. [Win32 coordinate conversion](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-clienttoscreen)

@@ -3,7 +3,7 @@ import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ desktopCapturer: {}, screen: {} }));
-const { stripPlan, readScale, bandRect, CARD_BAND, ocrWorker, captureWithVeil, blackFrame, readWithRetry } = await import('../../src/main/cardReader.js');
+const { stripPlan, readScale, bandRect, CARD_BAND, ocrWorker, captureWithVeil, blackFrame, readWithRetry, pickGame, clipRect } = await import('../../src/main/cardReader.js');
 const { matchCards } = await import('../../src/app/cardRead.js');
 
 // Owner 2026-12-06 «نعم، طبّقه»: a scan that read no text at all (Taric game: "0 lines" in ~300 ms) takes its picture once more.
@@ -52,6 +52,51 @@ describe('helper screen-copy request (2026-12-06)', () => {
     child.stdout.write('{"id":1,"ms":5,"lines":[]}\n');
     await expect(read).resolves.toEqual({ lines: [], engineMs: 5 });
     w.close();
+  });
+});
+
+// Owner 2026-12-07 «اريد حل جذري»: the window kept from the match's start was 1 x 1 and every read of that match saw nothing; each read
+// now asks where the game's screen is (its largest window) at that moment.
+describe('the game\'s screen found at every read (2026-12-07)', () => {
+  const fake = () => {
+    const child = new EventEmitter() as unknown as ChildProcessWithoutNullStreams & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough };
+    Object.assign(child, { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill: () => true });
+    const sent: string[] = []; child.stdin.on('data', (d: Buffer) => sent.push(d.toString()));
+    child.stdout.write('{"ready":true}\n');
+    return { child, sent };
+  };
+  it('a failed lookup is an error, not "no window"; clipRect keeps only the part on the screen', async () => {
+    const { child } = fake();
+    const w = ocrWorker(() => child);
+    const found = w.findGame();
+    await new Promise((r) => setTimeout(r, 10));
+    child.stdout.write('{"id":1,"ms":3,"win":null,"lines":[]}\n');
+    await expect(found).rejects.toThrow();
+    w.close();
+    expect(clipRect({ x: -100, y: 0, width: 300, height: 200 }, { x: 0, y: 0, width: 2560, height: 1440 })).toEqual({ x: 0, y: 0, width: 200, height: 200 });
+    expect(clipRect({ x: 3000, y: 0, width: 300, height: 200 }, { x: 0, y: 0, width: 2560, height: 1440 }).width).toBe(0);
+  });
+  it('findGame asks "win" and reads the window; none, or one too small to be the game, is null', async () => {
+    for (const [win, want] of [['0 0 2560 1440', { x: 0, y: 0, width: 2560, height: 1440 }], ['', null], ['0 0 1 1', null]] as const) {
+      const { child, sent } = fake();
+      const w = ocrWorker(() => child);
+      const found = w.findGame();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(sent.join('')).toBe('1\twin\n');
+      child.stdout.write(JSON.stringify({ id: 1, ms: 3, win, lines: [] }) + '\n');
+      await expect(found).resolves.toEqual(want);
+      w.close();
+    }
+  });
+  it('the window found now wins; the known one only with a real size; else none (the screen at the mouse)', () => {
+    const now = { x: 0, y: 0, width: 2560, height: 1440 }, known = { x: 5, y: 5, width: 1920, height: 1080 };
+    expect(pickGame(now, known)).toEqual({ rect: now, from: 'now' });
+    expect(pickGame(null, known)).toEqual({ rect: known, from: 'known' });
+    expect(pickGame(null, { x: 0, y: 0, width: 1, height: 1 })).toBeNull();
+    expect(pickGame(null, null)).toBeNull();
+    // the smallest size is in Windows' pixels: 800 x 450 at 150% is 533 x 300 DIPs and still counts
+    const scaled = { x: 0, y: 0, width: 533, height: 300 };
+    expect(pickGame(null, scaled, { width: 800, height: 450 })).toEqual({ rect: scaled, from: 'known' });
   });
 });
 

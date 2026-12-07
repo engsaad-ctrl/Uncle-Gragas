@@ -114,9 +114,10 @@ const SHARE_URL = 'https://uncle-gragas-games.nodr-99.workers.dev';
 let shareOn = false;
 /** The game's window takes a while to open after the loading screen starts: look until it is there. */
 async function followGame() {
+  const epoch = matchEpoch.value;
   for (let i = 0; i < 30 && lastPhase === 'InProgress'; i++) {
     const rect = await gameWindowRect();
-    if (lastPhase !== 'InProgress') return;
+    if (lastPhase !== 'InProgress' || matchEpoch.value !== epoch) return; // Codex review: never a past match's window
     if (rect) return overlay.setGame(screen.screenToDipRect(null, rect));
     await new Promise((r) => setTimeout(r, 2000));
   }
@@ -214,11 +215,16 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
     const gameId = matchEpoch.gameId ?? sessionGameId();
     if (gameId) scoreEndedGame(gameId);
   }
-  if (matchEpoch.observe(state.phase, watcher.session)) live = { at: 0, snapshot: null };
+  const newMatch = matchEpoch.observe(state.phase, watcher.session);
+  if (newMatch) live = { at: 0, snapshot: null };
   else if (state.phase !== 'InProgress') live = { at: 0, snapshot: null };
   lastPhase = state.phase;
   if (started) {
     if (overlayOn && (state.mode ?? lastPick?.mode) === 'mayhem') cards.warm();
+    void followGame();
+  } else if (newMatch && state.phase === 'InProgress') {
+    // Codex review: a new match seen while the phase stays in a match: the past match's window is dropped and looked for again.
+    overlay.setGame(null);
     void followGame();
   }
   else if (state.phase !== 'InProgress') overlay.setGame(null);
@@ -358,7 +364,7 @@ handle('cards:mini', () => reply(async () => {
     const data = await services.overlayData({ ...lastPick!, mode: watcher.state.mode ?? lastPick!.mode });
     if (!sameMatch(game, champion) || data.champion?.id !== champion) throw new Error('تغيّرت المباراة أثناء القراءة');
     const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).map((h) => h.id);
-    if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms, ${r.attempts > 1 ? 'screen copy tried' : 'one picture'}${r.kept ? ', first picture kept' : ''}`);
+    if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms, ${r.attempts > 1 ? 'screen copy tried' : 'one picture'}${r.kept ? ', first picture kept' : ''}, game ${r.game ? `${r.game.width}x${r.game.height} (${r.game.from})` : 'not found'}`);
     else if (r.attempts > 1) logError('cards', `screen copy read ${hits.length} cards after the first picture read none (${r.ms.total} ms${r.kept ? ', first one kept' : ''})`);
     const next = addRead(liveRound() ?? undefined, game, champion, hits, heldNow(game, champion));
     if (next.full) throw new Error('وصلت حد القراءات لهذا العرض: اختر بطاقة');

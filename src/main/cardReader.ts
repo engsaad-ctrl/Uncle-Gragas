@@ -5,7 +5,7 @@
 import { desktopCapturer, screen } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import type { Rect } from './gameWindow.js';
+import { FIND_GAME_PS, GAME_WINDOW_CS, MIN_GAME, parseRect, type Rect } from './gameWindow.js';
 import { withDeadline, type OcrLine, type CardLayout } from '../app/cardRead.js';
 
 /** Windows PowerShell 5.1 script: one tab-separated line per read on stdin with an id, scale and PNGs with each strip's
@@ -31,13 +31,26 @@ try {
   Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class ObjectScanDpi{[DllImport("user32.dll")]public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);}'
   Add-Type -AssemblyName System.Drawing
 } catch { }
+try { Add-Type -TypeDefinition '${GAME_WINDOW_CS}' } catch { }
 [Console]::Out.WriteLine('{"ready":true}'); [Console]::Out.Flush()
 while ($null -ne ($req = [Console]::In.ReadLine())) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   $id = 0; $screen = $null; $start = 2
   try {
     $fields = $req.Split([char]9)
-    $id = [long]$fields[0]; $scale = [double]$fields[1]
+    $id = [long]$fields[0]
+    # "win": where the game's screen is right now (its largest window), asked at every read, never kept from the match's start.
+    if ($fields.Length -eq 2 -and $fields[1] -eq 'win') {
+      # "" = Windows answered, the game has no window of a real size; null = the lookup itself failed.
+      $win = ''
+      $pids = ${FIND_GAME_PS}
+      if ($pids.Count) {
+        if ('ObjectGameWin' -as [type]) { try { $win = [ObjectGameWin]::Find([int[]]$pids) } catch { $win = $null } } else { $win = $null }
+      }
+      [Console]::Out.WriteLine(([ordered]@{ id = $id; ms = $sw.ElapsedMilliseconds; win = $win; lines = @() } | ConvertTo-Json -Compress)); [Console]::Out.Flush()
+      continue
+    }
+    $scale = [double]$fields[1]
     # "gdi:x,y,w,h" (screen pixels): this helper takes the band's picture itself with Windows' plain screen copy, says {"shot":id}
     # once it has it (so F7 shows again), then reads strips given as top and height. Owner 2026-12-06: Electron's picture read no
     # text in his games while this copy did.
@@ -100,6 +113,16 @@ while ($null -ne ($req = [Console]::In.ReadLine())) {
 /** The part of the game's picture that holds the offered cards: the middle band, wide enough for eight side by side. */
 export const CARD_BAND = { left: 0.03, top: 0.1, right: 0.97, bottom: 0.85 };
 
+/** A band smaller than this holds no card name (a window mostly off the screen): the picture is not read (Codex review). */
+export const MIN_BAND = { width: 200, height: 100 };
+
+/** The part of `a` inside `b` (zero size when they don't meet). */
+export function clipRect(a: Rect, b: Rect): Rect {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.width, b.x + b.width), bottom = Math.min(a.y + a.height, b.y + b.height);
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}
+
 /** The band in the screenshot's own pixels, for the game's window (or the whole screen) at that screenshot's scale. */
 export function bandRect(area: Rect, display: Rect, pixels: { width: number; height: number }): Rect {
   const sx = pixels.width / display.width, sy = pixels.height / display.height;
@@ -128,14 +151,26 @@ export function stripPlan(bandHeight: number, gameHeight: number): { y: number; 
 /** How much to enlarge the picture for a game this many pixels high: names are read as if on a 1440-high screen, never smaller. */
 export const readScale = (gameHeight: number) => Math.min(2, Math.max(1, 1440 / gameHeight));
 
-export interface CardRead { lines: OcrLine[]; layout: CardLayout; attempts: number; kept: boolean; ms: { capture: number; ocr: number; total: number } }
+export interface CardRead {
+  lines: OcrLine[]; layout: CardLayout; attempts: number; kept: boolean; ms: { capture: number; ocr: number; total: number };
+  /** The game's screen the read used: found at this read, the one known from the match's start, or none (the screen at the mouse). */
+  game: { width: number; height: number; from: 'now' | 'known' } | null;
+}
+
+/** The game's screen for a read: the one found now; else the one known, if it has a real size; else none. */
+/** `knownPixels`: the known window's size in Windows' own pixels, which the smallest size is in (Codex review: not DIPs). */
+export function pickGame(now: Rect | null, known: Rect | null, knownPixels: { width: number; height: number } | null = known): { rect: Rect; from: 'now' | 'known' } | null {
+  if (now) return { rect: now, from: 'now' };
+  if (known && knownPixels && knownPixels.width >= MIN_GAME.width && knownPixels.height >= MIN_GAME.height) return { rect: known, from: 'known' };
+  return null;
+}
 
 const CLOSED = 'توقّف قارئ النص في ويندوز. أعد المحاولة.';
 const UNREADABLE = 'صورة اللعبة سوداء أو غير متاحة. جرّب وضع النافذة بلا حدود.';
 const CAPTURE = 'تعذّر تصوير شاشة اللعبة. أعد المحاولة.';
 const MISSING_LANGUAGE = 'ثبّت ميزة التعرّف على النص للغة الإنجليزية (الولايات المتحدة) في إعدادات ويندوز.';
 type Strip = { y: number; png: string };
-type Response = { ms?: number; id?: number; ready?: boolean; language?: string; lines?: OcrLine[]; error?: string; shot?: number };
+type Response = { ms?: number; id?: number; ready?: boolean; language?: string; lines?: OcrLine[]; error?: string; shot?: number; win?: string };
 
 // startupMs: the reader and the screen-copy code load before "ready" (about 3 s on the owner's PC, 2026-12-06).
 export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupMs = 8000, readMs = 2500) {
@@ -217,32 +252,41 @@ export function ocrWorker(launch: () => ChildProcessWithoutNullStreams, startupM
       // More time: the screen-copy code may still be loading (2.2 s on the owner's PC, 2026-12-06).
       return send([scale, `gdi:${[rect.x, rect.y, rect.width, rect.height].join(',')}`, ...plan.flatMap(({ y, h }) => [y, h])], readMs + 3500, taken);
     },
+    /** The game's screen right now (its largest window, screen pixels), or null when the game has none of a real size. */
+    async findGame(): Promise<Rect | null> {
+      const out = await request(['win']);
+      if (typeof out.win !== 'string') throw new Error(CAPTURE); // the lookup failed: not the same as "no window" (Codex review)
+      return parseRect(out.win);
+    },
     close() {
       closed = true;
       current?.stop();
     },
   };
 
-  async function send(parts: (string | number)[], ms = readMs, taken?: () => void): Promise<{ lines: OcrLine[]; engineMs: number }> {
-    {
-      // Fields are tab-separated: no part may hold a tab or a line break.
-      if (closed) throw new Error(CLOSED);
-      const worker = current ??= connect();
-      await worker.ready;
-      const id = ++nextId;
-      worker.onShot(taken ? (got) => { if (got === id) taken(); } : undefined);
-      const response = worker.receive((r) => r.id === id, ms, 'انتهت مهلة قراءة البطاقات. أعد المحاولة.');
-      const message = [id, ...parts].join('\t');
-      worker.child.stdin.write(message + '\n', (err) => {
-        if (err) worker.stop();
-      });
-      const out = await response.finally(() => worker.onShot(undefined));
-      if (out.error || !Array.isArray(out.lines)) {
-        worker.stop();
-        throw new Error('تعذّر على ويندوز قراءة صورة البطاقات. أعد المحاولة.');
-      }
-      return { lines: out.lines, engineMs: out.ms ?? 0 };
+  async function request(parts: (string | number)[], ms = readMs, taken?: () => void): Promise<Response> {
+    // Fields are tab-separated: no part may hold a tab or a line break.
+    if (closed) throw new Error(CLOSED);
+    const worker = current ??= connect();
+    await worker.ready;
+    const id = ++nextId;
+    worker.onShot(taken ? (got) => { if (got === id) taken(); } : undefined);
+    const response = worker.receive((r) => r.id === id, ms, 'انتهت مهلة قراءة البطاقات. أعد المحاولة.');
+    const message = [id, ...parts].join('\t');
+    worker.child.stdin.write(message + '\n', (err) => {
+      if (err) worker.stop();
+    });
+    const out = await response.finally(() => worker.onShot(undefined));
+    if (out.error || !Array.isArray(out.lines)) {
+      worker.stop();
+      throw new Error('تعذّر على ويندوز قراءة صورة البطاقات. أعد المحاولة.');
     }
+    return out;
+  }
+
+  async function send(parts: (string | number)[], ms = readMs, taken?: () => void): Promise<{ lines: OcrLine[]; engineMs: number }> {
+    const out = await request(parts, ms, taken);
+    return { lines: out.lines ?? [], engineMs: out.ms ?? 0 };
   }
 }
 
@@ -291,13 +335,25 @@ export function cardReader(emptyPicture?: string) {
     warm() {
       if (process.platform === 'win32') void Promise.resolve().then(() => worker.warm()).catch(() => undefined);
     },
-    async read(game: Rect | null, veil: (on: boolean) => void): Promise<CardRead> {
+    /** `known`: the game's window as found when the match opened (screen DIPs); the read looks for it again itself first. */
+    async read(known: Rect | null, veil: (on: boolean) => void): Promise<CardRead> {
       if (process.platform !== 'win32') throw new Error('قراءة البطاقات تعمل على ويندوز فقط');
       if (reading) throw new Error('جاري قراءة البطاقات، انتظر لحظة.');
       reading = true;
       const t0 = Date.now();
       try {
-        const opened = worker.warm();
+        // Owner 2026-12-06/07: the window kept from the match's start was 1 x 1, and every read of that match saw nothing. Where the
+        // game's screen is, is asked again at every read (a few ms once the reader is open). A failed ask leaves the reads below to open
+        // the reader again themselves (Codex review).
+        let now: Rect | null = null, nowPixels: Rect | null = null, asked = false;
+        // A failed ask is asked once more (the reader reopens itself) before the known window or the screen at the mouse is used.
+        for (let i = 0; i < 2 && !asked; i++) {
+          try { nowPixels = await worker.findGame(); asked = true; if (nowPixels) now = screen.screenToDipRect(null, nowPixels); } catch { /* asked again, then the fallbacks */ }
+        }
+        // Codex review: Windows answered and the game has no window of a real size now (minimised, closed): the known one is not used.
+        const stale = asked ? null : known;
+        const picked = pickGame(now, stale, stale && screen.dipToScreenRect(null, stale));
+        const game = picked?.rect ?? null;
         const at = game ? { x: game.x + game.width / 2, y: game.y + game.height / 2 } : screen.getCursorScreenPoint();
         const display = game ? screen.getDisplayMatching(game) : screen.getDisplayNearestPoint(at);
         const size = { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) };
@@ -315,7 +371,7 @@ export function cardReader(emptyPicture?: string) {
           if (shot.isEmpty()) throw new Error(UNREADABLE);
           const pixels = shot.getSize();
           const band = bandRect(area, display.bounds, pixels);
-          if (!band.width || !band.height) throw new Error(CAPTURE);
+          if (band.width < MIN_BAND.width || band.height < MIN_BAND.height) throw new Error(CAPTURE);
           const image = shot.crop(band);
           const sample = image.resize({ width: Math.min(64, band.width), height: Math.min(36, band.height) });
           if (blackFrame(sample.toBitmap())) throw new Error(UNREADABLE);
@@ -325,7 +381,6 @@ export function cardReader(emptyPicture?: string) {
           }));
           capture += Date.now() - c0;
           const scale = Number(readScale(gameHeight).toFixed(2));
-          await opened;
           const o0 = Date.now();
           const { lines } = await worker.read(scale, strips);
           ocrMs += Date.now() - o0;
@@ -334,9 +389,10 @@ export function cardReader(emptyPicture?: string) {
             top: (band.y - (area.y - display.bounds.y) * pixels.height / display.bounds.height) * scale,
             centerX: ((area.x - display.bounds.x + area.width / 2) * pixels.width / display.bounds.width - band.x) * scale,
           };
-          // Kept only for a known game window (never a whole screen that may show other windows); overwritten by the next empty read.
+          // Kept only for the game's window found at this read (never a whole screen, or a place the game has left, that may show other
+          // windows); overwritten by the next empty read.
           const keep = () => {
-            if (!emptyPicture || !game) return false;
+            if (!emptyPicture || picked?.from !== 'now') return false;
             try { writeFileSync(emptyPicture, image.toPNG()); return true; } catch { return false; }
           };
           return { lines, layout, keep };
@@ -344,11 +400,20 @@ export function cardReader(emptyPicture?: string) {
         // The same band in screen pixels, read by the helper's own screen copy. Only for a known game window: band and layout both come
         // from the game's own screen rectangle (Codex review: one conversion, so a second screen's scale cannot skew them).
         const second = async () => {
-          if (!game) throw new Error(CAPTURE);
-          const g = screen.dipToScreenRect(null, game);
+          // The window asked for again (it may have moved, or the first ask failed), in Windows' own pixels as is (Codex review: no round
+          // trip through DIPs). Only if the ask fails is the window from the start of this read used.
+          let again: Rect | null | undefined; // undefined: the ask failed
+          try { again = await worker.findGame(); } catch { again = undefined; }
+          if (again === null) throw new Error(CAPTURE); // Windows answered: the game has no window of a real size now
+          const g = again ?? (game ? screen.dipToScreenRect(null, game) : null);
+          if (!g) throw new Error(CAPTURE);
           const band = bandRect(g, g, { width: g.width, height: g.height });
-          const rect = { x: g.x + band.x, y: g.y + band.y, width: band.width, height: band.height };
-          if (!rect.width || !rect.height) throw new Error(CAPTURE);
+          // Only the part on the screens is copied (Codex review: a window partly off them; one spanning two screens keeps both parts).
+          const screens = screen.getAllDisplays().map((d) => screen.dipToScreenRect(null, d.bounds));
+          const left = Math.min(...screens.map((s) => s.x)), top = Math.min(...screens.map((s) => s.y));
+          const on = { x: left, y: top, width: Math.max(...screens.map((s) => s.x + s.width)) - left, height: Math.max(...screens.map((s) => s.y + s.height)) - top };
+          const rect = clipRect({ x: g.x + band.x, y: g.y + band.y, width: band.width, height: band.height }, on);
+          if (rect.width < MIN_BAND.width || rect.height < MIN_BAND.height) throw new Error(CAPTURE);
           const scale = Number(readScale(g.height).toFixed(2));
           const o0 = Date.now();
           let shown = false;
@@ -357,11 +422,12 @@ export function cardReader(emptyPicture?: string) {
             veil(true);
             await new Promise((resolve) => setTimeout(resolve, 40));
             const { lines } = await worker.readScreen(scale, rect, stripPlan(rect.height, g.height), show);
-            return { lines, layout: { gameHeight: g.height * scale, top: band.y * scale, centerX: (g.width / 2 - band.x) * scale } };
+            return { lines, layout: { gameHeight: g.height * scale, top: (rect.y - g.y) * scale, centerX: (g.x + g.width / 2 - rect.x) * scale } };
           } finally { show(); ocrMs += Date.now() - o0; }
         };
         const { lines, layout, attempts, kept } = await readWithRetry(first, second);
-        return { lines, layout, attempts, kept, ms: { capture, ocr: ocrMs, total: Date.now() - t0 } };
+        return { lines, layout, attempts, kept, ms: { capture, ocr: ocrMs, total: Date.now() - t0 },
+          game: picked ? { width: Math.round(picked.rect.width), height: Math.round(picked.rect.height), from: picked.from } : null };
       } catch (err) {
         // Native errors often contain an English stack or implementation detail.
         if (err instanceof Error && /[\u0600-\u06ff]/.test(err.message)) throw err;

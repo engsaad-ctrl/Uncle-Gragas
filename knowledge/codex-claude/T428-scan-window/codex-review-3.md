@@ -1,0 +1,6 @@
+Don't ship.
+
+- **P2** `src/main/cardReader.ts:150` applies the 640×360 physical-pixel minimum to the cached rectangle after conversion to DIPs. At 150% scaling, a valid 800×450 window becomes about 533×300. If `win` fails, the read discards that fallback, captures the monitor at the mouse, and skips GDI (`src/main/cardReader.ts:382`). Validate the cached size in physical pixels.
+- **P3** `src/main/main.ts:218` can advance the match epoch while the phase remains `InProgress`. The epoch guard then rejects the old in-flight lookup, but `followGame()` only starts on a phase transition. The overlay can retain the previous match’s rectangle, which OCR can still use if `win` fails. Clear the cached rectangle and restart lookup on an epoch change.
+
+The startup retry, native size filtering and coordinate lookup, and fresh GDI pixel path check out. The delegate lifetime, PowerShell quoting, and `continue` through `finally` also check out. `git diff --check` passed. I did not rerun the suite or live check.
