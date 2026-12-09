@@ -1,0 +1,37 @@
+﻿diff --git a/src/renderer/overlay.ts b/src/renderer/overlay.ts
+index 24cb1bc..8975f23 100644
+--- a/src/renderer/overlay.ts
++++ b/src/renderer/overlay.ts
+@@ -856,13 +856,18 @@ function renderOfferSection(): HTMLElement {
+       const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
+       const ability = { champion: d.champion?.id, keys };
+       let anyStrong = false;
+-      for (const f of fitOffer(tree, cards.map((a) => a.id), held, foes, ability)) {
++      // T435 (owner 2026-12-09 «ايوه الافضل»): the bar stops at 100, so two offered cards can show the same top number; the first one
++      // (fitOffer orders by the unclamped fit) is then marked «الأفضل». Not marked when the unclamped fits tie too.
++      const offerFits = fitOffer(tree, cards.map((a) => a.id), held, foes, ability);
++      const shownPct = offerFits.map((f) => fitPercent(tree, f.id, held, foes, ability));
++      const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
++      for (const f of offerFits) {
+         const a = cardOf.get(f.id)!;
+         const r = el('div', 'ov-adapted-row');
+         const txt = el('div', 'ov-name');
+         const head = el('div', 'ov-tree-head');
+         const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
+-        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...winTag(a), ...strong);
++        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
+         txt.append(head);
+         if (isChosenAbility(f.id)) {
+           const row = el('div', 'ov-ability-fit');
+diff --git a/static/styles.css b/static/styles.css
+index a1c97a9..704e994 100644
+--- a/static/styles.css
++++ b/static/styles.css
+@@ -646,6 +646,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
+ .fit-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+ .fit-bar > i.hi { background: var(--heal, #3fbf7f); } .fit-bar > i.lo { background: var(--muted); }
+ .fit-win { flex: none; font-size: 10px; color: var(--muted); }
++.fit-best { flex: none; padding: 0 6px; font-size: 10px; font-weight: 700; color: var(--enamel); background: var(--porcelain); border-radius: 999px; }
+ /* T397 «أرقام قوية» (owner 2026-12-03 «أضف العلامة أولاً»): red damage, amber soak, green heal; as approved in the preview. */
+ .strong-tag { flex: none; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: var(--enamel, #111); background: var(--route-ad, #ef4b4f); }
+ .strong-tag.tank { background: var(--route-tank, #f2a93b); }

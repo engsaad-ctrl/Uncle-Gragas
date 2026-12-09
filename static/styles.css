@@ -646,6 +646,7 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .fit-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .fit-bar > i.hi { background: var(--heal, #3fbf7f); } .fit-bar > i.lo { background: var(--muted); }
 .fit-win { flex: none; font-size: 10px; color: var(--muted); }
+.fit-best { flex: none; padding: 0 6px; font-size: 10px; font-weight: 700; color: var(--enamel); background: var(--porcelain); border-radius: 999px; }
 /* T397 «أرقام قوية» (owner 2026-12-03 «أضف العلامة أولاً»): red damage, amber soak, green heal; as approved in the preview. */
 .strong-tag { flex: none; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: var(--enamel, #111); background: var(--route-ad, #ef4b4f); }
 .strong-tag.tank { background: var(--route-tank, #f2a93b); }

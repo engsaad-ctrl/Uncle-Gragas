@@ -1,0 +1,7 @@
+No P1, P2, or P3 findings. `git apply --check` passed against HEAD `9dd2f42`. I reviewed the patch read-only and did not rerun the tests.
+
+- [src/renderer/overlay.ts:861](E:/Users/FoxOS_User/Desktop/Uncle-Gragas/src/renderer/overlay.ts:861) uses the same tree, held cards, enemy counts, champion, and Q/W/E keys for the ranking, tie check, and displayed bars. [src/app/augmentTree.ts:246](E:/Users/FoxOS_User/Desktop/Uncle-Gragas/src/app/augmentTree.ts:246) scores each card independently of the other offers and uses a base of 50 for cards with no tree entry.
+- Two-card offers work directly. If all three bars tie, only the first gets «الأفضل» when its unclamped fit strictly beats the second. If the top two unclamped fits tie, no card is marked. The same rule covers equal numbers caused by rounding or the lower clamp.
+- The phone page loads the same overlay and stylesheet, so its offer box gets the badge automatically. The F7 full list displays per-card fit outside the current offer comparison, so the badge belongs in the offer box. [src/main/webPage.ts:56](E:/Users/FoxOS_User/Desktop/Uncle-Gragas/src/main/webPage.ts:56), [static/overlay.html:43](E:/Users/FoxOS_User/Desktop/Uncle-Gragas/static/overlay.html:43), [src/renderer/overlay.ts:398](E:/Users/FoxOS_User/Desktop/Uncle-Gragas/src/renderer/overlay.ts:398)
+
+Verdict: Pass

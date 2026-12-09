@@ -856,13 +856,18 @@ function renderOfferSection(): HTMLElement {
       const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
       const ability = { champion: d.champion?.id, keys };
       let anyStrong = false;
-      for (const f of fitOffer(tree, cards.map((a) => a.id), held, foes, ability)) {
+      // T435 (owner 2026-12-09 «ايوه الافضل»): the bar stops at 100, so two offered cards can show the same top number; the first one
+      // (fitOffer orders by the unclamped fit) is then marked «الأفضل». Not marked when the unclamped fits tie too.
+      const offerFits = fitOffer(tree, cards.map((a) => a.id), held, foes, ability);
+      const shownPct = offerFits.map((f) => fitPercent(tree, f.id, held, foes, ability));
+      const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
+      for (const f of offerFits) {
         const a = cardOf.get(f.id)!;
         const r = el('div', 'ov-adapted-row');
         const txt = el('div', 'ov-name');
         const head = el('div', 'ov-tree-head');
         const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
-        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...winTag(a), ...strong);
+        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
         txt.append(head);
         if (isChosenAbility(f.id)) {
           const row = el('div', 'ov-ability-fit');
