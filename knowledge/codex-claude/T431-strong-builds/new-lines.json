@@ -1,0 +1,1126 @@
+[
+ {
+  "id": 36,
+  "champion": "Dr. Mundo",
+  "core": [
+   "Clown College",
+   "Ultra Hydra"
+  ],
+  "kind": "tank",
+  "cards": [
+   "Clown College",
+   "Ultra Hydra",
+   "Escape Plan",
+   "Heavy Hitter",
+   "Tank Engine",
+   "Scopier Weapons"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Warmog's Armor",
+   "Ravenous Hydra",
+   "Heartsteel",
+   "Titanic Hydra",
+   "Spirit Visage"
+  ],
+  "partA": 56.74,
+  "holders": 2,
+  "src": "creator"
+ },
+ {
+  "id": 69,
+  "champion": "Cassiopeia",
+  "core": [
+   "Overflow",
+   "Ominous Pact"
+  ],
+  "kind": "ap",
+  "cards": [
+   "Overflow",
+   "Ominous Pact",
+   "Take'em Down Down Down",
+   "Blue Barrier",
+   "Tripleshot"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Rod of Ages",
+   "Archangel's Staff",
+   "Spirit Visage",
+   "Rylai's Crystal Scepter",
+   "Liandry's Torment"
+  ],
+  "partA": 52.56,
+  "holders": 2,
+  "src": "creator"
+ },
+ {
+  "id": 110,
+  "champion": "Varus",
+  "core": [
+   "Third Times the Harm",
+   "Tickle Monster"
+  ],
+  "kind": "onhit",
+  "cards": [
+   "Third Times the Harm",
+   "Tickle Monster",
+   "Light 'Em Up!",
+   "Marksmage",
+   "Critical Rhythm",
+   "Transmute: Prismatic"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Blade of The Ruined King",
+   "Guinsoo's Rageblade",
+   "Wit's End",
+   "Runaan's Hurricane",
+   "Terminus"
+  ],
+  "partA": 47.01,
+  "holders": 9,
+  "src": "creator"
+ },
+ {
+  "id": 518,
+  "champion": "Neeko",
+  "core": [
+   "Wooglet's Witchcap",
+   "Warlock Juicebox"
+  ],
+  "link": "both ap",
+  "kind": "ap",
+  "cards": [
+   "Wooglet's Witchcap",
+   "Warlock Juicebox",
+   "Eureka",
+   "Escape Plan",
+   "Skilled Sniper",
+   "Ultimate Unstoppable"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Luden's Echo",
+   "Shadowflame",
+   "Void Staff",
+   "Morellonomicon",
+   "Liandry's Torment"
+  ],
+  "partA": 46,
+  "holders": 16,
+  "src": "heal"
+ },
+ {
+  "id": 81,
+  "champion": "Ezreal",
+  "core": [
+   "Bouncing Bees",
+   "One Hit Wonder"
+  ],
+  "kind": "ad",
+  "cards": [
+   "Bouncing Bees",
+   "One Hit Wonder",
+   "Thread the Needle",
+   "Back To Basics",
+   "بنتاكيل",
+   "HEAVY"
+  ],
+  "boots": "Ionian Boots of Lucidity",
+  "items": [
+   "Trinity Force",
+   "Manamune",
+   "Spear of Shojin",
+   "Serylda's Grudge",
+   "Blade of The Ruined King"
+  ],
+  "partA": 40.61,
+  "holders": 13,
+  "src": "creator"
+ },
+ {
+  "id": 98,
+  "champion": "Shen",
+  "core": [
+   "Courage of the Colossus",
+   "Echo Cast"
+  ],
+  "kind": "tank",
+  "cards": [
+   "Courage of the Colossus",
+   "Echo Cast",
+   "Steel Your Heart",
+   "Goliath",
+   "Slime Time",
+   "Porcupine"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Heartsteel",
+   "Unending Despair",
+   "Thornmail",
+   "Warmog's Armor",
+   "Sunfire Aegis"
+  ],
+  "partA": 38.01,
+  "holders": 8,
+  "src": "creator"
+ },
+ {
+  "id": 90,
+  "champion": "Malzahar",
+  "core": [
+   "BEES!!!",
+   "THRASH"
+  ],
+  "link": "both abilities",
+  "kind": "ap",
+  "cards": [
+   "BEES!!!",
+   "THRASH",
+   "بنتاكيل",
+   "Infernal Conduit",
+   "Warlock Juicebox",
+   "Phenomenal Evil"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Shadowflame",
+   "Rylai's Crystal Scepter",
+   "Rabadon's Deathcap"
+  ],
+  "partA": 27.42,
+  "holders": 101,
+  "src": "win"
+ },
+ {
+  "id": 25,
+  "champion": "Morgana",
+  "core": [
+   "Magic Missile",
+   "POWER"
+  ],
+  "link": "both abilities",
+  "kind": "ap",
+  "cards": [
+   "Magic Missile",
+   "POWER",
+   "بنتاكيل",
+   "Infernal Conduit",
+   "Spell Split",
+   "Skilled Sniper"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Zhonya's Hourglass",
+   "Rabadon's Deathcap",
+   "Shadowflame"
+  ],
+  "partA": 25.51,
+  "holders": 56,
+  "src": "strong"
+ },
+ {
+  "id": 75,
+  "champion": "Nasus",
+  "core": [
+   "Scoped Weapons",
+   "Lil' Extra Help"
+  ],
+  "kind": "tank",
+  "cards": [
+   "Scoped Weapons",
+   "Lil' Extra Help",
+   "Armored Impact",
+   "BONK!",
+   "Still Here",
+   "Fortified"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Spirit Visage",
+   "Thornmail",
+   "Frozen Heart",
+   "Trinity Force",
+   "Randuin's Omen"
+  ],
+  "partA": 23.22,
+  "holders": 12,
+  "src": "creator"
+ },
+ {
+  "id": 22,
+  "champion": "Ashe",
+  "core": [
+   "Typhoon",
+   "Skilled Sniper"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Typhoon",
+   "Skilled Sniper",
+   "HEAVY",
+   "Lil' Extra Help",
+   "Soul Siphon",
+   "Tank It Or Leave It"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Runaan's Hurricane",
+   "Infinity Edge",
+   "Yun Tal Wildarrows",
+   "Lord Dominik's Regards",
+   "Blade of The Ruined King"
+  ],
+  "partA": 23.02,
+  "holders": 11,
+  "src": "creator"
+ },
+ {
+  "id": 222,
+  "champion": "Jinx",
+  "core": [
+   "Infernal Soul",
+   "Jeweled Gauntlet"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Infernal Soul",
+   "Jeweled Gauntlet",
+   "Upgrade Infinity Edge",
+   "High Roller",
+   "Zealot"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Runaan's Hurricane",
+   "Yun Tal Wildarrows",
+   "Lord Dominik's Regards",
+   "The Collector"
+  ],
+  "partA": 22.93,
+  "holders": 5,
+  "src": "creator"
+ },
+ {
+  "id": 238,
+  "champion": "Zed",
+  "core": [
+   "Infinite Recursion",
+   "One Hit Wonder"
+  ],
+  "link": "both ability_haste",
+  "kind": "ad",
+  "cards": [
+   "Infinite Recursion",
+   "One Hit Wonder",
+   "Jeweled Gauntlet",
+   "Blunt Force",
+   "Goliath",
+   "Recursion"
+  ],
+  "boots": "Ionian Boots of Lucidity",
+  "items": [
+   "Hubris",
+   "Axiom Arc",
+   "The Collector",
+   "Voltaic Cyclosword",
+   "Serylda's Grudge"
+  ],
+  "partA": 21.6,
+  "holders": 18,
+  "src": "strong"
+ },
+ {
+  "id": 31,
+  "champion": "Cho'Gath",
+  "core": [
+   "Eureka",
+   "Archmage"
+  ],
+  "kind": "ap",
+  "cards": [
+   "Eureka",
+   "Archmage",
+   "Pursuit of Power",
+   "Pursuit of Haste"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Riftmaker",
+   "Heartsteel",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Stormsurge"
+  ],
+  "partA": 19.81,
+  "holders": 3,
+  "src": "creator"
+ },
+ {
+  "id": 202,
+  "champion": "Jhin",
+  "core": [
+   "Soul Siphon",
+   "Bouncing Bees"
+  ],
+  "link": "both basic_attacks",
+  "kind": "crit",
+  "cards": [
+   "Soul Siphon",
+   "Bouncing Bees",
+   "Tripleshot",
+   "بنتاكيل",
+   "The Boom and the Bass",
+   "HEAVY"
+  ],
+  "boots": "Boots of Swiftness",
+  "items": [
+   "Infinity Edge",
+   "The Collector",
+   "Lord Dominik's Regards",
+   "Rapid Firecannon",
+   "Bloodthirster"
+  ],
+  "partA": 19.65,
+  "holders": 47,
+  "src": "strong"
+ },
+ {
+  "id": 145,
+  "champion": "Kai'Sa",
+  "core": [
+   "Tap Dancer",
+   "Get Excited!"
+  ],
+  "kind": "onhit",
+  "cards": [
+   "Tap Dancer",
+   "Get Excited!",
+   "Arcane Axiom",
+   "ADAPt",
+   "Erosion",
+   "Warlock Juicebox"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Nashor's Tooth",
+   "Guinsoo's Rageblade",
+   "Kraken Slayer",
+   "Blade of The Ruined King",
+   "Statikk Shiv"
+  ],
+  "partA": 19.46,
+  "holders": 12,
+  "src": "creator"
+ },
+ {
+  "id": 902,
+  "champion": "Milio",
+  "core": [
+   "Slap Around",
+   "Protein Shake"
+  ],
+  "kind": "ap",
+  "cards": [
+   "Slap Around",
+   "Protein Shake",
+   "Transmute: Prismatic"
+  ],
+  "boots": "Ionian Boots of Lucidity",
+  "items": [
+   "Luden's Echo",
+   "Moonstone Renewer",
+   "Diadem of Songs",
+   "Shadowflame",
+   "Blackfire Torch"
+  ],
+  "partA": 18.07,
+  "holders": 4,
+  "src": "creator"
+ },
+ {
+  "id": 67,
+  "champion": "Vayne",
+  "core": [
+   "Tap Dancer",
+   "Homeguard"
+  ],
+  "kind": "onhit",
+  "cards": [
+   "Tap Dancer",
+   "Homeguard",
+   "Weapon of Destiny",
+   "Shadow Runner",
+   "Final Form",
+   "Blunt Force"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Blade of The Ruined King",
+   "Kraken Slayer",
+   "Guinsoo's Rageblade",
+   "Terminus",
+   "Wit's End"
+  ],
+  "partA": 17.84,
+  "holders": 12,
+  "src": "creator"
+ },
+ {
+  "id": 15,
+  "champion": "Sivir",
+  "core": [
+   "Spell Split",
+   "Pursuit of Power"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Spell Split",
+   "Pursuit of Power",
+   "Critical Rhythm",
+   "Goredrink",
+   "Lil' Extra Help",
+   "Scopier Weapons"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Yun Tal Wildarrows",
+   "Navori Flickerblade",
+   "The Collector",
+   "Lord Dominik's Regards"
+  ],
+  "partA": 15,
+  "holders": 22,
+  "src": "creator"
+ },
+ {
+  "id": 876,
+  "champion": "Lillia",
+  "core": [
+   "Ethereal Weapon",
+   "Mystic Punch"
+  ],
+  "kind": "ap",
+  "cards": [
+   "Ethereal Weapon",
+   "Mystic Punch",
+   "BEES!!!",
+   "Phenomenal Evil",
+   "With Haste",
+   "Goredrink"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Rabadon's Deathcap",
+   "Rylai's Crystal Scepter",
+   "Riftmaker"
+  ],
+  "partA": 14.1,
+  "holders": 21,
+  "src": "creator"
+ },
+ {
+  "id": 5,
+  "champion": "Xin Zhao",
+  "core": [
+   "Tickle Monster",
+   "Still Here"
+  ],
+  "kind": "onhit",
+  "cards": [
+   "Tickle Monster",
+   "Still Here",
+   "Ethereal Weapon",
+   "Deft",
+   "Mystic Punch",
+   "Back To Basics"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Dusk and Dawn",
+   "Statikk Shiv",
+   "Blade of The Ruined King",
+   "Spirit Visage",
+   "Nashor's Tooth"
+  ],
+  "partA": 13.63,
+  "holders": 17,
+  "src": "creator"
+ },
+ {
+  "id": 143,
+  "champion": "Zyra",
+  "core": [
+   "Infernal Conduit",
+   "Infinite Recursion"
+  ],
+  "link": "both ability_haste",
+  "kind": "ap",
+  "cards": [
+   "Infernal Conduit",
+   "Infinite Recursion",
+   "Twin Fire",
+   "Minionmancer",
+   "Witchful Thinking",
+   "Thread the Needle"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Liandry's Torment",
+   "Blackfire Torch",
+   "Rylai's Crystal Scepter",
+   "Rabadon's Deathcap",
+   "Shadowflame"
+  ],
+  "partA": 12.85,
+  "holders": 43,
+  "src": "strong"
+ },
+ {
+  "id": 21,
+  "champion": "Miss Fortune",
+  "core": [
+   "Erosion",
+   "Zealot"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Erosion",
+   "Zealot",
+   "BEES!!!",
+   "Still Here",
+   "Lil' Extra Help",
+   "The Boom and the Bass"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Axiom Arc",
+   "Lord Dominik's Regards",
+   "The Collector",
+   "Bloodthirster"
+  ],
+  "partA": 12.65,
+  "holders": 16,
+  "src": "creator"
+ },
+ {
+  "id": 51,
+  "champion": "Caitlyn",
+  "core": [
+   "Jeweled Gauntlet",
+   "Big Shot"
+  ],
+  "link": "both crit_chance",
+  "kind": "crit",
+  "cards": [
+   "Jeweled Gauntlet",
+   "Big Shot",
+   "Jeweled Bracelet",
+   "Deft",
+   "Soul Siphon",
+   "Scopier Weapons"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Lord Dominik's Regards",
+   "The Collector",
+   "Axiom Arc",
+   "Rapid Firecannon"
+  ],
+  "partA": 12.27,
+  "holders": 71,
+  "src": "strong"
+ },
+ {
+  "id": 203,
+  "champion": "Kindred",
+  "core": [
+   "Dual Wield",
+   "Critical Rhythm"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Dual Wield",
+   "Critical Rhythm",
+   "Soul Siphon",
+   "Scopier Weapons",
+   "Deft",
+   "Flow of Spirit"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Blade of The Ruined King",
+   "The Collector",
+   "Runaan's Hurricane",
+   "Lord Dominik's Regards"
+  ],
+  "partA": 12.14,
+  "holders": 86,
+  "src": "creator"
+ },
+ {
+  "id": 1,
+  "champion": "Annie",
+  "core": [
+   "Jeweled Gauntlet",
+   "Twin Fire"
+  ],
+  "link": "both crit_chance",
+  "kind": "ap",
+  "cards": [
+   "Jeweled Gauntlet",
+   "Twin Fire",
+   "Eureka",
+   "From Beginning To End",
+   "Witchful Thinking",
+   "Phenomenal Evil"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Malignance",
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Stormsurge",
+   "Liandry's Torment"
+  ],
+  "partA": 11.76,
+  "holders": 54,
+  "src": "strong"
+ },
+ {
+  "id": 29,
+  "champion": "Twitch",
+  "core": [
+   "It's Go Time",
+   "Heavy Is The Crown"
+  ],
+  "kind": "crit",
+  "cards": [
+   "It's Go Time",
+   "Heavy Is The Crown",
+   "بنتاكيل",
+   "THRASH",
+   "Dual Wield",
+   "Soul Siphon"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Runaan's Hurricane",
+   "Lord Dominik's Regards",
+   "The Collector",
+   "Blade of The Ruined King"
+  ],
+  "partA": 11.27,
+  "holders": 8,
+  "src": "creator"
+ },
+ {
+  "id": 79,
+  "champion": "Gragas",
+  "core": [
+   "Jeweled Gauntlet",
+   "Marksmage"
+  ],
+  "link": "both ap",
+  "kind": "ap",
+  "cards": [
+   "Jeweled Gauntlet",
+   "Marksmage",
+   "The Boom and the Bass",
+   "Transmute: Prismatic",
+   "ADAPt",
+   "Upgrade Stormsurge"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Lich Bane",
+   "Luden's Echo",
+   "Stormsurge"
+  ],
+  "partA": 10.79,
+  "holders": 28,
+  "src": "strong"
+ },
+ {
+  "id": 40,
+  "champion": "Janna",
+  "core": [
+   "Slap Around",
+   "Infinite Recursion"
+  ],
+  "kind": "ap",
+  "cards": [
+   "Slap Around",
+   "Infinite Recursion",
+   "Shrink Engine",
+   "Big Brain",
+   "HEAVY",
+   "Transmute: Chaos"
+  ],
+  "boots": "Ionian Boots of Lucidity",
+  "items": [
+   "Imperial Mandate",
+   "Shadowflame",
+   "Luden's Echo",
+   "Moonstone Renewer",
+   "Rabadon's Deathcap"
+  ],
+  "partA": 10.23,
+  "holders": 12,
+  "src": "creator"
+ },
+ {
+  "id": 904,
+  "champion": "Zaahen",
+  "core": [
+   "Goredrink",
+   "Triggered Inferno"
+  ],
+  "kind": "ad",
+  "cards": [
+   "Goredrink",
+   "Triggered Inferno",
+   "Sap Magic",
+   "Upgrade Death's Dance",
+   "The Boom and the Bass",
+   "Final Form"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Sundered Sky",
+   "Death's Dance",
+   "Spear of Shojin",
+   "Spirit Visage",
+   "Trinity Force"
+  ],
+  "partA": 9.76,
+  "holders": 17,
+  "src": "creator"
+ },
+ {
+  "id": 223,
+  "champion": "Tahm Kench",
+  "core": [
+   "Heavy Hitter",
+   "Spin Me Right Round"
+  ],
+  "kind": "tankap",
+  "cards": [
+   "Heavy Hitter",
+   "Spin Me Right Round",
+   "Goliath",
+   "Ethereal Weapon",
+   "Tank Engine",
+   "بنتاكيل"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Heartsteel",
+   "Spirit Visage",
+   "Warmog's Armor",
+   "Thornmail",
+   "Riftmaker"
+  ],
+  "partA": 7.81,
+  "holders": 6,
+  "src": "creator"
+ },
+ {
+  "id": 101,
+  "champion": "Xerath",
+  "core": [
+   "Eureka",
+   "One Hit Wonder"
+  ],
+  "link": "both ability_haste",
+  "kind": "ap",
+  "cards": [
+   "Eureka",
+   "One Hit Wonder",
+   "بنتاكيل",
+   "HEAVY",
+   "Witchful Thinking",
+   "ADAPt"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Shadowflame",
+   "Luden's Echo",
+   "Rabadon's Deathcap",
+   "Void Staff",
+   "Horizon Focus"
+  ],
+  "partA": 6.71,
+  "holders": 54,
+  "src": "strong"
+ },
+ {
+  "id": 147,
+  "champion": "Seraphine",
+  "core": [
+   "BEES!!!",
+   "CRIMSON COBALT"
+  ],
+  "link": "both abilities",
+  "kind": "ap",
+  "cards": [
+   "BEES!!!",
+   "CRIMSON COBALT",
+   "Magic Missile",
+   "Ravenous Bind",
+   "Archmage",
+   "ADAPt"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Rabadon's Deathcap",
+   "Liandry's Torment",
+   "Shadowflame",
+   "Luden's Echo",
+   "Rylai's Crystal Scepter"
+  ],
+  "partA": 6.14,
+  "holders": 48,
+  "src": "strong"
+ },
+ {
+  "id": 23,
+  "champion": "Tryndamere",
+  "core": [
+   "Scopier Weapons",
+   "Critical Rhythm"
+  ],
+  "link": "both basic_attacks",
+  "kind": "crit",
+  "cards": [
+   "Scopier Weapons",
+   "Critical Rhythm",
+   "بنتاكيل",
+   "Still Here",
+   "THRASH",
+   "Take'em Down Down Down"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Blade of The Ruined King",
+   "Phantom Dancer",
+   "Ravenous Hydra",
+   "Bloodthirster"
+  ],
+  "partA": 5.99,
+  "holders": 41,
+  "src": "strong"
+ },
+ {
+  "id": 235,
+  "champion": "Senna",
+  "core": [
+   "Vulnerability",
+   "BEES!!!"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Vulnerability",
+   "BEES!!!",
+   "escAPADe",
+   "بنتاكيل",
+   "HEAVY",
+   "CRIMSON COBALT"
+  ],
+  "boots": "Boots of Swiftness",
+  "items": [
+   "Infinity Edge",
+   "Statikk Shiv",
+   "Blade of The Ruined King",
+   "The Collector",
+   "Rapid Firecannon"
+  ],
+  "partA": 5.09,
+  "holders": 27,
+  "src": "creator"
+ },
+ {
+  "id": 104,
+  "champion": "Graves",
+  "core": [
+   "Jeweled Gauntlet",
+   "Jeweled Bracelet"
+  ],
+  "link": "both crit_chance",
+  "kind": "crit",
+  "cards": [
+   "Jeweled Gauntlet",
+   "Jeweled Bracelet",
+   "Upgrade Infinity Edge",
+   "Soul Siphon",
+   "Blunt Force",
+   "Transmute: Prismatic"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "The Collector",
+   "Infinity Edge",
+   "Bloodthirster",
+   "Lord Dominik's Regards",
+   "Axiom Arc"
+  ],
+  "partA": 5.01,
+  "holders": 60,
+  "src": "strong"
+ },
+ {
+  "id": 18,
+  "champion": "Tristana",
+  "core": [
+   "Firebrand",
+   "Light 'Em Up!"
+  ],
+  "link": "both basic_attacks",
+  "kind": "crit",
+  "cards": [
+   "Firebrand",
+   "Light 'Em Up!",
+   "Dual Wield",
+   "Lil' Extra Help",
+   "Soul Siphon",
+   "Tap Dancer"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Infinity Edge",
+   "Blade of The Ruined King",
+   "Yun Tal Wildarrows",
+   "Lord Dominik's Regards",
+   "Navori Flickerblade"
+  ],
+  "partA": 4.78,
+  "holders": 50,
+  "src": "strong"
+ },
+ {
+  "id": 161,
+  "champion": "Vel'Koz",
+  "core": [
+   "Skilled Sniper",
+   "Multishot"
+  ],
+  "link": "both abilities",
+  "kind": "ap",
+  "cards": [
+   "Skilled Sniper",
+   "Multishot",
+   "BEES!!!",
+   "Bread And Butter",
+   "Homeguard",
+   "Witchful Thinking"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Rabadon's Deathcap",
+   "Shadowflame",
+   "Luden's Echo",
+   "Void Staff",
+   "Liandry's Torment"
+  ],
+  "partA": 4.03,
+  "holders": 86,
+  "src": "strong"
+ },
+ {
+  "id": 236,
+  "champion": "Lucian",
+  "core": [
+   "Zealot",
+   "Purist - Caster"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Zealot",
+   "Purist - Caster",
+   "Jeweled Bracelet",
+   "Blunt Force"
+  ],
+  "boots": "Berserker's Greaves",
+  "items": [
+   "Essence Reaver",
+   "Infinity Edge",
+   "Axiom Arc",
+   "Fiendhunter Bolts",
+   "Experimental Hexplate"
+  ],
+  "partA": 3.95,
+  "holders": 3,
+  "src": "creator"
+ },
+ {
+  "id": 805,
+  "champion": "Locke",
+  "core": [
+   "Take'em Down Down Down",
+   "Upgrade Stormsurge"
+  ],
+  "link": "both ap",
+  "kind": "ap",
+  "cards": [
+   "Take'em Down Down Down",
+   "Upgrade Stormsurge",
+   "بنتاكيل",
+   "Ethereal Weapon",
+   "Warlock Juicebox",
+   "The Boom and the Bass"
+  ],
+  "boots": "Sorcerer's Shoes",
+  "items": [
+   "Stormsurge",
+   "Lich Bane",
+   "Shadowflame",
+   "Rabadon's Deathcap",
+   "Void Staff"
+  ],
+  "partA": 1.1,
+  "holders": 35,
+  "src": "strong"
+ },
+ {
+  "id": 107,
+  "champion": "Rengar",
+  "core": [
+   "Forged By The Master",
+   "Upgrade Ravenous Hydra"
+  ],
+  "kind": "crit",
+  "cards": [
+   "Forged By The Master",
+   "Upgrade Ravenous Hydra",
+   "Weapon of Destiny"
+  ],
+  "boots": "Mercury's Treads",
+  "items": [
+   "Ravenous Hydra",
+   "Infinity Edge",
+   "Mortal Reminder",
+   "Voltaic Cyclosword",
+   "Edge of Night"
+  ],
+  "partA": 0.14,
+  "holders": 1,
+  "src": "creator"
+ }
+]
