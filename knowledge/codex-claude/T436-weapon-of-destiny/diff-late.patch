@@ -1,0 +1,84 @@
+diff --git a/src/app/buyOrder.ts b/src/app/buyOrder.ts
+index 1364f1c..114250e 100644
+--- a/src/app/buyOrder.ts
++++ b/src/app/buyOrder.ts
+@@ -28,9 +28,12 @@ const givesMana = (n: string) => ((ITEM_TAGS[n] ?? ITEM_TAGS[ITEM_BASE[n] ?? n])
+  *  card held (what was measured, and the first legendary is still to buy); the owner's stacking items keep their first place (Codex review). */
+ export const WEAPON_OF_DESTINY = 3081;
+ export const DESTINY_FIRST: readonly string[] = ["Lord Dominik's Regards", 'Blade of The Ruined King', 'Endless Hunger', 'Hubris'];
++/** Taken as the 2nd or 3rd card (owner 2026-12-09: the first item is already bought, change the 2nd): as the 2nd item these gained most
++ *  with it on all three halves. Runaan's bolts hit up to 3 champions, so more deaths count for the weapon. */
++export const DESTINY_SECOND: readonly string[] = ["Runaan's Hurricane", 'Infinity Edge'];
+ 
+ /** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
+- *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. Boots keep their places; every other item keeps its relative order; the item set never changes. */
++ *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. With Weapon of Destiny as the 2nd or 3rd card, a DESTINY_SECOND item then takes the 2nd place. Boots keep their places; every other item keeps its relative order; the item set never changes. */
+ export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = []): string[] {
+   const slots = items.map((n, i) => i).filter((i) => !BOOTS.test(items[i]));
+   const core = slots.map((i) => items[i]);
+@@ -43,8 +46,12 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
+     if (ap > ad && !givesMana(core[0])) move = core.findIndex(givesMana);
+   }
+   const out = [...items];
+-  if (move <= 0) return out;
+-  const order = [core[move], ...core.slice(0, move), ...core.slice(move + 1)];
++  const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
++  // Weapon of Destiny as the 2nd or 3rd card: the first item stays; the first DESTINY_SECOND item shown after it moves to the 2nd place.
++  if (held[1] === WEAPON_OF_DESTINY || held[2] === WEAPON_OF_DESTINY) {
++    const second = DESTINY_SECOND.map((n) => order.indexOf(n)).find((i) => i >= 1) ?? -1;
++    if (second > 1) order.splice(1, 0, ...order.splice(second, 1));
++  }
+   slots.forEach((i, k) => { out[i] = order[k]; });
+   return out;
+ }
+diff --git a/src/renderer/overlay.ts b/src/renderer/overlay.ts
+index a69d942..83e7a72 100644
+--- a/src/renderer/overlay.ts
++++ b/src/renderer/overlay.ts
+@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
+ import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
+ import { destinyOptions } from './destinyOptions.js';
+ import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+-import { buyOrder } from '../app/buyOrder.js';
++import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
+ import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
+ import { familyNote } from '../app/augmentFamilies.js';
+ import { keyedTo, readFor } from './championKeyed.js';
+@@ -1166,8 +1166,13 @@ function partnersSection(): HTMLElement | null {
+ /** The main page (T036, the owner: «its the main page»): his state in one line, the engine's next item and its reason, the rest of the plan;
+  * then the optional parts (cards on offer, items typed in without a match) and how it is computed, folded. */
+ /** Owner 2026-11-27: the build page leads with the tree's items for the line his picks point to; the engine's build folds under it. */
+-/** T436 (Codex review 2): the Weapon of Destiny order only while its weapon is still to buy: no weapon named, no legendary held. */
+-const destinyHeld = (h: number[]) => (destinyItem === undefined && destinyOptions(data?.live?.items ?? owned, data?.items ?? []).length === 1 ? h : []);
++/** T436 (Codex review 2): the Weapon of Destiny order only while the item it moves is still to buy. As the first card: no weapon named and no
++ *  legendary held. As the 2nd or 3rd card (the 2nd item moves): at most one legendary held. */
++const destinyHeld = (h: number[]) => {
++  const bought = destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName);
++  // Codex review 4: the late rule stays off when the item it would move is already bought.
++  return (h[0] === WEAPON_OF_DESTINY ? destinyItem === undefined && bought.length === 0 : bought.length <= 1 && !bought.some((n) => n !== undefined && DESTINY_SECOND.includes(n))) ? h : [];
++};
+ function treeBuildSection(): HTMLElement | null {
+   const d = data!;
+   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
+diff --git a/tests/app/buyOrder.test.ts b/tests/app/buyOrder.test.ts
+index d834d9c..6470645 100644
+--- a/tests/app/buyOrder.test.ts
++++ b/tests/app/buyOrder.test.ts
+@@ -68,4 +68,15 @@ describe('Weapon of Destiny first item (T436, 2026-12-09)', () => {
+     expect(buyOrder(line, 11, [9999, 3081])).toEqual(buyOrder(line, 11));
+     expect(buyOrder(['Infinity Edge', "Lord Dominik's Regards", 'Heartsteel'], 11, [3081])).toEqual(['Heartsteel', 'Infinity Edge', "Lord Dominik's Regards"]);
+   });
+-});
+\ No newline at end of file
++});
++describe('Weapon of Destiny as the 2nd or 3rd card (T436, 2026-12-09)', () => {
++  const line = ["Berserker's Greaves", 'Kraken Slayer', 'The Collector', 'Infinity Edge', "Runaan's Hurricane"];
++  it('the first item stays; Runaan\'s Hurricane, else Infinity Edge, takes the 2nd place', () => {
++    expect(buyOrder(line, 222, [9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', "Runaan's Hurricane", 'The Collector', 'Infinity Edge']);
++    expect(buyOrder(line.slice(0, 4), 222, [9998, 9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', 'Infinity Edge', 'The Collector']);
++  });
++  it('as the first card, or not held, this rule does nothing; an item already 2nd stays', () => {
++    expect(buyOrder(line, 222, [9999])).toEqual(line);
++    expect(buyOrder(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge'], 222, [9999, 3081])).toEqual(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge']);
++  });
++});

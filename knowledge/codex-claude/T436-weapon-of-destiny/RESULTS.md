@@ -21,3 +21,16 @@ halves agree on (LDR 9.4/9.4/9.2, BotRK 7.3/10.7/6.0, Endless Hunger 5.0/7.8/5.4
 Change (isolated copy, diff.patch): buyOrder moves the first of LDR, BotRK, Endless Hunger, Hubris to the first item place when Weapon of
 Destiny is the FIRST card and no stacking item is shown; overlay only while no legendary is held and no weapon is named. Order only, item set
 unchanged. tsc and tests pass (1,620). Codex: review 1 Fix, review 2 Fix, review 3 Pass (P3 comment fixed).
+
+## Taken as 2nd or 3rd card (owner 2026-12-09: keep the first item, change the 2nd or 3rd)
+Declared: wod3.mjs LATE=1, SLOT=1 (second finished item; players' items list order as the proxy) and SLOT=2. Found on even ids;
+an item passes if its gain is above the weighted mean gain of all items in that half on part a AND part b.
+Result (gain / weighted mean of all items, even | a | b; "-" = under 300 players in that half):
+- 2nd item: Runaan's Hurricane 5.9/2.3 | 9.1/3.0 | 7.1/-0.1 PASS. Infinity Edge 4.4/2.3 | 5.5/3.0 | 1.0/-0.1 PASS (weak).
+  Hubris, Axiom Arc, Guinsoo's, Manamune, Archangel's: under 300 on a or b, not confirmed.
+- 3rd item: Infinity Edge 7.4/3.3 | 3.6/2.4 | 2.5/1.7 PASS (weak). Lord Dominik's 6.0/3.3 | 6.9/2.4 | 1.7/1.7 FAIL (not above). Stormsurge FAIL.
+Reading: Runaan's bolts damage up to 3 champions, so more deaths count as "damaged in the last 3 s" and the weapon grows faster.
+Rule: Weapon of Destiny as the 2nd or 3rd card -> the first item stays; Runaan's Hurricane, else Infinity Edge, moves to the 2nd item place
+when the shown line has it.
+Part 2 change (isolated copy, diff-late.patch): rule above in buyOrder; F7 gate: at most one legendary held and it is not Runaan's or IE.
+tsc and tests pass (1,622). Codex review 4 Fix (bought item could move), review 5 Pass.

@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
-import { buyOrder } from '../app/buyOrder.js';
+import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
@@ -1166,8 +1166,13 @@ function partnersSection(): HTMLElement | null {
 /** The main page (T036, the owner: «its the main page»): his state in one line, the engine's next item and its reason, the rest of the plan;
  * then the optional parts (cards on offer, items typed in without a match) and how it is computed, folded. */
 /** Owner 2026-11-27: the build page leads with the tree's items for the line his picks point to; the engine's build folds under it. */
-/** T436 (Codex review 2): the Weapon of Destiny order only while its weapon is still to buy: no weapon named, no legendary held. */
-const destinyHeld = (h: number[]) => (destinyItem === undefined && destinyOptions(data?.live?.items ?? owned, data?.items ?? []).length === 1 ? h : []);
+/** T436 (Codex review 2): the Weapon of Destiny order only while the item it moves is still to buy. As the first card: no weapon named and no
+ *  legendary held. As the 2nd or 3rd card (the 2nd item moves): at most one legendary held. */
+const destinyHeld = (h: number[]) => {
+  const bought = destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName);
+  // Codex review 4: the late rule stays off when the item it would move is already bought.
+  return (h[0] === WEAPON_OF_DESTINY ? destinyItem === undefined && bought.length === 0 : bought.length <= 1 && !bought.some((n) => n !== undefined && DESTINY_SECOND.includes(n))) ? h : [];
+};
 function treeBuildSection(): HTMLElement | null {
   const d = data!;
   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);

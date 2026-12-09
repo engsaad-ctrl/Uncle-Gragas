@@ -69,3 +69,14 @@ describe('Weapon of Destiny first item (T436, 2026-12-09)', () => {
     expect(buyOrder(['Infinity Edge', "Lord Dominik's Regards", 'Heartsteel'], 11, [3081])).toEqual(['Heartsteel', 'Infinity Edge', "Lord Dominik's Regards"]);
   });
 });
+describe('Weapon of Destiny as the 2nd or 3rd card (T436, 2026-12-09)', () => {
+  const line = ["Berserker's Greaves", 'Kraken Slayer', 'The Collector', 'Infinity Edge', "Runaan's Hurricane"];
+  it('the first item stays; Runaan\'s Hurricane, else Infinity Edge, takes the 2nd place', () => {
+    expect(buyOrder(line, 222, [9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', "Runaan's Hurricane", 'The Collector', 'Infinity Edge']);
+    expect(buyOrder(line.slice(0, 4), 222, [9998, 9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', 'Infinity Edge', 'The Collector']);
+  });
+  it('as the first card, or not held, this rule does nothing; an item already 2nd stays', () => {
+    expect(buyOrder(line, 222, [9999])).toEqual(line);
+    expect(buyOrder(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge'], 222, [9999, 3081])).toEqual(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge']);
+  });
+});

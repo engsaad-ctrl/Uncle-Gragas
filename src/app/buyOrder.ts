@@ -28,9 +28,12 @@ const givesMana = (n: string) => ((ITEM_TAGS[n] ?? ITEM_TAGS[ITEM_BASE[n] ?? n])
  *  card held (what was measured, and the first legendary is still to buy); the owner's stacking items keep their first place (Codex review). */
 export const WEAPON_OF_DESTINY = 3081;
 export const DESTINY_FIRST: readonly string[] = ["Lord Dominik's Regards", 'Blade of The Ruined King', 'Endless Hunger', 'Hubris'];
+/** Taken as the 2nd or 3rd card (owner 2026-12-09: the first item is already bought, change the 2nd): as the 2nd item these gained most
+ *  with it on all three halves. Runaan's bolts hit up to 3 champions, so more deaths count for the weapon. */
+export const DESTINY_SECOND: readonly string[] = ["Runaan's Hurricane", 'Infinity Edge'];
 
 /** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
- *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. Boots keep their places; every other item keeps its relative order; the item set never changes. */
+ *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. With Weapon of Destiny as the 2nd or 3rd card, a DESTINY_SECOND item then takes the 2nd place. Boots keep their places; every other item keeps its relative order; the item set never changes. */
 export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = []): string[] {
   const slots = items.map((n, i) => i).filter((i) => !BOOTS.test(items[i]));
   const core = slots.map((i) => items[i]);
@@ -43,8 +46,12 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
     if (ap > ad && !givesMana(core[0])) move = core.findIndex(givesMana);
   }
   const out = [...items];
-  if (move <= 0) return out;
-  const order = [core[move], ...core.slice(0, move), ...core.slice(move + 1)];
+  const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
+  // Weapon of Destiny as the 2nd or 3rd card: the first item stays; the first DESTINY_SECOND item shown after it moves to the 2nd place.
+  if (held[1] === WEAPON_OF_DESTINY || held[2] === WEAPON_OF_DESTINY) {
+    const second = DESTINY_SECOND.map((n) => order.indexOf(n)).find((i) => i >= 1) ?? -1;
+    if (second > 1) order.splice(1, 0, ...order.splice(second, 1));
+  }
   slots.forEach((i, k) => { out[i] = order[k]; });
   return out;
 }
