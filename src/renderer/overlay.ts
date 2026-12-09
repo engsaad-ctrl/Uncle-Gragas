@@ -846,7 +846,7 @@ function renderOfferSection(): HTMLElement {
     const held = [...picked];
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
     const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularOther(tree, held, line) : undefined;
-    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(line.items, d.champion?.id).join(' › ')}`));
+    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(line.items, d.champion?.id, destinyHeld(held)).join(' › ')}`));
     // T420 (Codex review P2): the win-point gap only when the shown line is the measured strongest one
     if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name}${strongShown(tree, held) ? ` (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة)` : ''}.`));
     if (cards.length) {
@@ -1166,6 +1166,8 @@ function partnersSection(): HTMLElement | null {
 /** The main page (T036, the owner: «its the main page»): his state in one line, the engine's next item and its reason, the rest of the plan;
  * then the optional parts (cards on offer, items typed in without a match) and how it is computed, folded. */
 /** Owner 2026-11-27: the build page leads with the tree's items for the line his picks point to; the engine's build folds under it. */
+/** T436 (Codex review 2): the Weapon of Destiny order only while its weapon is still to buy: no weapon named, no legendary held. */
+const destinyHeld = (h: number[]) => (destinyItem === undefined && destinyOptions(data?.live?.items ?? owned, data?.items ?? []).length === 1 ? h : []);
 function treeBuildSection(): HTMLElement | null {
   const d = data!;
   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
@@ -1177,7 +1179,7 @@ function treeBuildSection(): HTMLElement | null {
   const { items, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] });
   const row = el('div', 'ov-tree-items');
   // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
-  row.append(...buyOrder(items, d.champion?.id).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  row.append(...buyOrder(items, d.champion?.id, destinyHeld([...picked])).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const notes = swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`));
   // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one. T349: when the line most players build
   // differs from the strong one, it takes this slot under «ما يبنيه أغلب اللاعبين»; else the old alternative stays.
@@ -1185,7 +1187,7 @@ function treeBuildSection(): HTMLElement | null {
   const usePopular = !!popular;
   const alt = usePopular ? popular : altLine(tree, [...picked]);
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
-  if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items, d.champion?.id).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items, d.champion?.id, destinyHeld([...picked])).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
   return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }

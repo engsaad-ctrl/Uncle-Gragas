@@ -23,13 +23,20 @@ export const stackingFirst = (core: readonly string[]): number => {
 const BOOTS = /Boots|Greaves|Treads|Steelcaps|Shoes|Swiftness|Lucidity|Symbiotic|Synchronized|Gunmetal|Crimson|Spellslinger|Armored Advance|Chainlaced|Forever Forward/;
 const givesMana = (n: string) => ((ITEM_TAGS[n] ?? ITEM_TAGS[ITEM_BASE[n] ?? n])?.mana ?? 0) > 0;
 
-/** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, for a mana mage whose line leans to ability
- *  power, the first item that gives mana. Boots keep their places; every other item keeps its relative order; the item set never changes. */
-export function buyOrder(items: readonly string[], champion?: number): string[] {
+/** T436 (owner 2026-12-09): Weapon of Destiny (3081) turns the first legendary into the weapon. As the first item, these gained most
+ *  with it on all three game halves (knowledge/codex-claude/T436-weapon-of-destiny/RESULTS.md), in this priority. Only when it is the FIRST
+ *  card held (what was measured, and the first legendary is still to buy); the owner's stacking items keep their first place (Codex review). */
+export const WEAPON_OF_DESTINY = 3081;
+export const DESTINY_FIRST: readonly string[] = ["Lord Dominik's Regards", 'Blade of The Ruined King', 'Endless Hunger', 'Hubris'];
+
+/** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
+ *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. Boots keep their places; every other item keeps its relative order; the item set never changes. */
+export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = []): string[] {
   const slots = items.map((n, i) => i).filter((i) => !BOOTS.test(items[i]));
   const core = slots.map((i) => items[i]);
   if (!core.length) return [...items];
   let move = stackingFirst(core);
+  if (move < 0 && held[0] === WEAPON_OF_DESTINY) move = DESTINY_FIRST.map((n) => core.indexOf(n)).find((i) => i >= 0) ?? -1;
   if (move < 0 && champion !== undefined && MANA_MAGES.has(champion)) {
     const kinds = core.map((n) => ITEM_KIND[n]);
     const ap = kinds.filter((k) => k === 'ap' || k === 'both').length, ad = kinds.filter((k) => k === 'ad' || k === 'both').length;

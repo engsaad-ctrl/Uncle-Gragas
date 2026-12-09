@@ -57,3 +57,15 @@ describe('the owner\'s buy order on the shown items (T429, 2026-12-07)', () => {
     expect(buyOrder(['Ionian Boots of Lucidity', 'Moonstone Renewer', 'Diadem of Songs'], 37)).toEqual(['Ionian Boots of Lucidity', 'Diadem of Songs', 'Moonstone Renewer']);
   });
 });
+
+describe('Weapon of Destiny first item (T436, 2026-12-09)', () => {
+  const line = ["Berserker's Greaves", 'Infinity Edge', 'The Collector', 'Blade of The Ruined King', "Lord Dominik's Regards"];
+  it('as the first card, the best-measured item goes first; boots and the item set stay', () => {
+    expect(buyOrder(line, 11, [3081])).toEqual(["Berserker's Greaves", "Lord Dominik's Regards", 'Infinity Edge', 'The Collector', 'Blade of The Ruined King']);
+    expect(buyOrder(['Infinity Edge', 'Blade of The Ruined King'], 11, [3081, 9999])).toEqual(['Blade of The Ruined King', 'Infinity Edge']);
+  });
+  it('taken later, without it, or with a stacking item, the old order stands', () => {
+    expect(buyOrder(line, 11, [9999, 3081])).toEqual(buyOrder(line, 11));
+    expect(buyOrder(['Infinity Edge', "Lord Dominik's Regards", 'Heartsteel'], 11, [3081])).toEqual(['Heartsteel', 'Infinity Edge', "Lord Dominik's Regards"]);
+  });
+});

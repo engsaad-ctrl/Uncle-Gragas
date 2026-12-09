@@ -143,13 +143,13 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     const { items: shown, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] });
     const row = el('div', 'icons');
     // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
-    row.append(...buyOrder(shown, p.champion.id).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
+    row.append(...buyOrder(shown, p.champion.id, [...picked.keys()]).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
     // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, under the main one.
     // T349: the line most players build takes the second slot when it differs from the strong line; else the old alternative.
     const popular = popularOther(tree, [...picked.keys()], line), usePopular = !!popular; // T420: only when it really differs
     const alt = usePopular ? popular : altLine(tree, [...picked.keys()]);
     const altRow = el('div', 'icons');
-    if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }).items, p.champion.id).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
+    if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }).items, p.champion.id, [...picked.keys()]).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
     treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${line.name}`), el('p', 'hint', line.why), row, ...swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`)),
       ...(alt ? [el('h3', 'sub-title', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}` : `بلد بديل: ${alt.name}`), el('p', 'hint', alt.why), altRow] : []));
   }

@@ -96,10 +96,10 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const hints = targetHints(tree, champ, held, []);
     byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line ink-${routeInk(line.items)}"><i class="tv-bullet"></i>${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
       <div class="muted small">${strongShown(tree, held) ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : other ? `أغلب اللاعبين يبنون ${esc(other.name)}.` : popularLine(tree, held)?.name !== line.name ? 'يتبع بطاقاتك.' : hasStrength(tree) ? 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.' : 'ما يبنيه أغلب اللاعبين.'}</div>
-      <div class="tv-items">${buyOrder(built.items, champ).map((n) => { const src = itemIcon.get(n);
+      <div class="tv-items">${buyOrder(built.items, champ, held).map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
       ${built.swaps.length ? `<div class="muted small">${built.swaps.map((s) => esc(s.why)).join('<br>')}</div>` : ''}
-      ${other ? `<h3 class="tv-alt">ما يبنيه أغلب اللاعبين: ${esc(other.name)}</h3><div class="tv-items">${buyOrder(other.items, champ).map((n) => { const src = itemIcon.get(n);
+      ${other ? `<h3 class="tv-alt">ما يبنيه أغلب اللاعبين: ${esc(other.name)}</h3><div class="tv-items">${buyOrder(other.items, champ, held).map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>` : ''}
       ${hints.map((h) => `<div class="tv-target">زوج الهدف (${esc(h.line)}): ${h.state === 'aim' ? `${esc(nameOf(h.a))} ثم ${esc(nameOf(h.b))}` : `أكمل بـ ${esc(nameOf(h.missing[0]))}`}<br><span class="muted small">${esc(h.why)}</span></div>`).join('')}` : '';
     const pairs = championPairs(champ, held, []);
