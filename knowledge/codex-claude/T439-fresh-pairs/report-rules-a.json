@@ -1,0 +1,2094 @@
+{
+ "part": "a",
+ "candidates": 294,
+ "holders": 7760,
+ "cand": 5.68,
+ "candCi": [
+  4.57,
+  6.53
+ ],
+ "existing": 2.64,
+ "existingN": 128009,
+ "diff": 3.04,
+ "diffCi": [
+  1.94,
+  3.95
+ ],
+ "pass": true,
+ "withinChampion": 2.92,
+ "withinCi": [
+  1.8,
+  3.81
+ ],
+ "exclusive": 3.17,
+ "exclusiveCi": [
+  2.04,
+  4.12
+ ],
+ "oneCardHolders": 145608,
+ "vsOneCardWithin": 3.31,
+ "vsOneCardWithinCi": [
+  2.18,
+  4.28
+ ],
+ "per": [
+  {
+   "key": "9|3081,3150",
+   "pair": "Weapon of Destiny + Upgrade Stormsurge",
+   "c": 9,
+   "n": 12,
+   "win": 35.19
+  },
+  {
+   "key": "236|1092,3081",
+   "pair": "Vulnerability + Weapon of Destiny",
+   "c": 236,
+   "n": 15,
+   "win": 33.1
+  },
+  {
+   "key": "54|2076,3049",
+   "pair": "Stay Resolute + Armored Impact",
+   "c": 54,
+   "n": 22,
+   "win": 32.47
+  },
+  {
+   "key": "119|1007,3048",
+   "pair": "Blunt Force + Bouncing Bees",
+   "c": 119,
+   "n": 16,
+   "win": 28.65
+  },
+  {
+   "key": "28|1390,2132",
+   "pair": "Phenomenal Evil + Warlock Juicebox",
+   "c": 28,
+   "n": 11,
+   "win": 28.27
+  },
+  {
+   "key": "110|2132,3086",
+   "pair": "Warlock Juicebox + BEES!!!",
+   "c": 110,
+   "n": 26,
+   "win": 25.48
+  },
+  {
+   "key": "42|1048,3018",
+   "pair": "Jeweled Gauntlet + Big Shot",
+   "c": 42,
+   "n": 27,
+   "win": 25.45
+  },
+  {
+   "key": "901|1048,3078",
+   "pair": "Jeweled Gauntlet + The Boom and the Bass",
+   "c": 901,
+   "n": 33,
+   "win": 24.27
+  },
+  {
+   "key": "90|1028,3086",
+   "pair": "Erosion + BEES!!!",
+   "c": 90,
+   "n": 52,
+   "win": 23.07
+  },
+  {
+   "key": "23|2096,3131",
+   "pair": "Lil' Extra Help + Still Here",
+   "c": 23,
+   "n": 28,
+   "win": 22.2
+  },
+  {
+   "key": "74|1030,3150",
+   "pair": "Eureka + Upgrade Stormsurge",
+   "c": 74,
+   "n": 26,
+   "win": 21.72
+  },
+  {
+   "key": "5|2009,3116",
+   "pair": "Zealot + Take'em Down Down Down",
+   "c": 5,
+   "n": 19,
+   "win": 21.18
+  },
+  {
+   "key": "14|1353,3262",
+   "pair": "Tank Engine + Slime Time",
+   "c": 14,
+   "n": 17,
+   "win": 20.67
+  },
+  {
+   "key": "75|1058,2111",
+   "pair": "Mystic Punch + BONK!",
+   "c": 75,
+   "n": 16,
+   "win": 20.62
+  },
+  {
+   "key": "25|1030,1136",
+   "pair": "Eureka + Slap Around",
+   "c": 25,
+   "n": 39,
+   "win": 20.33
+  },
+  {
+   "key": "518|1048,1415",
+   "pair": "Jeweled Gauntlet + Twin Fire",
+   "c": 518,
+   "n": 17,
+   "win": 19.27
+  },
+  {
+   "key": "267|3039,3163",
+   "pair": "Salvation + Enchanting Butterflies",
+   "c": 267,
+   "n": 18,
+   "win": 18.77
+  },
+  {
+   "key": "38|3036,3051",
+   "pair": "Double Time + Blue Barrier",
+   "c": 38,
+   "n": 16,
+   "win": 18.73
+  },
+  {
+   "key": "711|1133,1415",
+   "pair": "Magic Missile + Twin Fire",
+   "c": 711,
+   "n": 17,
+   "win": 18.68
+  },
+  {
+   "key": "98|1333,1353",
+   "pair": "Escape Plan + Tank Engine",
+   "c": 98,
+   "n": 20,
+   "win": 18.65
+  },
+  {
+   "key": "117|1005,1420",
+   "pair": "Wee Woo Wee Woo + Sonata",
+   "c": 117,
+   "n": 27,
+   "win": 18.38
+  },
+  {
+   "key": "84|1156,3150",
+   "pair": "Wooglet's Witchcap + Upgrade Stormsurge",
+   "c": 84,
+   "n": 28,
+   "win": 18.33
+  },
+  {
+   "key": "99|1388,3060",
+   "pair": "Infinite Recursion + One Hit Wonder",
+   "c": 99,
+   "n": 17,
+   "win": 18.29
+  },
+  {
+   "key": "126|1068,3060",
+   "pair": "Recursion + One Hit Wonder",
+   "c": 126,
+   "n": 44,
+   "win": 18.19
+  },
+  {
+   "key": "32|1353,1401",
+   "pair": "Tank Engine + Growth Spurt",
+   "c": 32,
+   "n": 22,
+   "win": 18.18
+  },
+  {
+   "key": "35|1048,1390",
+   "pair": "Jeweled Gauntlet + Phenomenal Evil",
+   "c": 35,
+   "n": 18,
+   "win": 17.94
+  },
+  {
+   "key": "27|1390,3170",
+   "pair": "Phenomenal Evil + HEAVY",
+   "c": 27,
+   "n": 19,
+   "win": 17.93
+  },
+  {
+   "key": "15|1081,1225",
+   "pair": "Tap Dancer + Dual Wield",
+   "c": 15,
+   "n": 19,
+   "win": 17.52
+  },
+  {
+   "key": "119|1134,3131",
+   "pair": "Draw Your Sword + Still Here",
+   "c": 119,
+   "n": 12,
+   "win": 17.06
+  },
+  {
+   "key": "145|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 145,
+   "n": 35,
+   "win": 16.99
+  },
+  {
+   "key": "163|1030,3150",
+   "pair": "Eureka + Upgrade Stormsurge",
+   "c": 163,
+   "n": 31,
+   "win": 16.74
+  },
+  {
+   "key": "36|1353,1361",
+   "pair": "Tank Engine + Icathia's Fall",
+   "c": 36,
+   "n": 41,
+   "win": 16.35
+  },
+  {
+   "key": "101|1373,3060",
+   "pair": "Shrink Engine + One Hit Wonder",
+   "c": 101,
+   "n": 18,
+   "win": 16.12
+  },
+  {
+   "key": "268|1129,2132",
+   "pair": "Marksmage + Warlock Juicebox",
+   "c": 268,
+   "n": 21,
+   "win": 16.07
+  },
+  {
+   "key": "91|1007,1310",
+   "pair": "Blunt Force + Clown College",
+   "c": 91,
+   "n": 48,
+   "win": 15.95
+  },
+  {
+   "key": "107|1007,1310",
+   "pair": "Blunt Force + Clown College",
+   "c": 107,
+   "n": 35,
+   "win": 15.78
+  },
+  {
+   "key": "202|3078,3086",
+   "pair": "The Boom and the Bass + BEES!!!",
+   "c": 202,
+   "n": 17,
+   "win": 15.62
+  },
+  {
+   "key": "57|1319,1353",
+   "pair": "Upgrade Immolate + Tank Engine",
+   "c": 57,
+   "n": 22,
+   "win": 15.57
+  },
+  {
+   "key": "154|1353,3262",
+   "pair": "Tank Engine + Slime Time",
+   "c": 154,
+   "n": 23,
+   "win": 15.4
+  },
+  {
+   "key": "350|1420,3121",
+   "pair": "Sonata + Fruitify",
+   "c": 350,
+   "n": 16,
+   "win": 15.16
+  },
+  {
+   "key": "82|1001,1353",
+   "pair": "Titan's Resolve + Tank Engine",
+   "c": 82,
+   "n": 20,
+   "win": 15.12
+  },
+  {
+   "key": "78|1152,1353",
+   "pair": "Steel Your Heart + Tank Engine",
+   "c": 78,
+   "n": 22,
+   "win": 15.1
+  },
+  {
+   "key": "67|1225,3085",
+   "pair": "Dual Wield + Flow of Spirit",
+   "c": 67,
+   "n": 61,
+   "win": 14.63
+  },
+  {
+   "key": "12|1319,1353",
+   "pair": "Upgrade Immolate + Tank Engine",
+   "c": 12,
+   "n": 14,
+   "win": 14.2
+  },
+  {
+   "key": "26|1068,3060",
+   "pair": "Recursion + One Hit Wonder",
+   "c": 26,
+   "n": 52,
+   "win": 14.19
+  },
+  {
+   "key": "38|1056,1344",
+   "pair": "Mind to Matter + Final Form",
+   "c": 38,
+   "n": 19,
+   "win": 13.89
+  },
+  {
+   "key": "32|1045,2077",
+   "pair": "Infernal Conduit + Ravenous Bind",
+   "c": 32,
+   "n": 9,
+   "win": 13.86
+  },
+  {
+   "key": "89|3049,3129",
+   "pair": "Armored Impact + Sap Magic",
+   "c": 89,
+   "n": 50,
+   "win": 13.52
+  },
+  {
+   "key": "18|1225,3131",
+   "pair": "Dual Wield + Still Here",
+   "c": 18,
+   "n": 69,
+   "win": 13.51
+  },
+  {
+   "key": "350|3025,3163",
+   "pair": "Sound Barrier + Enchanting Butterflies",
+   "c": 350,
+   "n": 47,
+   "win": 13.39
+  },
+  {
+   "key": "104|1077,1134",
+   "pair": "Soul Siphon + Draw Your Sword",
+   "c": 104,
+   "n": 87,
+   "win": 13.27
+  },
+  {
+   "key": "99|3086,3172",
+   "pair": "BEES!!! + THRASH",
+   "c": 99,
+   "n": 30,
+   "win": 13.27
+  },
+  {
+   "key": "44|1067,3049",
+   "pair": "Rejuvenation + Armored Impact",
+   "c": 44,
+   "n": 20,
+   "win": 13.23
+  },
+  {
+   "key": "15|1077,2009",
+   "pair": "Soul Siphon + Zealot",
+   "c": 15,
+   "n": 36,
+   "win": 13.21
+  },
+  {
+   "key": "893|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 893,
+   "n": 22,
+   "win": 13.17
+  },
+  {
+   "key": "429|1081,3131",
+   "pair": "Tap Dancer + Still Here",
+   "c": 429,
+   "n": 36,
+   "win": 13.14
+  },
+  {
+   "key": "4|2062,3086",
+   "pair": "Echo Cast + BEES!!!",
+   "c": 4,
+   "n": 43,
+   "win": 13.11
+  },
+  {
+   "key": "910|1098,1388",
+   "pair": "With Haste + Infinite Recursion",
+   "c": 910,
+   "n": 22,
+   "win": 13.07
+  },
+  {
+   "key": "36|1015,1060",
+   "pair": "Circle of Death + Ocean Soul",
+   "c": 36,
+   "n": 16,
+   "win": 13.07
+  },
+  {
+   "key": "120|1103,3116",
+   "pair": "Bread And Butter + Take'em Down Down Down",
+   "c": 120,
+   "n": 9,
+   "win": 13.03
+  },
+  {
+   "key": "51|1077,1134",
+   "pair": "Soul Siphon + Draw Your Sword",
+   "c": 51,
+   "n": 19,
+   "win": 12.88
+  },
+  {
+   "key": "67|1225,3131",
+   "pair": "Dual Wield + Still Here",
+   "c": 67,
+   "n": 92,
+   "win": 12.78
+  },
+  {
+   "key": "11|2009,3131",
+   "pair": "Zealot + Still Here",
+   "c": 11,
+   "n": 35,
+   "win": 12.75
+  },
+  {
+   "key": "427|1324,3163",
+   "pair": "Protein Shake + Enchanting Butterflies",
+   "c": 427,
+   "n": 22,
+   "win": 12.71
+  },
+  {
+   "key": "136|1045,2131",
+   "pair": "Infernal Conduit + Don't Change the Channel",
+   "c": 136,
+   "n": 104,
+   "win": 12.53
+  },
+  {
+   "key": "902|1420,2104",
+   "pair": "Sonata + Spirit Bomb",
+   "c": 902,
+   "n": 51,
+   "win": 12.46
+  },
+  {
+   "key": "888|1005,3163",
+   "pair": "Wee Woo Wee Woo + Enchanting Butterflies",
+   "c": 888,
+   "n": 23,
+   "win": 12.35
+  },
+  {
+   "key": "246|2123,3060",
+   "pair": "Overloaded + One Hit Wonder",
+   "c": 246,
+   "n": 33,
+   "win": 12.26
+  },
+  {
+   "key": "31|1053,1353",
+   "pair": "Mad Scientist + Tank Engine",
+   "c": 31,
+   "n": 32,
+   "win": 12.17
+  },
+  {
+   "key": "427|1420,3149",
+   "pair": "Sonata + Group Hug",
+   "c": 427,
+   "n": 27,
+   "win": 12.17
+  },
+  {
+   "key": "64|2078,3078",
+   "pair": "Chain Reaction + The Boom and the Bass",
+   "c": 64,
+   "n": 19,
+   "win": 12.14
+  },
+  {
+   "key": "75|1068,2111",
+   "pair": "Recursion + BONK!",
+   "c": 75,
+   "n": 27,
+   "win": 12.01
+  },
+  {
+   "key": "76|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 76,
+   "n": 64,
+   "win": 11.98
+  },
+  {
+   "key": "33|2139,3263",
+   "pair": "Porcupine + Steadfaster Presence",
+   "c": 33,
+   "n": 42,
+   "win": 11.94
+  },
+  {
+   "key": "147|1113,1373",
+   "pair": "Skilled Sniper + Shrink Engine",
+   "c": 147,
+   "n": 28,
+   "win": 11.93
+  },
+  {
+   "key": "16|2104,3039",
+   "pair": "Spirit Bomb + Salvation",
+   "c": 16,
+   "n": 20,
+   "win": 11.88
+  },
+  {
+   "key": "111|1353,1361",
+   "pair": "Tank Engine + Icathia's Fall",
+   "c": 111,
+   "n": 34,
+   "win": 11.82
+  },
+  {
+   "key": "68|1030,3060",
+   "pair": "Eureka + One Hit Wonder",
+   "c": 68,
+   "n": 23,
+   "win": 11.74
+  },
+  {
+   "key": "268|1129,1225",
+   "pair": "Marksmage + Dual Wield",
+   "c": 268,
+   "n": 17,
+   "win": 11.49
+  },
+  {
+   "key": "875|1041,1401",
+   "pair": "Goliath + Growth Spurt",
+   "c": 875,
+   "n": 21,
+   "win": 11.39
+  },
+  {
+   "key": "254|1077,1336",
+   "pair": "Soul Siphon + Upgrade Infinity Edge",
+   "c": 254,
+   "n": 11,
+   "win": 11.38
+  },
+  {
+   "key": "45|1030,3060",
+   "pair": "Eureka + One Hit Wonder",
+   "c": 45,
+   "n": 48,
+   "win": 11.36
+  },
+  {
+   "key": "902|2104,3025",
+   "pair": "Spirit Bomb + Sound Barrier",
+   "c": 902,
+   "n": 34,
+   "win": 11.34
+  },
+  {
+   "key": "876|1390,2132",
+   "pair": "Phenomenal Evil + Warlock Juicebox",
+   "c": 876,
+   "n": 98,
+   "win": 11.13
+  },
+  {
+   "key": "236|1048,1092",
+   "pair": "Jeweled Gauntlet + Vulnerability",
+   "c": 236,
+   "n": 42,
+   "win": 11.09
+  },
+  {
+   "key": "5|1054,2009",
+   "pair": "Master of Duality + Zealot",
+   "c": 5,
+   "n": 14,
+   "win": 11.04
+  },
+  {
+   "key": "106|2009,3078",
+   "pair": "Zealot + The Boom and the Bass",
+   "c": 106,
+   "n": 10,
+   "win": 10.78
+  },
+  {
+   "key": "39|1058,3131",
+   "pair": "Mystic Punch + Still Here",
+   "c": 39,
+   "n": 16,
+   "win": 10.7
+  },
+  {
+   "key": "245|1029,1390",
+   "pair": "Ethereal Weapon + Phenomenal Evil",
+   "c": 245,
+   "n": 19,
+   "win": 10.69
+  },
+  {
+   "key": "800|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 800,
+   "n": 46,
+   "win": 10.57
+  },
+  {
+   "key": "876|1045,1390",
+   "pair": "Infernal Conduit + Phenomenal Evil",
+   "c": 876,
+   "n": 83,
+   "win": 10.47
+  },
+  {
+   "key": "43|1324,3163",
+   "pair": "Protein Shake + Enchanting Butterflies",
+   "c": 43,
+   "n": 12,
+   "win": 10.29
+  },
+  {
+   "key": "412|1181,3049",
+   "pair": "Heavy Hitter + Armored Impact",
+   "c": 412,
+   "n": 80,
+   "win": 10.27
+  },
+  {
+   "key": "200|3078,3131",
+   "pair": "The Boom and the Bass + Still Here",
+   "c": 200,
+   "n": 23,
+   "win": 10.25
+  },
+  {
+   "key": "11|2009,2010",
+   "pair": "Zealot + Double Tap",
+   "c": 11,
+   "n": 26,
+   "win": 10.23
+  },
+  {
+   "key": "22|2135,3131",
+   "pair": "Pin Cushion + Still Here",
+   "c": 22,
+   "n": 39,
+   "win": 9.98
+  },
+  {
+   "key": "223|1041,3262",
+   "pair": "Goliath + Slime Time",
+   "c": 223,
+   "n": 43,
+   "win": 9.91
+  },
+  {
+   "key": "420|1152,2157",
+   "pair": "Steel Your Heart + Upgrade Death's Dance",
+   "c": 420,
+   "n": 11,
+   "win": 9.68
+  },
+  {
+   "key": "777|3078,3116",
+   "pair": "The Boom and the Bass + Take'em Down Down Down",
+   "c": 777,
+   "n": 25,
+   "win": 9.62
+  },
+  {
+   "key": "161|1030,1098",
+   "pair": "Eureka + With Haste",
+   "c": 161,
+   "n": 32,
+   "win": 9.53
+  },
+  {
+   "key": "804|1336,3081",
+   "pair": "Upgrade Infinity Edge + Weapon of Destiny",
+   "c": 804,
+   "n": 35,
+   "win": 9.48
+  },
+  {
+   "key": "30|1045,1048",
+   "pair": "Infernal Conduit + Jeweled Gauntlet",
+   "c": 30,
+   "n": 25,
+   "win": 9.46
+  },
+  {
+   "key": "555|1310,3078",
+   "pair": "Clown College + The Boom and the Bass",
+   "c": 555,
+   "n": 37,
+   "win": 9.43
+  },
+  {
+   "key": "50|1390,2077",
+   "pair": "Phenomenal Evil + Ravenous Bind",
+   "c": 50,
+   "n": 35,
+   "win": 9.4
+  },
+  {
+   "key": "25|1150,2072",
+   "pair": "Bread And Jam + Spell Split",
+   "c": 25,
+   "n": 17,
+   "win": 9.33
+  },
+  {
+   "key": "51|1071,3048",
+   "pair": "Scopier Weapons + Bouncing Bees",
+   "c": 51,
+   "n": 24,
+   "win": 9.32
+  },
+  {
+   "key": "246|1068,3060",
+   "pair": "Recursion + One Hit Wonder",
+   "c": 246,
+   "n": 23,
+   "win": 9.29
+  },
+  {
+   "key": "62|1310,2111",
+   "pair": "Clown College + BONK!",
+   "c": 62,
+   "n": 19,
+   "win": 9.22
+  },
+  {
+   "key": "523|1092,1336",
+   "pair": "Vulnerability + Upgrade Infinity Edge",
+   "c": 523,
+   "n": 39,
+   "win": 9.22
+  },
+  {
+   "key": "34|1068,2054",
+   "pair": "Recursion + Tripleshot",
+   "c": 34,
+   "n": 26,
+   "win": 9.11
+  },
+  {
+   "key": "54|3049,3263",
+   "pair": "Armored Impact + Steadfaster Presence",
+   "c": 54,
+   "n": 48,
+   "win": 9.02
+  },
+  {
+   "key": "103|1180,2132",
+   "pair": "Big Brain + Warlock Juicebox",
+   "c": 103,
+   "n": 28,
+   "win": 8.75
+  },
+  {
+   "key": "222|1225,3131",
+   "pair": "Dual Wield + Still Here",
+   "c": 222,
+   "n": 97,
+   "win": 8.66
+  },
+  {
+   "key": "50|1015,3262",
+   "pair": "Circle of Death + Slime Time",
+   "c": 50,
+   "n": 15,
+   "win": 8.45
+  },
+  {
+   "key": "57|1353,1361",
+   "pair": "Tank Engine + Icathia's Fall",
+   "c": 57,
+   "n": 19,
+   "win": 8.44
+  },
+  {
+   "key": "115|1030,3060",
+   "pair": "Eureka + One Hit Wonder",
+   "c": 115,
+   "n": 40,
+   "win": 8.31
+  },
+  {
+   "key": "13|1311,1390",
+   "pair": "Overflow + Phenomenal Evil",
+   "c": 13,
+   "n": 68,
+   "win": 8.28
+  },
+  {
+   "key": "21|1007,3078",
+   "pair": "Blunt Force + The Boom and the Bass",
+   "c": 21,
+   "n": 15,
+   "win": 8.25
+  },
+  {
+   "key": "166|1225,3018",
+   "pair": "Dual Wield + Big Shot",
+   "c": 166,
+   "n": 15,
+   "win": 8.13
+  },
+  {
+   "key": "234|1048,3078",
+   "pair": "Jeweled Gauntlet + The Boom and the Bass",
+   "c": 234,
+   "n": 16,
+   "win": 8.07
+  },
+  {
+   "key": "16|1324,3163",
+   "pair": "Protein Shake + Enchanting Butterflies",
+   "c": 16,
+   "n": 36,
+   "win": 7.99
+  },
+  {
+   "key": "498|1007,1079",
+   "pair": "Blunt Force + Symphony of War",
+   "c": 498,
+   "n": 26,
+   "win": 7.76
+  },
+  {
+   "key": "23|1077,1079",
+   "pair": "Soul Siphon + Symphony of War",
+   "c": 23,
+   "n": 15,
+   "win": 7.7
+  },
+  {
+   "key": "112|1053,2132",
+   "pair": "Mad Scientist + Warlock Juicebox",
+   "c": 112,
+   "n": 23,
+   "win": 7.63
+  },
+  {
+   "key": "74|1097,3059",
+   "pair": "Witchful Thinking + No Mana, No Problem",
+   "c": 74,
+   "n": 24,
+   "win": 7.61
+  },
+  {
+   "key": "134|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 134,
+   "n": 60,
+   "win": 7.39
+  },
+  {
+   "key": "63|1045,1416",
+   "pair": "Infernal Conduit + Hextech Soul",
+   "c": 63,
+   "n": 51,
+   "win": 7.37
+  },
+  {
+   "key": "523|1080,1336",
+   "pair": "Tank It Or Leave It + Upgrade Infinity Edge",
+   "c": 523,
+   "n": 23,
+   "win": 7.23
+  },
+  {
+   "key": "3|1353,1401",
+   "pair": "Tank Engine + Growth Spurt",
+   "c": 3,
+   "n": 34,
+   "win": 7.17
+  },
+  {
+   "key": "122|1007,1041",
+   "pair": "Blunt Force + Goliath",
+   "c": 122,
+   "n": 17,
+   "win": 7.06
+  },
+  {
+   "key": "101|1113,2116",
+   "pair": "Skilled Sniper + Pursuit of Power",
+   "c": 101,
+   "n": 17,
+   "win": 7.02
+  },
+  {
+   "key": "60|2132,3150",
+   "pair": "Warlock Juicebox + Upgrade Stormsurge",
+   "c": 60,
+   "n": 29,
+   "win": 6.96
+  },
+  {
+   "key": "201|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 201,
+   "n": 32,
+   "win": 6.92
+  },
+  {
+   "key": "254|3078,3131",
+   "pair": "The Boom and the Bass + Still Here",
+   "c": 254,
+   "n": 20,
+   "win": 6.65
+  },
+  {
+   "key": "9|1344,3118",
+   "pair": "Final Form + Arcane Axiom",
+   "c": 9,
+   "n": 19,
+   "win": 6.56
+  },
+  {
+   "key": "43|1076,2104",
+   "pair": "Sonic Boom + Spirit Bomb",
+   "c": 43,
+   "n": 22,
+   "win": 6.53
+  },
+  {
+   "key": "31|1353,1375",
+   "pair": "Tank Engine + Soul Eater",
+   "c": 31,
+   "n": 40,
+   "win": 6.52
+  },
+  {
+   "key": "105|1129,1156",
+   "pair": "Marksmage + Wooglet's Witchcap",
+   "c": 105,
+   "n": 21,
+   "win": 6.43
+  },
+  {
+   "key": "150|1181,1225",
+   "pair": "Heavy Hitter + Dual Wield",
+   "c": 150,
+   "n": 15,
+   "win": 5.89
+  },
+  {
+   "key": "121|1048,3078",
+   "pair": "Jeweled Gauntlet + The Boom and the Bass",
+   "c": 121,
+   "n": 23,
+   "win": 5.78
+  },
+  {
+   "key": "81|1134,1996",
+   "pair": "Draw Your Sword + Upgrade Sheen",
+   "c": 81,
+   "n": 25,
+   "win": 5.77
+  },
+  {
+   "key": "893|1048,1415",
+   "pair": "Jeweled Gauntlet + Twin Fire",
+   "c": 893,
+   "n": 19,
+   "win": 5.74
+  },
+  {
+   "key": "90|1053,3086",
+   "pair": "Mad Scientist + BEES!!!",
+   "c": 90,
+   "n": 15,
+   "win": 5.71
+  },
+  {
+   "key": "41|1077,1092",
+   "pair": "Soul Siphon + Vulnerability",
+   "c": 41,
+   "n": 56,
+   "win": 5.6
+  },
+  {
+   "key": "55|1214,3078",
+   "pair": "Spin To Win + The Boom and the Bass",
+   "c": 55,
+   "n": 29,
+   "win": 5.57
+  },
+  {
+   "key": "96|1129,2016",
+   "pair": "Marksmage + Juiced",
+   "c": 96,
+   "n": 11,
+   "win": 5.35
+  },
+  {
+   "key": "98|1353,3262",
+   "pair": "Tank Engine + Slime Time",
+   "c": 98,
+   "n": 13,
+   "win": 5.18
+  },
+  {
+   "key": "6|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 6,
+   "n": 19,
+   "win": 5.11
+  },
+  {
+   "key": "17|2054,3086",
+   "pair": "Tripleshot + BEES!!!",
+   "c": 17,
+   "n": 46,
+   "win": 4.84
+  },
+  {
+   "key": "78|3049,3129",
+   "pair": "Armored Impact + Sap Magic",
+   "c": 78,
+   "n": 24,
+   "win": 4.83
+  },
+  {
+   "key": "102|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 102,
+   "n": 17,
+   "win": 4.79
+  },
+  {
+   "key": "13|1004,3170",
+   "pair": "Back To Basics + HEAVY",
+   "c": 13,
+   "n": 21,
+   "win": 4.71
+  },
+  {
+   "key": "81|1134,1206",
+   "pair": "Draw Your Sword + escAPADe",
+   "c": 81,
+   "n": 16,
+   "win": 4.51
+  },
+  {
+   "key": "245|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 245,
+   "n": 20,
+   "win": 4.34
+  },
+  {
+   "key": "142|1030,3060",
+   "pair": "Eureka + One Hit Wonder",
+   "c": 142,
+   "n": 39,
+   "win": 4.3
+  },
+  {
+   "key": "777|2009,3131",
+   "pair": "Zealot + Still Here",
+   "c": 777,
+   "n": 33,
+   "win": 4.2
+  },
+  {
+   "key": "33|3049,3171",
+   "pair": "Armored Impact + POWER",
+   "c": 33,
+   "n": 18,
+   "win": 4.2
+  },
+  {
+   "key": "84|1129,1156",
+   "pair": "Marksmage + Wooglet's Witchcap",
+   "c": 84,
+   "n": 24,
+   "win": 4.07
+  },
+  {
+   "key": "161|3081,3150",
+   "pair": "Weapon of Destiny + Upgrade Stormsurge",
+   "c": 161,
+   "n": 46,
+   "win": 4.03
+  },
+  {
+   "key": "68|1045,1097",
+   "pair": "Infernal Conduit + Witchful Thinking",
+   "c": 68,
+   "n": 18,
+   "win": 3.91
+  },
+  {
+   "key": "40|2104,3149",
+   "pair": "Spirit Bomb + Group Hug",
+   "c": 40,
+   "n": 18,
+   "win": 3.89
+  },
+  {
+   "key": "166|1092,2010",
+   "pair": "Vulnerability + Double Tap",
+   "c": 166,
+   "n": 22,
+   "win": 3.8
+  },
+  {
+   "key": "80|1004,2077",
+   "pair": "Back To Basics + Ravenous Bind",
+   "c": 80,
+   "n": 24,
+   "win": 3.8
+  },
+  {
+   "key": "163|1048,3059",
+   "pair": "Jeweled Gauntlet + No Mana, No Problem",
+   "c": 163,
+   "n": 17,
+   "win": 3.66
+  },
+  {
+   "key": "222|1036,1081",
+   "pair": "Firebrand + Tap Dancer",
+   "c": 222,
+   "n": 47,
+   "win": 3.65
+  },
+  {
+   "key": "526|1041,1333",
+   "pair": "Goliath + Escape Plan",
+   "c": 526,
+   "n": 16,
+   "win": 3.59
+  },
+  {
+   "key": "55|1011,1211",
+   "pair": "Can't Touch This + It's Killing Time",
+   "c": 55,
+   "n": 31,
+   "win": 3.51
+  },
+  {
+   "key": "800|1030,1098",
+   "pair": "Eureka + With Haste",
+   "c": 800,
+   "n": 33,
+   "win": 3.49
+  },
+  {
+   "key": "27|1332,2132",
+   "pair": "Ominous Pact + Warlock Juicebox",
+   "c": 27,
+   "n": 15,
+   "win": 3.42
+  },
+  {
+   "key": "420|1001,1353",
+   "pair": "Titan's Resolve + Tank Engine",
+   "c": 420,
+   "n": 21,
+   "win": 3.08
+  },
+  {
+   "key": "34|1390,3086",
+   "pair": "Phenomenal Evil + BEES!!!",
+   "c": 34,
+   "n": 17,
+   "win": 2.89
+  },
+  {
+   "key": "234|1077,1310",
+   "pair": "Soul Siphon + Clown College",
+   "c": 234,
+   "n": 22,
+   "win": 2.87
+  },
+  {
+   "key": "238|1310,3078",
+   "pair": "Clown College + The Boom and the Bass",
+   "c": 238,
+   "n": 27,
+   "win": 2.5
+  },
+  {
+   "key": "157|1007,3116",
+   "pair": "Blunt Force + Take'em Down Down Down",
+   "c": 157,
+   "n": 11,
+   "win": 2.47
+  },
+  {
+   "key": "26|1133,2087",
+   "pair": "Magic Missile + Archmage",
+   "c": 26,
+   "n": 37,
+   "win": 2.32
+  },
+  {
+   "key": "85|3081,3150",
+   "pair": "Weapon of Destiny + Upgrade Stormsurge",
+   "c": 85,
+   "n": 15,
+   "win": 2.25
+  },
+  {
+   "key": "105|1310,3078",
+   "pair": "Clown College + The Boom and the Bass",
+   "c": 105,
+   "n": 21,
+   "win": 1.99
+  },
+  {
+   "key": "85|1048,3150",
+   "pair": "Jeweled Gauntlet + Upgrade Stormsurge",
+   "c": 85,
+   "n": 21,
+   "win": 1.88
+  },
+  {
+   "key": "80|2077,3170",
+   "pair": "Ravenous Bind + HEAVY",
+   "c": 80,
+   "n": 20,
+   "win": 1.76
+  },
+  {
+   "key": "37|1118,2104",
+   "pair": "Critical Healing + Spirit Bomb",
+   "c": 37,
+   "n": 60,
+   "win": 1.64
+  },
+  {
+   "key": "136|1045,1053",
+   "pair": "Infernal Conduit + Mad Scientist",
+   "c": 136,
+   "n": 27,
+   "win": 1.54
+  },
+  {
+   "key": "61|1030,1098",
+   "pair": "Eureka + With Haste",
+   "c": 61,
+   "n": 19,
+   "win": 1.47
+  },
+  {
+   "key": "69|1390,2054",
+   "pair": "Phenomenal Evil + Tripleshot",
+   "c": 69,
+   "n": 30,
+   "win": 1.41
+  },
+  {
+   "key": "30|1030,3094",
+   "pair": "Eureka + Lich Brain",
+   "c": 30,
+   "n": 18,
+   "win": 1.21
+  },
+  {
+   "key": "7|1097,3086",
+   "pair": "Witchful Thinking + BEES!!!",
+   "c": 7,
+   "n": 24,
+   "win": 1.19
+  },
+  {
+   "key": "72|1152,1353",
+   "pair": "Steel Your Heart + Tank Engine",
+   "c": 72,
+   "n": 23,
+   "win": 1.16
+  },
+  {
+   "key": "22|1115,1328",
+   "pair": "Scopiest Weapons + Critical Rhythm",
+   "c": 22,
+   "n": 77,
+   "win": 1.01
+  },
+  {
+   "key": "4|1133,2062",
+   "pair": "Magic Missile + Echo Cast",
+   "c": 4,
+   "n": 57,
+   "win": 1
+  },
+  {
+   "key": "555|1007,1027",
+   "pair": "Blunt Force + Earthwake",
+   "c": 555,
+   "n": 19,
+   "win": 0.63
+  },
+  {
+   "key": "104|1134,3018",
+   "pair": "Draw Your Sword + Big Shot",
+   "c": 104,
+   "n": 34,
+   "win": 0.42
+  },
+  {
+   "key": "517|3116,3171",
+   "pair": "Take'em Down Down Down + POWER",
+   "c": 517,
+   "n": 13,
+   "win": 0.39
+  },
+  {
+   "key": "8|1030,1098",
+   "pair": "Eureka + With Haste",
+   "c": 8,
+   "n": 24,
+   "win": 0.3
+  },
+  {
+   "key": "40|1037,2104",
+   "pair": "First-Aid Kit + Spirit Bomb",
+   "c": 40,
+   "n": 45,
+   "win": 0.26
+  },
+  {
+   "key": "432|1048,3086",
+   "pair": "Jeweled Gauntlet + BEES!!!",
+   "c": 432,
+   "n": 16,
+   "win": 0.26
+  },
+  {
+   "key": "83|1104,1353",
+   "pair": "Minionmancer + Tank Engine",
+   "c": 83,
+   "n": 17,
+   "win": 0.05
+  },
+  {
+   "key": "3|1053,1353",
+   "pair": "Mad Scientist + Tank Engine",
+   "c": 3,
+   "n": 16,
+   "win": 0.04
+  },
+  {
+   "key": "102|3049,3078",
+   "pair": "Armored Impact + The Boom and the Bass",
+   "c": 102,
+   "n": 16,
+   "win": -0.03
+  },
+  {
+   "key": "517|3078,3094",
+   "pair": "The Boom and the Bass + Lich Brain",
+   "c": 517,
+   "n": 13,
+   "win": -0.07
+  },
+  {
+   "key": "8|1098,1388",
+   "pair": "With Haste + Infinite Recursion",
+   "c": 8,
+   "n": 17,
+   "win": -0.17
+  },
+  {
+   "key": "143|1030,2132",
+   "pair": "Eureka + Warlock Juicebox",
+   "c": 143,
+   "n": 19,
+   "win": -0.17
+  },
+  {
+   "key": "804|1092,3081",
+   "pair": "Vulnerability + Weapon of Destiny",
+   "c": 804,
+   "n": 24,
+   "win": -0.18
+  },
+  {
+   "key": "44|1067,3163",
+   "pair": "Rejuvenation + Enchanting Butterflies",
+   "c": 44,
+   "n": 18,
+   "win": -0.23
+  },
+  {
+   "key": "14|1181,2102",
+   "pair": "Heavy Hitter + Pressure Cooker",
+   "c": 14,
+   "n": 28,
+   "win": -0.6
+  },
+  {
+   "key": "61|3081,3150",
+   "pair": "Weapon of Destiny + Upgrade Stormsurge",
+   "c": 61,
+   "n": 22,
+   "win": -0.84
+  },
+  {
+   "key": "53|1018,1353",
+   "pair": "Courage of the Colossus + Tank Engine",
+   "c": 53,
+   "n": 18,
+   "win": -0.99
+  },
+  {
+   "key": "154|1015,2073",
+   "pair": "Circle of Death + Siphon",
+   "c": 154,
+   "n": 25,
+   "win": -1.08
+  },
+  {
+   "key": "76|1113,2072",
+   "pair": "Skilled Sniper + Spell Split",
+   "c": 76,
+   "n": 45,
+   "win": -1.19
+  },
+  {
+   "key": "432|1097,1129",
+   "pair": "Witchful Thinking + Marksmage",
+   "c": 432,
+   "n": 17,
+   "win": -1.23
+  },
+  {
+   "key": "887|1129,2132",
+   "pair": "Marksmage + Warlock Juicebox",
+   "c": 887,
+   "n": 49,
+   "win": -1.35
+  },
+  {
+   "key": "122|1181,3129",
+   "pair": "Heavy Hitter + Sap Magic",
+   "c": 122,
+   "n": 29,
+   "win": -1.37
+  },
+  {
+   "key": "360|1214,3170",
+   "pair": "Spin To Win + HEAVY",
+   "c": 360,
+   "n": 22,
+   "win": -1.38
+  },
+  {
+   "key": "113|1013,1181",
+   "pair": "Celestial Body + Heavy Hitter",
+   "c": 113,
+   "n": 29,
+   "win": -1.4
+  },
+  {
+   "key": "10|1156,2132",
+   "pair": "Wooglet's Witchcap + Warlock Juicebox",
+   "c": 10,
+   "n": 18,
+   "win": -1.65
+  },
+  {
+   "key": "62|1058,2111",
+   "pair": "Mystic Punch + BONK!",
+   "c": 62,
+   "n": 20,
+   "win": -1.67
+  },
+  {
+   "key": "6|1081,1181",
+   "pair": "Tap Dancer + Heavy Hitter",
+   "c": 6,
+   "n": 16,
+   "win": -1.69
+  },
+  {
+   "key": "17|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 17,
+   "n": 44,
+   "win": -1.85
+  },
+  {
+   "key": "805|1030,1048",
+   "pair": "Eureka + Jeweled Gauntlet",
+   "c": 805,
+   "n": 16,
+   "win": -1.9
+  },
+  {
+   "key": "29|2009,3116",
+   "pair": "Zealot + Take'em Down Down Down",
+   "c": 29,
+   "n": 19,
+   "win": -1.99
+  },
+  {
+   "key": "887|1054,2132",
+   "pair": "Master of Duality + Warlock Juicebox",
+   "c": 887,
+   "n": 29,
+   "win": -2.05
+  },
+  {
+   "key": "203|1087,3131",
+   "pair": "Typhoon + Still Here",
+   "c": 203,
+   "n": 33,
+   "win": -2.16
+  },
+  {
+   "key": "120|2005,3078",
+   "pair": "Triggered Inferno + The Boom and the Bass",
+   "c": 120,
+   "n": 10,
+   "win": -2.25
+  },
+  {
+   "key": "63|1180,3086",
+   "pair": "Big Brain + BEES!!!",
+   "c": 63,
+   "n": 28,
+   "win": -2.55
+  },
+  {
+   "key": "235|1081,3078",
+   "pair": "Tap Dancer + The Boom and the Bass",
+   "c": 235,
+   "n": 30,
+   "win": -2.57
+  },
+  {
+   "key": "114|1058,3131",
+   "pair": "Mystic Punch + Still Here",
+   "c": 114,
+   "n": 13,
+   "win": -2.61
+  },
+  {
+   "key": "157|1007,3078",
+   "pair": "Blunt Force + The Boom and the Bass",
+   "c": 157,
+   "n": 21,
+   "win": -2.67
+  },
+  {
+   "key": "203|1051,1225",
+   "pair": "Light 'Em Up! + Dual Wield",
+   "c": 203,
+   "n": 9,
+   "win": -3.09
+  },
+  {
+   "key": "35|1030,1373",
+   "pair": "Eureka + Shrink Engine",
+   "c": 35,
+   "n": 15,
+   "win": -3.17
+  },
+  {
+   "key": "516|1152,1401",
+   "pair": "Steel Your Heart + Growth Spurt",
+   "c": 516,
+   "n": 16,
+   "win": -3.55
+  },
+  {
+   "key": "150|2078,3129",
+   "pair": "Chain Reaction + Sap Magic",
+   "c": 150,
+   "n": 22,
+   "win": -3.58
+  },
+  {
+   "key": "60|1048,3150",
+   "pair": "Jeweled Gauntlet + Upgrade Stormsurge",
+   "c": 60,
+   "n": 16,
+   "win": -3.62
+  },
+  {
+   "key": "37|1037,3039",
+   "pair": "First-Aid Kit + Salvation",
+   "c": 37,
+   "n": 20,
+   "win": -3.75
+  },
+  {
+   "key": "106|1029,1058",
+   "pair": "Ethereal Weapon + Mystic Punch",
+   "c": 106,
+   "n": 19,
+   "win": -3.9
+  },
+  {
+   "key": "111|1375,3262",
+   "pair": "Soul Eater + Slime Time",
+   "c": 111,
+   "n": 12,
+   "win": -3.92
+  },
+  {
+   "key": "72|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 72,
+   "n": 26,
+   "win": -3.95
+  },
+  {
+   "key": "221|1081,3131",
+   "pair": "Tap Dancer + Still Here",
+   "c": 221,
+   "n": 31,
+   "win": -4.05
+  },
+  {
+   "key": "107|1077,1310",
+   "pair": "Soul Siphon + Clown College",
+   "c": 107,
+   "n": 29,
+   "win": -4.18
+  },
+  {
+   "key": "498|1077,3085",
+   "pair": "Soul Siphon + Flow of Spirit",
+   "c": 498,
+   "n": 40,
+   "win": -4.54
+  },
+  {
+   "key": "112|1180,2132",
+   "pair": "Big Brain + Warlock Juicebox",
+   "c": 112,
+   "n": 21,
+   "win": -4.56
+  },
+  {
+   "key": "134|1180,2132",
+   "pair": "Big Brain + Warlock Juicebox",
+   "c": 134,
+   "n": 26,
+   "win": -5.24
+  },
+  {
+   "key": "82|2009,3116",
+   "pair": "Zealot + Take'em Down Down Down",
+   "c": 82,
+   "n": 14,
+   "win": -5.3
+  },
+  {
+   "key": "1|1045,1068",
+   "pair": "Infernal Conduit + Recursion",
+   "c": 1,
+   "n": 20,
+   "win": -5.32
+  },
+  {
+   "key": "267|1420,3121",
+   "pair": "Sonata + Fruitify",
+   "c": 267,
+   "n": 22,
+   "win": -5.43
+  },
+  {
+   "key": "19|1225,3131",
+   "pair": "Dual Wield + Still Here",
+   "c": 19,
+   "n": 13,
+   "win": -5.62
+  },
+  {
+   "key": "221|1077,2096",
+   "pair": "Soul Siphon + Lil' Extra Help",
+   "c": 221,
+   "n": 36,
+   "win": -5.94
+  },
+  {
+   "key": "7|1048,1180",
+   "pair": "Jeweled Gauntlet + Big Brain",
+   "c": 7,
+   "n": 13,
+   "win": -6.13
+  },
+  {
+   "key": "126|1415,3086",
+   "pair": "Twin Fire + BEES!!!",
+   "c": 126,
+   "n": 28,
+   "win": -6.26
+  },
+  {
+   "key": "223|1152,1319",
+   "pair": "Steel Your Heart + Upgrade Immolate",
+   "c": 223,
+   "n": 17,
+   "win": -6.38
+  },
+  {
+   "key": "875|1353,1401",
+   "pair": "Tank Engine + Growth Spurt",
+   "c": 875,
+   "n": 23,
+   "win": -6.41
+  },
+  {
+   "key": "142|1318,3150",
+   "pair": "Upgrade Zhonya's + Upgrade Stormsurge",
+   "c": 142,
+   "n": 15,
+   "win": -6.55
+  },
+  {
+   "key": "89|1181,1319",
+   "pair": "Heavy Hitter + Upgrade Immolate",
+   "c": 89,
+   "n": 24,
+   "win": -6.56
+  },
+  {
+   "key": "127|1030,2132",
+   "pair": "Eureka + Warlock Juicebox",
+   "c": 127,
+   "n": 22,
+   "win": -6.74
+  },
+  {
+   "key": "115|1388,3060",
+   "pair": "Infinite Recursion + One Hit Wonder",
+   "c": 115,
+   "n": 17,
+   "win": -6.94
+  },
+  {
+   "key": "235|2100,3170",
+   "pair": "Pursuit of Haste + HEAVY",
+   "c": 235,
+   "n": 19,
+   "win": -7.02
+  },
+  {
+   "key": "18|1077,1080",
+   "pair": "Soul Siphon + Tank It Or Leave It",
+   "c": 18,
+   "n": 29,
+   "win": -7.02
+  },
+  {
+   "key": "86|1041,1353",
+   "pair": "Goliath + Tank Engine",
+   "c": 86,
+   "n": 13,
+   "win": -7.19
+  },
+  {
+   "key": "48|1079,3131",
+   "pair": "Symphony of War + Still Here",
+   "c": 48,
+   "n": 14,
+   "win": -7.42
+  },
+  {
+   "key": "711|1097,3086",
+   "pair": "Witchful Thinking + BEES!!!",
+   "c": 711,
+   "n": 24,
+   "win": -7.62
+  },
+  {
+   "key": "12|3049,3129",
+   "pair": "Armored Impact + Sap Magic",
+   "c": 12,
+   "n": 23,
+   "win": -7.64
+  },
+  {
+   "key": "147|1030,1098",
+   "pair": "Eureka + With Haste",
+   "c": 147,
+   "n": 34,
+   "win": -7.76
+  },
+  {
+   "key": "888|2133,3163",
+   "pair": "Mercy's Strike + Enchanting Butterflies",
+   "c": 888,
+   "n": 27,
+   "win": -8.31
+  },
+  {
+   "key": "79|1030,3150",
+   "pair": "Eureka + Upgrade Stormsurge",
+   "c": 79,
+   "n": 25,
+   "win": -8.31
+  },
+  {
+   "key": "141|1048,1214",
+   "pair": "Jeweled Gauntlet + Spin To Win",
+   "c": 141,
+   "n": 23,
+   "win": -8.59
+  },
+  {
+   "key": "516|2129,3049",
+   "pair": "Terrain'd + Armored Impact",
+   "c": 516,
+   "n": 16,
+   "win": -8.85
+  },
+  {
+   "key": "1|1415,2054",
+   "pair": "Twin Fire + Tripleshot",
+   "c": 1,
+   "n": 24,
+   "win": -9.25
+  },
+  {
+   "key": "145|1113,3086",
+   "pair": "Skilled Sniper + BEES!!!",
+   "c": 145,
+   "n": 35,
+   "win": -9.31
+  },
+  {
+   "key": "518|1068,2077",
+   "pair": "Recursion + Ravenous Bind",
+   "c": 518,
+   "n": 21,
+   "win": -9.37
+  },
+  {
+   "key": "117|1076,3163",
+   "pair": "Sonic Boom + Enchanting Butterflies",
+   "c": 117,
+   "n": 25,
+   "win": -9.38
+  },
+  {
+   "key": "202|1320,2141",
+   "pair": "Upgrade Collector + Ultra Hydra",
+   "c": 202,
+   "n": 15,
+   "win": -9.64
+  },
+  {
+   "key": "805|1156,3150",
+   "pair": "Wooglet's Witchcap + Upgrade Stormsurge",
+   "c": 805,
+   "n": 28,
+   "win": -9.77
+  },
+  {
+   "key": "103|2072,3170",
+   "pair": "Spell Split + HEAVY",
+   "c": 103,
+   "n": 28,
+   "win": -10.14
+  },
+  {
+   "key": "201|1041,1152",
+   "pair": "Goliath + Steel Your Heart",
+   "c": 201,
+   "n": 30,
+   "win": -10.17
+  },
+  {
+   "key": "48|2111,3078",
+   "pair": "BONK! + The Boom and the Bass",
+   "c": 48,
+   "n": 14,
+   "win": -10.41
+  },
+  {
+   "key": "42|1415,3086",
+   "pair": "Twin Fire + BEES!!!",
+   "c": 42,
+   "n": 11,
+   "win": -10.73
+  },
+  {
+   "key": "910|1045,1180",
+   "pair": "Infernal Conduit + Big Brain",
+   "c": 910,
+   "n": 24,
+   "win": -10.9
+  },
+  {
+   "key": "45|2072,2077",
+   "pair": "Spell Split + Ravenous Bind",
+   "c": 45,
+   "n": 28,
+   "win": -10.91
+  },
+  {
+   "key": "238|2076,3170",
+   "pair": "Stay Resolute + HEAVY",
+   "c": 238,
+   "n": 12,
+   "win": -11.47
+  },
+  {
+   "key": "429|1170,1225",
+   "pair": "Scoped Weapons + Dual Wield",
+   "c": 429,
+   "n": 17,
+   "win": -12.12
+  },
+  {
+   "key": "19|3131,3134",
+   "pair": "Still Here + Lonely Warrior",
+   "c": 19,
+   "n": 24,
+   "win": -12.93
+  },
+  {
+   "key": "121|1007,1206",
+   "pair": "Blunt Force + escAPADe",
+   "c": 121,
+   "n": 21,
+   "win": -14.12
+  },
+  {
+   "key": "21|1415,2009",
+   "pair": "Twin Fire + Zealot",
+   "c": 21,
+   "n": 29,
+   "win": -14.12
+  },
+  {
+   "key": "110|2009,3131",
+   "pair": "Zealot + Still Here",
+   "c": 110,
+   "n": 21,
+   "win": -14.28
+  },
+  {
+   "key": "360|1092,3081",
+   "pair": "Vulnerability + Weapon of Destiny",
+   "c": 360,
+   "n": 9,
+   "win": -15.3
+  },
+  {
+   "key": "91|1310,3088",
+   "pair": "Clown College + CRIMSON COBALT",
+   "c": 91,
+   "n": 27,
+   "win": -15.33
+  },
+  {
+   "key": "53|1329,3170",
+   "pair": "Biggest Snowball Ever + HEAVY",
+   "c": 53,
+   "n": 9,
+   "win": -15.7
+  },
+  {
+   "key": "10|1058,1115",
+   "pair": "Mystic Punch + Scopiest Weapons",
+   "c": 10,
+   "n": 19,
+   "win": -15.76
+  },
+  {
+   "key": "20|3086,3150",
+   "pair": "BEES!!! + Upgrade Stormsurge",
+   "c": 20,
+   "n": 19,
+   "win": -16.06
+  },
+  {
+   "key": "28|3078,3150",
+   "pair": "The Boom and the Bass + Upgrade Stormsurge",
+   "c": 28,
+   "n": 16,
+   "win": -16.71
+  },
+  {
+   "key": "96|1225,2010",
+   "pair": "Dual Wield + Double Tap",
+   "c": 96,
+   "n": 12,
+   "win": -17.42
+  },
+  {
+   "key": "901|1048,2009",
+   "pair": "Jeweled Gauntlet + Zealot",
+   "c": 901,
+   "n": 19,
+   "win": -17.96
+  },
+  {
+   "key": "141|1007,2157",
+   "pair": "Blunt Force + Upgrade Death's Dance",
+   "c": 141,
+   "n": 12,
+   "win": -18.29
+  },
+  {
+   "key": "200|1077,3116",
+   "pair": "Soul Siphon + Take'em Down Down Down",
+   "c": 200,
+   "n": 26,
+   "win": -20.78
+  },
+  {
+   "key": "526|1018,1319",
+   "pair": "Courage of the Colossus + Upgrade Immolate",
+   "c": 526,
+   "n": 10,
+   "win": -24.58
+  },
+  {
+   "key": "113|1020,1353",
+   "pair": "Dawnbringer's Resolve + Tank Engine",
+   "c": 113,
+   "n": 18,
+   "win": -25.67
+  },
+  {
+   "key": "29|3131,3132",
+   "pair": "Still Here + Heavy Is The Crown",
+   "c": 29,
+   "n": 10,
+   "win": -29.18
+  }
+ ]
+}

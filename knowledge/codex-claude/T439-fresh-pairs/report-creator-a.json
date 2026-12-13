@@ -1,0 +1,730 @@
+{
+ "part": "a",
+ "candidates": 338,
+ "holders": 1191,
+ "cand": 2,
+ "candCi": [
+  -1.08,
+  4.52
+ ],
+ "existing": 2.96,
+ "existingN": 61393,
+ "diff": -0.96,
+ "diffCi": [
+  -3.92,
+  1.57
+ ],
+ "pass": false,
+ "withinChampion": -1.1,
+ "withinCi": [
+  -4.16,
+  1.49
+ ],
+ "exclusive": -0.92,
+ "exclusiveCi": [
+  -3.9,
+  1.63
+ ],
+ "per": [
+  {
+   "key": "72|2127,3086",
+   "pair": "Forged By The Master + BEES!!!",
+   "c": 72,
+   "n": 1,
+   "win": 68.75
+  },
+  {
+   "key": "517|2127,3081",
+   "pair": "Forged By The Master + Weapon of Destiny",
+   "c": 517,
+   "n": 5,
+   "win": 50.36
+  },
+  {
+   "key": "57|1388,2087",
+   "pair": "Infinite Recursion + Archmage",
+   "c": 57,
+   "n": 2,
+   "win": 47.5
+  },
+  {
+   "key": "23|3016,3131",
+   "pair": "Third Times the Harm + Still Here",
+   "c": 23,
+   "n": 7,
+   "win": 43.02
+  },
+  {
+   "key": "517|1333,2127",
+   "pair": "Escape Plan + Forged By The Master",
+   "c": 517,
+   "n": 1,
+   "win": 38.46
+  },
+  {
+   "key": "267|2018,2087",
+   "pair": "Purist - Caster + Archmage",
+   "c": 267,
+   "n": 2,
+   "win": 32.21
+  },
+  {
+   "key": "517|1333,3081",
+   "pair": "Escape Plan + Weapon of Destiny",
+   "c": 517,
+   "n": 6,
+   "win": 29.79
+  },
+  {
+   "key": "114|1058,2157",
+   "pair": "Mystic Punch + Upgrade Death's Dance",
+   "c": 114,
+   "n": 16,
+   "win": 23.38
+  },
+  {
+   "key": "89|1319,2102",
+   "pair": "Upgrade Immolate + Pressure Cooker",
+   "c": 89,
+   "n": 13,
+   "win": 22.88
+  },
+  {
+   "key": "41|3048,3081",
+   "pair": "Bouncing Bees + Weapon of Destiny",
+   "c": 41,
+   "n": 5,
+   "win": 22.06
+  },
+  {
+   "key": "61|2087,2116",
+   "pair": "Archmage + Pursuit of Power",
+   "c": 61,
+   "n": 12,
+   "win": 21.55
+  },
+  {
+   "key": "238|1358,2088",
+   "pair": "Pinball + Snowday",
+   "c": 238,
+   "n": 4,
+   "win": 21.18
+  },
+  {
+   "key": "120|2018,3078",
+   "pair": "Purist - Caster + The Boom and the Bass",
+   "c": 120,
+   "n": 5,
+   "win": 20.25
+  },
+  {
+   "key": "238|1329,2088",
+   "pair": "Biggest Snowball Ever + Snowday",
+   "c": 238,
+   "n": 7,
+   "win": 18.97
+  },
+  {
+   "key": "126|2018,3060",
+   "pair": "Purist - Caster + One Hit Wonder",
+   "c": 126,
+   "n": 25,
+   "win": 17.69
+  },
+  {
+   "key": "53|1349,2083",
+   "pair": "Ultimate Awakening + Tooth Fairy",
+   "c": 53,
+   "n": 6,
+   "win": 17.35
+  },
+  {
+   "key": "236|3118,3123",
+   "pair": "Arcane Axiom + Jeweled Bracelet",
+   "c": 236,
+   "n": 44,
+   "win": 16.65
+  },
+  {
+   "key": "81|1320,3086",
+   "pair": "Upgrade Collector + BEES!!!",
+   "c": 81,
+   "n": 15,
+   "win": 13.85
+  },
+  {
+   "key": "120|2140,2141",
+   "pair": "Upgrade Ravenous Hydra + Ultra Hydra",
+   "c": 120,
+   "n": 4,
+   "win": 13.85
+  },
+  {
+   "key": "51|1349,2087",
+   "pair": "Ultimate Awakening + Archmage",
+   "c": 51,
+   "n": 2,
+   "win": 12.67
+  },
+  {
+   "key": "126|2018,2087",
+   "pair": "Purist - Caster + Archmage",
+   "c": 126,
+   "n": 10,
+   "win": 11.75
+  },
+  {
+   "key": "10|1129,3078",
+   "pair": "Marksmage + The Boom and the Bass",
+   "c": 10,
+   "n": 41,
+   "win": 10.9
+  },
+  {
+   "key": "120|1058,1152",
+   "pair": "Mystic Punch + Steel Your Heart",
+   "c": 120,
+   "n": 5,
+   "win": 10.6
+  },
+  {
+   "key": "99|1238,1373",
+   "pair": "Transmute: Prismatic + Shrink Engine",
+   "c": 99,
+   "n": 21,
+   "win": 10.43
+  },
+  {
+   "key": "1|1349,2087",
+   "pair": "Ultimate Awakening + Archmage",
+   "c": 1,
+   "n": 3,
+   "win": 10.43
+  },
+  {
+   "key": "432|1324,2133",
+   "pair": "Protein Shake + Mercy's Strike",
+   "c": 432,
+   "n": 7,
+   "win": 10.23
+  },
+  {
+   "key": "4|2009,3086",
+   "pair": "Zealot + BEES!!!",
+   "c": 4,
+   "n": 19,
+   "win": 10.12
+  },
+  {
+   "key": "238|1329,1358",
+   "pair": "Biggest Snowball Ever + Pinball",
+   "c": 238,
+   "n": 10,
+   "win": 9.82
+  },
+  {
+   "key": "4|2103,2136",
+   "pair": "From Downtown + Trusty Weapon",
+   "c": 4,
+   "n": 27,
+   "win": 9.5
+  },
+  {
+   "key": "711|3060,3081",
+   "pair": "One Hit Wonder + Weapon of Destiny",
+   "c": 711,
+   "n": 5,
+   "win": 9.39
+  },
+  {
+   "key": "107|1047,3170",
+   "pair": "It's Critical + HEAVY",
+   "c": 107,
+   "n": 15,
+   "win": 8.64
+  },
+  {
+   "key": "4|2062,2136",
+   "pair": "Echo Cast + Trusty Weapon",
+   "c": 4,
+   "n": 46,
+   "win": 8.56
+  },
+  {
+   "key": "4|1097,3086",
+   "pair": "Witchful Thinking + BEES!!!",
+   "c": 4,
+   "n": 25,
+   "win": 8.45
+  },
+  {
+   "key": "53|1996,2083",
+   "pair": "Upgrade Sheen + Tooth Fairy",
+   "c": 53,
+   "n": 2,
+   "win": 8.04
+  },
+  {
+   "key": "517|1011,1333",
+   "pair": "Can't Touch This + Escape Plan",
+   "c": 517,
+   "n": 2,
+   "win": 7.03
+  },
+  {
+   "key": "245|3081,3088",
+   "pair": "Weapon of Destiny + CRIMSON COBALT",
+   "c": 245,
+   "n": 19,
+   "win": 5.25
+  },
+  {
+   "key": "897|1001,3049",
+   "pair": "Titan's Resolve + Armored Impact",
+   "c": 897,
+   "n": 10,
+   "win": 5.23
+  },
+  {
+   "key": "42|3078,3123",
+   "pair": "The Boom and the Bass + Jeweled Bracelet",
+   "c": 42,
+   "n": 40,
+   "win": 4.7
+  },
+  {
+   "key": "107|2116,3018",
+   "pair": "Pursuit of Power + Big Shot",
+   "c": 107,
+   "n": 21,
+   "win": 4.46
+  },
+  {
+   "key": "31|1068,2100",
+   "pair": "Recursion + Pursuit of Haste",
+   "c": 31,
+   "n": 8,
+   "win": 4.4
+  },
+  {
+   "key": "50|2102,3129",
+   "pair": "Pressure Cooker + Sap Magic",
+   "c": 50,
+   "n": 9,
+   "win": 4.34
+  },
+  {
+   "key": "236|2083,3123",
+   "pair": "Tooth Fairy + Jeweled Bracelet",
+   "c": 236,
+   "n": 30,
+   "win": 4.1
+  },
+  {
+   "key": "126|2083,2087",
+   "pair": "Tooth Fairy + Archmage",
+   "c": 126,
+   "n": 15,
+   "win": 3.84
+  },
+  {
+   "key": "238|1138,2083",
+   "pair": "Goredrink + Tooth Fairy",
+   "c": 238,
+   "n": 29,
+   "win": 3.58
+  },
+  {
+   "key": "17|2018,2087",
+   "pair": "Purist - Caster + Archmage",
+   "c": 17,
+   "n": 20,
+   "win": 2.9
+  },
+  {
+   "key": "902|1037,1416",
+   "pair": "First-Aid Kit + Hextech Soul",
+   "c": 902,
+   "n": 5,
+   "win": 1.96
+  },
+  {
+   "key": "107|1047,2116",
+   "pair": "It's Critical + Pursuit of Power",
+   "c": 107,
+   "n": 10,
+   "win": 1.86
+  },
+  {
+   "key": "126|2018,2083",
+   "pair": "Purist - Caster + Tooth Fairy",
+   "c": 126,
+   "n": 9,
+   "win": 1.76
+  },
+  {
+   "key": "41|2136,3081",
+   "pair": "Trusty Weapon + Weapon of Destiny",
+   "c": 41,
+   "n": 11,
+   "win": 1.16
+  },
+  {
+   "key": "236|2083,3118",
+   "pair": "Tooth Fairy + Arcane Axiom",
+   "c": 236,
+   "n": 4,
+   "win": 0.11
+  },
+  {
+   "key": "902|1037,3163",
+   "pair": "First-Aid Kit + Enchanting Butterflies",
+   "c": 902,
+   "n": 59,
+   "win": -0.6
+  },
+  {
+   "key": "120|1349,1413",
+   "pair": "Ultimate Awakening + Stuck In Here With Me",
+   "c": 120,
+   "n": 4,
+   "win": -0.69
+  },
+  {
+   "key": "517|2107,3081",
+   "pair": "Hellbent + Weapon of Destiny",
+   "c": 517,
+   "n": 2,
+   "win": -0.76
+  },
+  {
+   "key": "89|1058,1319",
+   "pair": "Mystic Punch + Upgrade Immolate",
+   "c": 89,
+   "n": 8,
+   "win": -0.92
+  },
+  {
+   "key": "40|1388,2018",
+   "pair": "Infinite Recursion + Purist - Caster",
+   "c": 40,
+   "n": 3,
+   "win": -1.23
+  },
+  {
+   "key": "106|2077,3116",
+   "pair": "Ravenous Bind + Take'em Down Down Down",
+   "c": 106,
+   "n": 7,
+   "win": -2.1
+  },
+  {
+   "key": "107|3078,3116",
+   "pair": "The Boom and the Bass + Take'em Down Down Down",
+   "c": 107,
+   "n": 12,
+   "win": -2.46
+  },
+  {
+   "key": "166|1336,3123",
+   "pair": "Upgrade Infinity Edge + Jeweled Bracelet",
+   "c": 166,
+   "n": 49,
+   "win": -2.52
+  },
+  {
+   "key": "157|2083,3123",
+   "pair": "Tooth Fairy + Jeweled Bracelet",
+   "c": 157,
+   "n": 11,
+   "win": -3.05
+  },
+  {
+   "key": "107|2116,3055",
+   "pair": "Pursuit of Power + Ultimate Recursion",
+   "c": 107,
+   "n": 2,
+   "win": -3.16
+  },
+  {
+   "key": "85|1194,3055",
+   "pair": "Fey Magic + Ultimate Recursion",
+   "c": 85,
+   "n": 17,
+   "win": -3.55
+  },
+  {
+   "key": "13|2083,2132",
+   "pair": "Tooth Fairy + Warlock Juicebox",
+   "c": 13,
+   "n": 16,
+   "win": -3.95
+  },
+  {
+   "key": "893|1156,2132",
+   "pair": "Wooglet's Witchcap + Warlock Juicebox",
+   "c": 893,
+   "n": 17,
+   "win": -3.98
+  },
+  {
+   "key": "107|2116,3170",
+   "pair": "Pursuit of Power + HEAVY",
+   "c": 107,
+   "n": 17,
+   "win": -4.24
+  },
+  {
+   "key": "107|1047,3018",
+   "pair": "It's Critical + Big Shot",
+   "c": 107,
+   "n": 25,
+   "win": -4.27
+  },
+  {
+   "key": "107|3055,3170",
+   "pair": "Ultimate Recursion + HEAVY",
+   "c": 107,
+   "n": 6,
+   "win": -4.49
+  },
+  {
+   "key": "27|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 27,
+   "n": 3,
+   "win": -4.55
+  },
+  {
+   "key": "51|3123,3159",
+   "pair": "Jeweled Bracelet + RISE",
+   "c": 51,
+   "n": 85,
+   "win": -5.03
+  },
+  {
+   "key": "897|3049,3129",
+   "pair": "Armored Impact + Sap Magic",
+   "c": 897,
+   "n": 14,
+   "win": -5.99
+  },
+  {
+   "key": "8|1068,2018",
+   "pair": "Recursion + Purist - Caster",
+   "c": 8,
+   "n": 7,
+   "win": -6.01
+  },
+  {
+   "key": "4|1097,2009",
+   "pair": "Witchful Thinking + Zealot",
+   "c": 4,
+   "n": 18,
+   "win": -7.27
+  },
+  {
+   "key": "902|1416,3163",
+   "pair": "Hextech Soul + Enchanting Butterflies",
+   "c": 902,
+   "n": 12,
+   "win": -7.62
+  },
+  {
+   "key": "79|1415,2078",
+   "pair": "Twin Fire + Chain Reaction",
+   "c": 79,
+   "n": 8,
+   "win": -7.88
+  },
+  {
+   "key": "115|2123,3060",
+   "pair": "Overloaded + One Hit Wonder",
+   "c": 115,
+   "n": 23,
+   "win": -8.29
+  },
+  {
+   "key": "106|2077,3081",
+   "pair": "Ravenous Bind + Weapon of Destiny",
+   "c": 106,
+   "n": 10,
+   "win": -8.52
+  },
+  {
+   "key": "30|2018,3055",
+   "pair": "Purist - Caster + Ultimate Recursion",
+   "c": 30,
+   "n": 42,
+   "win": -9.62
+  },
+  {
+   "key": "79|2078,2132",
+   "pair": "Chain Reaction + Warlock Juicebox",
+   "c": 79,
+   "n": 10,
+   "win": -11.95
+  },
+  {
+   "key": "75|2111,2141",
+   "pair": "BONK! + Ultra Hydra",
+   "c": 75,
+   "n": 6,
+   "win": -12.93
+  },
+  {
+   "key": "107|3018,3055",
+   "pair": "Big Shot + Ultimate Recursion",
+   "c": 107,
+   "n": 10,
+   "win": -14.81
+  },
+  {
+   "key": "107|1068,1373",
+   "pair": "Recursion + Shrink Engine",
+   "c": 107,
+   "n": 3,
+   "win": -16.6
+  },
+  {
+   "key": "53|1349,1996",
+   "pair": "Ultimate Awakening + Upgrade Sheen",
+   "c": 53,
+   "n": 4,
+   "win": -18.18
+  },
+  {
+   "key": "89|1058,2102",
+   "pair": "Mystic Punch + Pressure Cooker",
+   "c": 89,
+   "n": 6,
+   "win": -18.53
+  },
+  {
+   "key": "51|1349,1388",
+   "pair": "Ultimate Awakening + Infinite Recursion",
+   "c": 51,
+   "n": 3,
+   "win": -19.42
+  },
+  {
+   "key": "81|1325,2018",
+   "pair": "Glass Cannon + Purist - Caster",
+   "c": 81,
+   "n": 4,
+   "win": -22.2
+  },
+  {
+   "key": "90|2087,2100",
+   "pair": "Archmage + Pursuit of Haste",
+   "c": 90,
+   "n": 9,
+   "win": -28.11
+  },
+  {
+   "key": "53|2018,2087",
+   "pair": "Purist - Caster + Archmage",
+   "c": 53,
+   "n": 6,
+   "win": -30.45
+  },
+  {
+   "key": "236|2055,2087",
+   "pair": "Multishot + Archmage",
+   "c": 236,
+   "n": 1,
+   "win": -34.69
+  },
+  {
+   "key": "107|1047,3055",
+   "pair": "It's Critical + Ultimate Recursion",
+   "c": 107,
+   "n": 6,
+   "win": -34.72
+  },
+  {
+   "key": "120|2018,3116",
+   "pair": "Purist - Caster + Take'em Down Down Down",
+   "c": 120,
+   "n": 4,
+   "win": -35.26
+  },
+  {
+   "key": "517|1333,2107",
+   "pair": "Escape Plan + Hellbent",
+   "c": 517,
+   "n": 1,
+   "win": -35.29
+  },
+  {
+   "key": "517|1011,2127",
+   "pair": "Can't Touch This + Forged By The Master",
+   "c": 517,
+   "n": 1,
+   "win": -39.02
+  },
+  {
+   "key": "61|2018,2087",
+   "pair": "Purist - Caster + Archmage",
+   "c": 61,
+   "n": 2,
+   "win": -42.52
+  },
+  {
+   "key": "107|1181,3078",
+   "pair": "Heavy Hitter + The Boom and the Bass",
+   "c": 107,
+   "n": 1,
+   "win": -42.53
+  },
+  {
+   "key": "61|2018,2116",
+   "pair": "Purist - Caster + Pursuit of Power",
+   "c": 61,
+   "n": 1,
+   "win": -44.44
+  },
+  {
+   "key": "43|1324,2087",
+   "pair": "Protein Shake + Archmage",
+   "c": 43,
+   "n": 2,
+   "win": -44.44
+  },
+  {
+   "key": "107|1181,3116",
+   "pair": "Heavy Hitter + Take'em Down Down Down",
+   "c": 107,
+   "n": 1,
+   "win": -46.43
+  },
+  {
+   "key": "107|1068,2087",
+   "pair": "Recursion + Archmage",
+   "c": 107,
+   "n": 1,
+   "win": -47.37
+  },
+  {
+   "key": "41|2136,3048",
+   "pair": "Trusty Weapon + Bouncing Bees",
+   "c": 41,
+   "n": 1,
+   "win": -51.15
+  },
+  {
+   "key": "876|1058,1349",
+   "pair": "Mystic Punch + Ultimate Awakening",
+   "c": 876,
+   "n": 1,
+   "win": -55.95
+  },
+  {
+   "key": "107|1373,2018",
+   "pair": "Shrink Engine + Purist - Caster",
+   "c": 107,
+   "n": 1,
+   "win": -64.35
+  }
+ ]
+}

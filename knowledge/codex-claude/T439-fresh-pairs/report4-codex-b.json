@@ -1,0 +1,211 @@
+{
+ "part": "b",
+ "candidates": 25,
+ "holders": 1638,
+ "cand": 6.41,
+ "candCi": [
+  3.87,
+  8.57
+ ],
+ "existing": 3.27,
+ "existingN": 24424,
+ "diff": 3.13,
+ "diffCi": [
+  0.49,
+  5.41
+ ],
+ "pass": true,
+ "withinChampion": 2.68,
+ "withinCi": [
+  0,
+  5.13
+ ],
+ "exclusive": 3.28,
+ "exclusiveCi": [
+  0.55,
+  5.6
+ ],
+ "oneCardHolders": 22272,
+ "vsOneCardWithin": 4.93,
+ "vsOneCardWithinCi": [
+  2.24,
+  7.3
+ ],
+ "per": [
+  {
+   "key": "36|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 36,
+   "n": 116,
+   "win": 15.78
+  },
+  {
+   "key": "412|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 412,
+   "n": 88,
+   "win": 14.41
+  },
+  {
+   "key": "110|1022,1225",
+   "pair": "Deft + Dual Wield",
+   "c": 110,
+   "n": 50,
+   "win": 12.6
+  },
+  {
+   "key": "161|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 161,
+   "n": 62,
+   "win": 11.54
+  },
+  {
+   "key": "89|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 89,
+   "n": 78,
+   "win": 10.81
+  },
+  {
+   "key": "63|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 63,
+   "n": 109,
+   "win": 10.77
+  },
+  {
+   "key": "33|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 33,
+   "n": 49,
+   "win": 10.17
+  },
+  {
+   "key": "223|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 223,
+   "n": 80,
+   "win": 10.06
+  },
+  {
+   "key": "41|1092,1336",
+   "pair": "Vulnerability + Upgrade Infinity Edge",
+   "c": 41,
+   "n": 76,
+   "win": 9.69
+  },
+  {
+   "key": "90|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 90,
+   "n": 62,
+   "win": 8.95
+  },
+  {
+   "key": "901|1092,3086",
+   "pair": "Vulnerability + BEES!!!",
+   "c": 901,
+   "n": 30,
+   "win": 7.66
+  },
+  {
+   "key": "36|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 36,
+   "n": 136,
+   "win": 6.28
+  },
+  {
+   "key": "14|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 14,
+   "n": 71,
+   "win": 5.81
+  },
+  {
+   "key": "134|1048,1415",
+   "pair": "Jeweled Gauntlet + Twin Fire",
+   "c": 134,
+   "n": 53,
+   "win": 5.3
+  },
+  {
+   "key": "63|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 63,
+   "n": 61,
+   "win": 3.92
+  },
+  {
+   "key": "41|1092,3086",
+   "pair": "Vulnerability + BEES!!!",
+   "c": 41,
+   "n": 27,
+   "win": 3.74
+  },
+  {
+   "key": "50|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 50,
+   "n": 17,
+   "win": 2.47
+  },
+  {
+   "key": "111|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 111,
+   "n": 70,
+   "win": 2.43
+  },
+  {
+   "key": "89|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 89,
+   "n": 85,
+   "win": 2.41
+  },
+  {
+   "key": "98|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 98,
+   "n": 61,
+   "win": 1.72
+  },
+  {
+   "key": "17|1028,3086",
+   "pair": "Erosion + BEES!!!",
+   "c": 17,
+   "n": 24,
+   "win": 1.58
+  },
+  {
+   "key": "29|1225,1328",
+   "pair": "Dual Wield + Critical Rhythm",
+   "c": 29,
+   "n": 88,
+   "win": -0.26
+  },
+  {
+   "key": "143|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 143,
+   "n": 62,
+   "win": -0.94
+  },
+  {
+   "key": "45|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 45,
+   "n": 86,
+   "win": -2.68
+  },
+  {
+   "key": "15|1036,1092",
+   "pair": "Firebrand + Vulnerability",
+   "c": 15,
+   "n": 15,
+   "win": -19.99
+  }
+ ]
+}

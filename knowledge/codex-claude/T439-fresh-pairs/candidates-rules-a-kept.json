@@ -1,0 +1,3334 @@
+[
+ {
+  "c": 30,
+  "cards": [
+   1045,
+   1048
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Jeweled Gauntlet"
+  ],
+  "n": 140,
+  "win": 7.23,
+  "raw": 9.82,
+  "link": "both abilities",
+  "existing": 2.76,
+  "existingN": 8227
+ },
+ {
+  "c": 30,
+  "cards": [
+   1030,
+   3094
+  ],
+  "names": [
+   "Eureka",
+   "Lich Brain"
+  ],
+  "n": 164,
+  "win": 6.86,
+  "raw": 8.95,
+  "link": "both ap",
+  "existing": 2.76,
+  "existingN": 8227
+ },
+ {
+  "c": 54,
+  "cards": [
+   2076,
+   3049
+  ],
+  "names": [
+   "Stay Resolute",
+   "Armored Impact"
+  ],
+  "n": 173,
+  "win": 13.1,
+  "raw": 16.89,
+  "link": "both abilities",
+  "existing": 4,
+  "existingN": 5290
+ },
+ {
+  "c": 54,
+  "cards": [
+   3049,
+   3263
+  ],
+  "names": [
+   "Armored Impact",
+   "Steadfaster Presence"
+  ],
+  "n": 264,
+  "win": 11.55,
+  "raw": 13.74,
+  "link": "both resists",
+  "existing": 4,
+  "existingN": 5290
+ },
+ {
+  "c": 901,
+  "cards": [
+   1048,
+   3078
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "The Boom and the Bass"
+  ],
+  "n": 322,
+  "win": 11.06,
+  "raw": 12.78,
+  "link": "both abilities",
+  "existing": 3.04,
+  "existingN": 10751
+ },
+ {
+  "c": 23,
+  "cards": [
+   1077,
+   1079
+  ],
+  "names": [
+   "Soul Siphon",
+   "Symphony of War"
+  ],
+  "n": 111,
+  "win": 5.37,
+  "raw": 7.79,
+  "link": "both omnivamp",
+  "existing": 4.62,
+  "existingN": 3107
+ },
+ {
+  "c": 23,
+  "cards": [
+   2096,
+   3131
+  ],
+  "names": [
+   "Lil' Extra Help",
+   "Still Here"
+  ],
+  "n": 178,
+  "win": 4.87,
+  "raw": 6.23,
+  "link": "both attack_speed",
+  "existing": 4.62,
+  "existingN": 3107
+ },
+ {
+  "c": 104,
+  "cards": [
+   1077,
+   1134
+  ],
+  "names": [
+   "Soul Siphon",
+   "Draw Your Sword"
+  ],
+  "n": 554,
+  "win": 15.34,
+  "raw": 16.72,
+  "link": "both omnivamp",
+  "existing": 3.57,
+  "existingN": 8433
+ },
+ {
+  "c": 104,
+  "cards": [
+   1134,
+   3018
+  ],
+  "names": [
+   "Draw Your Sword",
+   "Big Shot"
+  ],
+  "n": 287,
+  "win": 13.69,
+  "raw": 16.07,
+  "link": "both ad",
+  "existing": 3.57,
+  "existingN": 8433
+ },
+ {
+  "c": 64,
+  "cards": [
+   2078,
+   3078
+  ],
+  "names": [
+   "Chain Reaction",
+   "The Boom and the Bass"
+  ],
+  "n": 108,
+  "win": 4.55,
+  "raw": 6.66,
+  "link": "both abilities",
+  "existing": 1.48,
+  "existingN": 2294
+ },
+ {
+  "c": 84,
+  "cards": [
+   1156,
+   3150
+  ],
+  "names": [
+   "Wooglet's Witchcap",
+   "Upgrade Stormsurge"
+  ],
+  "n": 132,
+  "win": 10.88,
+  "raw": 15,
+  "link": "both gold_items",
+  "existing": 3.33,
+  "existingN": 4277
+ },
+ {
+  "c": 84,
+  "cards": [
+   1129,
+   1156
+  ],
+  "names": [
+   "Marksmage",
+   "Wooglet's Witchcap"
+  ],
+  "n": 115,
+  "win": 7.62,
+  "raw": 10.93,
+  "link": "both ap",
+  "existing": 3.33,
+  "existingN": 4277
+ },
+ {
+  "c": 18,
+  "cards": [
+   1225,
+   3131
+  ],
+  "names": [
+   "Dual Wield",
+   "Still Here"
+  ],
+  "n": 360,
+  "win": 9.26,
+  "raw": 10.54,
+  "link": "both attack_speed",
+  "existing": 2.28,
+  "existingN": 11380
+ },
+ {
+  "c": 121,
+  "cards": [
+   1048,
+   3078
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "The Boom and the Bass"
+  ],
+  "n": 212,
+  "win": 4.32,
+  "raw": 5.34,
+  "link": "both abilities",
+  "existing": 0.96,
+  "existingN": 4060
+ },
+ {
+  "c": 68,
+  "cards": [
+   1030,
+   3060
+  ],
+  "names": [
+   "Eureka",
+   "One Hit Wonder"
+  ],
+  "n": 104,
+  "win": 7.01,
+  "raw": 10.37,
+  "link": "both ability_haste",
+  "existing": 2.91,
+  "existingN": 2734
+ },
+ {
+  "c": 68,
+  "cards": [
+   1045,
+   1097
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Witchful Thinking"
+  ],
+  "n": 117,
+  "win": 4.94,
+  "raw": 7.05,
+  "link": "both ap",
+  "existing": 2.91,
+  "existingN": 2734
+ },
+ {
+  "c": 15,
+  "cards": [
+   1081,
+   1225
+  ],
+  "names": [
+   "Tap Dancer",
+   "Dual Wield"
+  ],
+  "n": 141,
+  "win": 7.23,
+  "raw": 9.8,
+  "link": "both attack_speed",
+  "existing": 2.42,
+  "existingN": 6972
+ },
+ {
+  "c": 15,
+  "cards": [
+   1077,
+   2009
+  ],
+  "names": [
+   "Soul Siphon",
+   "Zealot"
+  ],
+  "n": 193,
+  "win": 7.04,
+  "raw": 8.86,
+  "link": "both crit_chance",
+  "existing": 2.42,
+  "existingN": 6972
+ },
+ {
+  "c": 350,
+  "cards": [
+   3025,
+   3163
+  ],
+  "names": [
+   "Sound Barrier",
+   "Enchanting Butterflies"
+  ],
+  "n": 312,
+  "win": 9.62,
+  "raw": 11.16,
+  "link": "both shield",
+  "existing": 4.19,
+  "existingN": 7814
+ },
+ {
+  "c": 350,
+  "cards": [
+   1420,
+   3121
+  ],
+  "names": [
+   "Sonata",
+   "Fruitify"
+  ],
+  "n": 147,
+  "win": 8.61,
+  "raw": 11.54,
+  "link": "both heal",
+  "existing": 4.19,
+  "existingN": 7814
+ },
+ {
+  "c": 236,
+  "cards": [
+   1048,
+   1092
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Vulnerability"
+  ],
+  "n": 263,
+  "win": 11.66,
+  "raw": 13.88,
+  "link": "both crit_chance",
+  "existing": 5.33,
+  "existingN": 7719
+ },
+ {
+  "c": 236,
+  "cards": [
+   1092,
+   3081
+  ],
+  "names": [
+   "Vulnerability",
+   "Weapon of Destiny"
+  ],
+  "n": 137,
+  "win": 11.03,
+  "raw": 15.05,
+  "link": "both gold_items",
+  "existing": 5.33,
+  "existingN": 7719
+ },
+ {
+  "c": 14,
+  "cards": [
+   1353,
+   3262
+  ],
+  "names": [
+   "Tank Engine",
+   "Slime Time"
+  ],
+  "n": 102,
+  "win": 11.37,
+  "raw": 16.94,
+  "link": "both health",
+  "existing": 5.73,
+  "existingN": 5733
+ },
+ {
+  "c": 51,
+  "cards": [
+   1077,
+   1134
+  ],
+  "names": [
+   "Soul Siphon",
+   "Draw Your Sword"
+  ],
+  "n": 114,
+  "win": 10.71,
+  "raw": 15.4,
+  "link": "both omnivamp",
+  "existing": 1.91,
+  "existingN": 15989
+ },
+ {
+  "c": 51,
+  "cards": [
+   1071,
+   3048
+  ],
+  "names": [
+   "Scopier Weapons",
+   "Bouncing Bees"
+  ],
+  "n": 183,
+  "win": 9.54,
+  "raw": 12.14,
+  "link": "both basic_attacks",
+  "existing": 1.91,
+  "existingN": 15989
+ },
+ {
+  "c": 81,
+  "cards": [
+   1134,
+   1206
+  ],
+  "names": [
+   "Draw Your Sword",
+   "escAPADe"
+  ],
+  "n": 106,
+  "win": 12.85,
+  "raw": 18.92,
+  "link": "both ad",
+  "existing": 2.99,
+  "existingN": 8044
+ },
+ {
+  "c": 81,
+  "cards": [
+   1134,
+   1996
+  ],
+  "names": [
+   "Draw Your Sword",
+   "Upgrade Sheen"
+  ],
+  "n": 169,
+  "win": 12.11,
+  "raw": 15.69,
+  "link": "both basic_attacks",
+  "existing": 2.99,
+  "existingN": 8044
+ },
+ {
+  "c": 32,
+  "cards": [
+   1045,
+   2077
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Ravenous Bind"
+  ],
+  "n": 129,
+  "win": 10.97,
+  "raw": 15.23,
+  "link": "both abilities",
+  "existing": 2.81,
+  "existingN": 4563
+ },
+ {
+  "c": 32,
+  "cards": [
+   1353,
+   1401
+  ],
+  "names": [
+   "Tank Engine",
+   "Growth Spurt"
+  ],
+  "n": 116,
+  "win": 8.77,
+  "raw": 12.55,
+  "link": "both health",
+  "existing": 2.81,
+  "existingN": 4563
+ },
+ {
+  "c": 245,
+  "cards": [
+   3086,
+   3150
+  ],
+  "names": [
+   "BEES!!!",
+   "Upgrade Stormsurge"
+  ],
+  "n": 170,
+  "win": 10.57,
+  "raw": 13.68,
+  "link": "both ap",
+  "existing": 4.77,
+  "existingN": 4359
+ },
+ {
+  "c": 245,
+  "cards": [
+   1029,
+   1390
+  ],
+  "names": [
+   "Ethereal Weapon",
+   "Phenomenal Evil"
+  ],
+  "n": 131,
+  "win": 9.94,
+  "raw": 13.73,
+  "link": "both abilities",
+  "existing": 4.77,
+  "existingN": 4359
+ },
+ {
+  "c": 67,
+  "cards": [
+   1225,
+   3131
+  ],
+  "names": [
+   "Dual Wield",
+   "Still Here"
+  ],
+  "n": 648,
+  "win": 10.01,
+  "raw": 10.79,
+  "link": "both attack_speed",
+  "existing": 3.4,
+  "existingN": 10375
+ },
+ {
+  "c": 67,
+  "cards": [
+   1225,
+   3085
+  ],
+  "names": [
+   "Dual Wield",
+   "Flow of Spirit"
+  ],
+  "n": 431,
+  "win": 9.99,
+  "raw": 11.14,
+  "link": "both attack_speed",
+  "existing": 3.4,
+  "existingN": 10375
+ },
+ {
+  "c": 150,
+  "cards": [
+   1181,
+   1225
+  ],
+  "names": [
+   "Heavy Hitter",
+   "Dual Wield"
+  ],
+  "n": 102,
+  "win": 5.47,
+  "raw": 8.15,
+  "link": "both on_hit",
+  "existing": 3.39,
+  "existingN": 1834
+ },
+ {
+  "c": 38,
+  "cards": [
+   1056,
+   1344
+  ],
+  "names": [
+   "Mind to Matter",
+   "Final Form"
+  ],
+  "n": 122,
+  "win": 9.57,
+  "raw": 13.49,
+  "link": "both health",
+  "existing": 3.88,
+  "existingN": 2563
+ },
+ {
+  "c": 38,
+  "cards": [
+   3036,
+   3051
+  ],
+  "names": [
+   "Double Time",
+   "Blue Barrier"
+  ],
+  "n": 106,
+  "win": 9.02,
+  "raw": 13.27,
+  "link": "both abilities",
+  "existing": 3.88,
+  "existingN": 2563
+ },
+ {
+  "c": 246,
+  "cards": [
+   2123,
+   3060
+  ],
+  "names": [
+   "Overloaded",
+   "One Hit Wonder"
+  ],
+  "n": 259,
+  "win": 5.63,
+  "raw": 6.72,
+  "link": "both ability_haste",
+  "existing": 2.5,
+  "existingN": 2956
+ },
+ {
+  "c": 246,
+  "cards": [
+   1068,
+   3060
+  ],
+  "names": [
+   "Recursion",
+   "One Hit Wonder"
+  ],
+  "n": 123,
+  "win": 4.34,
+  "raw": 6.1,
+  "link": "both ability_haste",
+  "existing": 2.5,
+  "existingN": 2956
+ },
+ {
+  "c": 21,
+  "cards": [
+   1007,
+   3078
+  ],
+  "names": [
+   "Blunt Force",
+   "The Boom and the Bass"
+  ],
+  "n": 130,
+  "win": 11.16,
+  "raw": 15.45,
+  "link": "both ad",
+  "existing": 3.09,
+  "existingN": 10839
+ },
+ {
+  "c": 13,
+  "cards": [
+   1311,
+   1390
+  ],
+  "names": [
+   "Overflow",
+   "Phenomenal Evil"
+  ],
+  "n": 441,
+  "win": 9,
+  "raw": 10.02,
+  "link": "both abilities",
+  "existing": 6.6,
+  "existingN": 8383
+ },
+ {
+  "c": 13,
+  "cards": [
+   1004,
+   3170
+  ],
+  "names": [
+   "Back To Basics",
+   "HEAVY"
+  ],
+  "n": 160,
+  "win": 8.8,
+  "raw": 11.55,
+  "link": "both ability_haste",
+  "existing": 6.6,
+  "existingN": 8383
+ },
+ {
+  "c": 28,
+  "cards": [
+   1390,
+   2132
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "Warlock Juicebox"
+  ],
+  "n": 127,
+  "win": 7.51,
+  "raw": 10.47,
+  "link": "both ap",
+  "existing": 4.18,
+  "existingN": 1396
+ },
+ {
+  "c": 136,
+  "cards": [
+   1045,
+   1053
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Mad Scientist"
+  ],
+  "n": 128,
+  "win": 7.8,
+  "raw": 10.84,
+  "link": "both ap",
+  "existing": 3.26,
+  "existingN": 8546
+ },
+ {
+  "c": 136,
+  "cards": [
+   1045,
+   2131
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Don't Change the Channel"
+  ],
+  "n": 550,
+  "win": 7.74,
+  "raw": 8.44,
+  "link": "both abilities",
+  "existing": 3.26,
+  "existingN": 8546
+ },
+ {
+  "c": 875,
+  "cards": [
+   1041,
+   1401
+  ],
+  "names": [
+   "Goliath",
+   "Growth Spurt"
+  ],
+  "n": 175,
+  "win": 10.74,
+  "raw": 13.81,
+  "link": "both health",
+  "existing": 5.78,
+  "existingN": 7154
+ },
+ {
+  "c": 11,
+  "cards": [
+   2009,
+   3131
+  ],
+  "names": [
+   "Zealot",
+   "Still Here"
+  ],
+  "n": 200,
+  "win": 10.56,
+  "raw": 13.2,
+  "link": "both attack_speed",
+  "existing": 3.26,
+  "existingN": 7112
+ },
+ {
+  "c": 11,
+  "cards": [
+   2009,
+   2010
+  ],
+  "names": [
+   "Zealot",
+   "Double Tap"
+  ],
+  "n": 144,
+  "win": 10.01,
+  "raw": 13.48,
+  "link": "both crit_chance",
+  "existing": 3.26,
+  "existingN": 7112
+ },
+ {
+  "c": 800,
+  "cards": [
+   3086,
+   3150
+  ],
+  "names": [
+   "BEES!!!",
+   "Upgrade Stormsurge"
+  ],
+  "n": 337,
+  "win": 9.22,
+  "raw": 10.58,
+  "link": "both ap",
+  "existing": 3.09,
+  "existingN": 7161
+ },
+ {
+  "c": 800,
+  "cards": [
+   1030,
+   1098
+  ],
+  "names": [
+   "Eureka",
+   "With Haste"
+  ],
+  "n": 234,
+  "win": 8.98,
+  "raw": 10.9,
+  "link": "both ability_haste",
+  "existing": 3.09,
+  "existingN": 7161
+ },
+ {
+  "c": 76,
+  "cards": [
+   3086,
+   3150
+  ],
+  "names": [
+   "BEES!!!",
+   "Upgrade Stormsurge"
+  ],
+  "n": 357,
+  "win": 8.84,
+  "raw": 10.07,
+  "link": "both ap",
+  "existing": 3.67,
+  "existingN": 4642
+ },
+ {
+  "c": 90,
+  "cards": [
+   1028,
+   3086
+  ],
+  "names": [
+   "Erosion",
+   "BEES!!!"
+  ],
+  "n": 347,
+  "win": 6.57,
+  "raw": 7.51,
+  "link": "BEES!!! gives dot (T439)",
+  "existing": 2.65,
+  "existingN": 8103
+ },
+ {
+  "c": 90,
+  "cards": [
+   1053,
+   3086
+  ],
+  "names": [
+   "Mad Scientist",
+   "BEES!!!"
+  ],
+  "n": 114,
+  "win": 6.09,
+  "raw": 8.76,
+  "link": "both ap",
+  "existing": 2.65,
+  "existingN": 8103
+ },
+ {
+  "c": 163,
+  "cards": [
+   1048,
+   3059
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "No Mana, No Problem"
+  ],
+  "n": 125,
+  "win": 7.29,
+  "raw": 10.21,
+  "link": "both ap",
+  "existing": 2.86,
+  "existingN": 3284
+ },
+ {
+  "c": 163,
+  "cards": [
+   1030,
+   3150
+  ],
+  "names": [
+   "Eureka",
+   "Upgrade Stormsurge"
+  ],
+  "n": 196,
+  "win": 6.68,
+  "raw": 8.38,
+  "link": "both ap",
+  "existing": 2.86,
+  "existingN": 3284
+ },
+ {
+  "c": 25,
+  "cards": [
+   1030,
+   1136
+  ],
+  "names": [
+   "Eureka",
+   "Slap Around"
+  ],
+  "n": 198,
+  "win": 9.01,
+  "raw": 11.28,
+  "link": "both ap",
+  "existing": 4.05,
+  "existingN": 8680
+ },
+ {
+  "c": 25,
+  "cards": [
+   1150,
+   2072
+  ],
+  "names": [
+   "Bread And Jam",
+   "Spell Split"
+  ],
+  "n": 163,
+  "win": 8.03,
+  "raw": 10.49,
+  "link": "both abilities",
+  "existing": 4.05,
+  "existingN": 8680
+ },
+ {
+  "c": 55,
+  "cards": [
+   1214,
+   3078
+  ],
+  "names": [
+   "Spin To Win",
+   "The Boom and the Bass"
+  ],
+  "n": 211,
+  "win": 6.89,
+  "raw": 8.52,
+  "link": "both abilities",
+  "existing": 3.02,
+  "existingN": 6919
+ },
+ {
+  "c": 55,
+  "cards": [
+   1011,
+   1211
+  ],
+  "names": [
+   "Can't Touch This",
+   "It's Killing Time"
+  ],
+  "n": 257,
+  "win": 6.81,
+  "raw": 8.14,
+  "link": "both ult",
+  "existing": 3.02,
+  "existingN": 6919
+ },
+ {
+  "c": 166,
+  "cards": [
+   1092,
+   2010
+  ],
+  "names": [
+   "Vulnerability",
+   "Double Tap"
+  ],
+  "n": 177,
+  "win": 8.21,
+  "raw": 10.53,
+  "link": "both crit_chance",
+  "existing": 2.44,
+  "existingN": 4528
+ },
+ {
+  "c": 166,
+  "cards": [
+   1225,
+   3018
+  ],
+  "names": [
+   "Dual Wield",
+   "Big Shot"
+  ],
+  "n": 109,
+  "win": 7.09,
+  "raw": 10.34,
+  "link": "both attack_speed",
+  "existing": 2.44,
+  "existingN": 4528
+ },
+ {
+  "c": 33,
+  "cards": [
+   3049,
+   3171
+  ],
+  "names": [
+   "Armored Impact",
+   "POWER"
+  ],
+  "n": 113,
+  "win": 8.51,
+  "raw": 12.27,
+  "link": "both abilities",
+  "existing": 2.97,
+  "existingN": 3120
+ },
+ {
+  "c": 33,
+  "cards": [
+   2139,
+   3263
+  ],
+  "names": [
+   "Porcupine",
+   "Steadfaster Presence"
+  ],
+  "n": 250,
+  "win": 8.12,
+  "raw": 9.74,
+  "link": "both resists",
+  "existing": 2.97,
+  "existingN": 3120
+ },
+ {
+  "c": 43,
+  "cards": [
+   1076,
+   2104
+  ],
+  "names": [
+   "Sonic Boom",
+   "Spirit Bomb"
+  ],
+  "n": 109,
+  "win": 8.45,
+  "raw": 12.33,
+  "link": "both heal",
+  "existing": 2.95,
+  "existingN": 4773
+ },
+ {
+  "c": 43,
+  "cards": [
+   1324,
+   3163
+  ],
+  "names": [
+   "Protein Shake",
+   "Enchanting Butterflies"
+  ],
+  "n": 108,
+  "win": 6.91,
+  "raw": 10.11,
+  "link": "both heal",
+  "existing": 2.95,
+  "existingN": 4773
+ },
+ {
+  "c": 145,
+  "cards": [
+   3086,
+   3150
+  ],
+  "names": [
+   "BEES!!!",
+   "Upgrade Stormsurge"
+  ],
+  "n": 247,
+  "win": 13.1,
+  "raw": 15.75,
+  "link": "both ap",
+  "existing": 2.78,
+  "existingN": 6512
+ },
+ {
+  "c": 111,
+  "cards": [
+   1353,
+   1361
+  ],
+  "names": [
+   "Tank Engine",
+   "Icathia's Fall"
+  ],
+  "n": 219,
+  "win": 9.28,
+  "raw": 11.4,
+  "link": "both health",
+  "existing": 3.08,
+  "existingN": 8819
+ },
+ {
+  "c": 105,
+  "cards": [
+   1129,
+   1156
+  ],
+  "names": [
+   "Marksmage",
+   "Wooglet's Witchcap"
+  ],
+  "n": 116,
+  "win": 9.38,
+  "raw": 13.42,
+  "link": "both ap",
+  "existing": 4.16,
+  "existingN": 4001
+ },
+ {
+  "c": 105,
+  "cards": [
+   1310,
+   3078
+  ],
+  "names": [
+   "Clown College",
+   "The Boom and the Bass"
+  ],
+  "n": 120,
+  "win": 7.54,
+  "raw": 10.69,
+  "link": "both ad",
+  "existing": 4.16,
+  "existingN": 4001
+ },
+ {
+  "c": 110,
+  "cards": [
+   2132,
+   3086
+  ],
+  "names": [
+   "Warlock Juicebox",
+   "BEES!!!"
+  ],
+  "n": 131,
+  "win": 10.76,
+  "raw": 14.86,
+  "link": "both ap",
+  "existing": 1.87,
+  "existingN": 5493
+ },
+ {
+  "c": 103,
+  "cards": [
+   1180,
+   2132
+  ],
+  "names": [
+   "Big Brain",
+   "Warlock Juicebox"
+  ],
+  "n": 200,
+  "win": 6.76,
+  "raw": 8.45,
+  "link": "both ap",
+  "existing": 3.46,
+  "existingN": 7357
+ },
+ {
+  "c": 222,
+  "cards": [
+   1036,
+   1081
+  ],
+  "names": [
+   "Firebrand",
+   "Tap Dancer"
+  ],
+  "n": 292,
+  "win": 7.99,
+  "raw": 9.36,
+  "link": "both basic_attacks",
+  "existing": 2.3,
+  "existingN": 15255
+ },
+ {
+  "c": 222,
+  "cards": [
+   1225,
+   3131
+  ],
+  "names": [
+   "Dual Wield",
+   "Still Here"
+  ],
+  "n": 631,
+  "win": 7.93,
+  "raw": 8.56,
+  "link": "both attack_speed",
+  "existing": 2.3,
+  "existingN": 15255
+ },
+ {
+  "c": 3,
+  "cards": [
+   1353,
+   1401
+  ],
+  "names": [
+   "Tank Engine",
+   "Growth Spurt"
+  ],
+  "n": 183,
+  "win": 9.13,
+  "raw": 11.62,
+  "link": "both health",
+  "existing": 3.33,
+  "existingN": 5333
+ },
+ {
+  "c": 3,
+  "cards": [
+   1053,
+   1353
+  ],
+  "names": [
+   "Mad Scientist",
+   "Tank Engine"
+  ],
+  "n": 155,
+  "win": 8.62,
+  "raw": 11.4,
+  "link": "both health",
+  "existing": 3.33,
+  "existingN": 5333
+ },
+ {
+  "c": 7,
+  "cards": [
+   1097,
+   3086
+  ],
+  "names": [
+   "Witchful Thinking",
+   "BEES!!!"
+  ],
+  "n": 115,
+  "win": 7.65,
+  "raw": 10.97,
+  "link": "both ap",
+  "existing": 2.69,
+  "existingN": 2881
+ },
+ {
+  "c": 157,
+  "cards": [
+   1007,
+   3116
+  ],
+  "names": [
+   "Blunt Force",
+   "Take'em Down Down Down"
+  ],
+  "n": 101,
+  "win": 7.62,
+  "raw": 11.39,
+  "link": "both ad",
+  "existing": 2.62,
+  "existingN": 8391
+ },
+ {
+  "c": 161,
+  "cards": [
+   1030,
+   1098
+  ],
+  "names": [
+   "Eureka",
+   "With Haste"
+  ],
+  "n": 221,
+  "win": 7.01,
+  "raw": 8.6,
+  "link": "both ability_haste",
+  "existing": 1.26,
+  "existingN": 8067
+ },
+ {
+  "c": 161,
+  "cards": [
+   3081,
+   3150
+  ],
+  "names": [
+   "Weapon of Destiny",
+   "Upgrade Stormsurge"
+  ],
+  "n": 239,
+  "win": 6.14,
+  "raw": 7.42,
+  "link": "both gold_items",
+  "existing": 1.26,
+  "existingN": 8067
+ },
+ {
+  "c": 98,
+  "cards": [
+   1333,
+   1353
+  ],
+  "names": [
+   "Escape Plan",
+   "Tank Engine"
+  ],
+  "n": 143,
+  "win": 10.96,
+  "raw": 14.8,
+  "link": "both health",
+  "existing": 3.84,
+  "existingN": 5286
+ },
+ {
+  "c": 98,
+  "cards": [
+   1353,
+   3262
+  ],
+  "names": [
+   "Tank Engine",
+   "Slime Time"
+  ],
+  "n": 108,
+  "win": 9.81,
+  "raw": 14.35,
+  "link": "both health",
+  "existing": 3.84,
+  "existingN": 5286
+ },
+ {
+  "c": 96,
+  "cards": [
+   1129,
+   2016
+  ],
+  "names": [
+   "Marksmage",
+   "Juiced"
+  ],
+  "n": 106,
+  "win": 6.31,
+  "raw": 9.28,
+  "link": "both on_hit",
+  "existing": 2.67,
+  "existingN": 6035
+ },
+ {
+  "c": 45,
+  "cards": [
+   1030,
+   3060
+  ],
+  "names": [
+   "Eureka",
+   "One Hit Wonder"
+  ],
+  "n": 312,
+  "win": 8.87,
+  "raw": 10.29,
+  "link": "both ability_haste",
+  "existing": 5.54,
+  "existingN": 6069
+ },
+ {
+  "c": 91,
+  "cards": [
+   1007,
+   1310
+  ],
+  "names": [
+   "Blunt Force",
+   "Clown College"
+  ],
+  "n": 306,
+  "win": 4.26,
+  "raw": 4.96,
+  "link": "both ad",
+  "existing": 1.94,
+  "existingN": 3797
+ },
+ {
+  "c": 234,
+  "cards": [
+   1077,
+   1310
+  ],
+  "names": [
+   "Soul Siphon",
+   "Clown College"
+  ],
+  "n": 144,
+  "win": 5.52,
+  "raw": 7.44,
+  "link": "both basic_attacks",
+  "existing": 4.26,
+  "existingN": 4048
+ },
+ {
+  "c": 234,
+  "cards": [
+   1048,
+   3078
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "The Boom and the Bass"
+  ],
+  "n": 103,
+  "win": 4.84,
+  "raw": 7.19,
+  "link": "both abilities",
+  "existing": 4.26,
+  "existingN": 4048
+ },
+ {
+  "c": 412,
+  "cards": [
+   1181,
+   3049
+  ],
+  "names": [
+   "Heavy Hitter",
+   "Armored Impact"
+  ],
+  "n": 499,
+  "win": 9.17,
+  "raw": 10.09,
+  "link": "both on_hit",
+  "existing": 3.83,
+  "existingN": 8113
+ },
+ {
+  "c": 27,
+  "cards": [
+   1332,
+   2132
+  ],
+  "names": [
+   "Ominous Pact",
+   "Warlock Juicebox"
+  ],
+  "n": 155,
+  "win": 7.24,
+  "raw": 9.58,
+  "link": "both omnivamp",
+  "existing": 1.97,
+  "existingN": 3775
+ },
+ {
+  "c": 27,
+  "cards": [
+   1390,
+   3170
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "HEAVY"
+  ],
+  "n": 132,
+  "win": 7.05,
+  "raw": 9.72,
+  "link": "both ability_haste",
+  "existing": 1.97,
+  "existingN": 3775
+ },
+ {
+  "c": 75,
+  "cards": [
+   1058,
+   2111
+  ],
+  "names": [
+   "Mystic Punch",
+   "BONK!"
+  ],
+  "n": 113,
+  "win": 6.58,
+  "raw": 9.49,
+  "link": "both basic_attacks",
+  "existing": 5.11,
+  "existingN": 3563
+ },
+ {
+  "c": 75,
+  "cards": [
+   1068,
+   2111
+  ],
+  "names": [
+   "Recursion",
+   "BONK!"
+  ],
+  "n": 141,
+  "win": 6.45,
+  "raw": 8.74,
+  "link": "both abilities",
+  "existing": 5.11,
+  "existingN": 3563
+ },
+ {
+  "c": 429,
+  "cards": [
+   1081,
+   3131
+  ],
+  "names": [
+   "Tap Dancer",
+   "Still Here"
+  ],
+  "n": 306,
+  "win": 5.91,
+  "raw": 6.88,
+  "link": "both attack_speed",
+  "existing": 3.38,
+  "existingN": 5239
+ },
+ {
+  "c": 147,
+  "cards": [
+   1113,
+   1373
+  ],
+  "names": [
+   "Skilled Sniper",
+   "Shrink Engine"
+  ],
+  "n": 162,
+  "win": 7.81,
+  "raw": 10.22,
+  "link": "both ability_haste",
+  "existing": 2.15,
+  "existingN": 7898
+ },
+ {
+  "c": 101,
+  "cards": [
+   1373,
+   3060
+  ],
+  "names": [
+   "Shrink Engine",
+   "One Hit Wonder"
+  ],
+  "n": 102,
+  "win": 9.82,
+  "raw": 14.63,
+  "link": "both ability_haste",
+  "existing": 1.4,
+  "existingN": 10269
+ },
+ {
+  "c": 101,
+  "cards": [
+   1113,
+   2116
+  ],
+  "names": [
+   "Skilled Sniper",
+   "Pursuit of Power"
+  ],
+  "n": 154,
+  "win": 8.01,
+  "raw": 10.6,
+  "link": "both abilities",
+  "existing": 1.4,
+  "existingN": 10269
+ },
+ {
+  "c": 44,
+  "cards": [
+   1067,
+   3049
+  ],
+  "names": [
+   "Rejuvenation",
+   "Armored Impact"
+  ],
+  "n": 101,
+  "win": 6.23,
+  "raw": 9.32,
+  "link": "both abilities",
+  "existing": 1.18,
+  "existingN": 2184
+ },
+ {
+  "c": 35,
+  "cards": [
+   1048,
+   1390
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Phenomenal Evil"
+  ],
+  "n": 112,
+  "win": 7,
+  "raw": 10.13,
+  "link": "both ap",
+  "existing": 1.93,
+  "existingN": 6064
+ },
+ {
+  "c": 142,
+  "cards": [
+   1030,
+   3060
+  ],
+  "names": [
+   "Eureka",
+   "One Hit Wonder"
+  ],
+  "n": 245,
+  "win": 6.85,
+  "raw": 8.24,
+  "link": "both ability_haste",
+  "existing": 0.21,
+  "existingN": 2995
+ },
+ {
+  "c": 57,
+  "cards": [
+   1319,
+   1353
+  ],
+  "names": [
+   "Upgrade Immolate",
+   "Tank Engine"
+  ],
+  "n": 143,
+  "win": 9.54,
+  "raw": 12.87,
+  "link": "both health",
+  "existing": 3.08,
+  "existingN": 4762
+ },
+ {
+  "c": 57,
+  "cards": [
+   1353,
+   1361
+  ],
+  "names": [
+   "Tank Engine",
+   "Icathia's Fall"
+  ],
+  "n": 129,
+  "win": 8.23,
+  "raw": 11.42,
+  "link": "both health",
+  "existing": 3.08,
+  "existingN": 4762
+ },
+ {
+  "c": 202,
+  "cards": [
+   3078,
+   3086
+  ],
+  "names": [
+   "The Boom and the Bass",
+   "BEES!!!"
+  ],
+  "n": 169,
+  "win": 8.65,
+  "raw": 11.21,
+  "link": "both abilities",
+  "existing": 1.98,
+  "existingN": 10221
+ },
+ {
+  "c": 37,
+  "cards": [
+   1118,
+   2104
+  ],
+  "names": [
+   "Critical Healing",
+   "Spirit Bomb"
+  ],
+  "n": 258,
+  "win": 9.87,
+  "raw": 11.79,
+  "link": "both heal",
+  "existing": 2.78,
+  "existingN": 7542
+ },
+ {
+  "c": 910,
+  "cards": [
+   1098,
+   1388
+  ],
+  "names": [
+   "With Haste",
+   "Infinite Recursion"
+  ],
+  "n": 108,
+  "win": 7.4,
+  "raw": 10.83,
+  "link": "both ability_haste",
+  "existing": 3.85,
+  "existingN": 3476
+ },
+ {
+  "c": 518,
+  "cards": [
+   1048,
+   1415
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Twin Fire"
+  ],
+  "n": 102,
+  "win": 7.36,
+  "raw": 10.97,
+  "link": "both crit_chance",
+  "existing": 1.96,
+  "existingN": 3903
+ },
+ {
+  "c": 134,
+  "cards": [
+   3086,
+   3150
+  ],
+  "names": [
+   "BEES!!!",
+   "Upgrade Stormsurge"
+  ],
+  "n": 334,
+  "win": 8.16,
+  "raw": 9.38,
+  "link": "both ap",
+  "existing": 3.45,
+  "existingN": 4881
+ },
+ {
+  "c": 80,
+  "cards": [
+   1004,
+   2077
+  ],
+  "names": [
+   "Back To Basics",
+   "Ravenous Bind"
+  ],
+  "n": 142,
+  "win": 5.39,
+  "raw": 7.29,
+  "link": "both heal",
+  "existing": 3.39,
+  "existingN": 3922
+ },
+ {
+  "c": 80,
+  "cards": [
+   2077,
+   3170
+  ],
+  "names": [
+   "Ravenous Bind",
+   "HEAVY"
+  ],
+  "n": 113,
+  "win": 5.36,
+  "raw": 7.73,
+  "link": "both abilities",
+  "existing": 3.39,
+  "existingN": 3922
+ },
+ {
+  "c": 99,
+  "cards": [
+   3086,
+   3172
+  ],
+  "names": [
+   "BEES!!!",
+   "THRASH"
+  ],
+  "n": 195,
+  "win": 8.86,
+  "raw": 11.14,
+  "link": "both abilities",
+  "existing": 2.59,
+  "existingN": 7258
+ },
+ {
+  "c": 99,
+  "cards": [
+   1388,
+   3060
+  ],
+  "names": [
+   "Infinite Recursion",
+   "One Hit Wonder"
+  ],
+  "n": 123,
+  "win": 8.52,
+  "raw": 11.98,
+  "link": "both ability_haste",
+  "existing": 2.59,
+  "existingN": 7258
+ },
+ {
+  "c": 777,
+  "cards": [
+   3078,
+   3116
+  ],
+  "names": [
+   "The Boom and the Bass",
+   "Take'em Down Down Down"
+  ],
+  "n": 171,
+  "win": 9.54,
+  "raw": 12.33,
+  "link": "both abilities",
+  "existing": 1.95,
+  "existingN": 7576
+ },
+ {
+  "c": 777,
+  "cards": [
+   2009,
+   3131
+  ],
+  "names": [
+   "Zealot",
+   "Still Here"
+  ],
+  "n": 190,
+  "win": 7.64,
+  "raw": 9.65,
+  "link": "both attack_speed",
+  "existing": 1.95,
+  "existingN": 7576
+ },
+ {
+  "c": 112,
+  "cards": [
+   1053,
+   2132
+  ],
+  "names": [
+   "Mad Scientist",
+   "Warlock Juicebox"
+  ],
+  "n": 100,
+  "win": 6.89,
+  "raw": 10.34,
+  "link": "both ap",
+  "existing": 1.54,
+  "existingN": 5173
+ },
+ {
+  "c": 267,
+  "cards": [
+   3039,
+   3163
+  ],
+  "names": [
+   "Salvation",
+   "Enchanting Butterflies"
+  ],
+  "n": 144,
+  "win": 6.13,
+  "raw": 8.25,
+  "link": "both heal",
+  "existing": 2.81,
+  "existingN": 5854
+ },
+ {
+  "c": 154,
+  "cards": [
+   1353,
+   3262
+  ],
+  "names": [
+   "Tank Engine",
+   "Slime Time"
+  ],
+  "n": 118,
+  "win": 7.96,
+  "raw": 11.33,
+  "link": "both health",
+  "existing": 6.28,
+  "existingN": 3851
+ },
+ {
+  "c": 63,
+  "cards": [
+   1045,
+   1416
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Hextech Soul"
+  ],
+  "n": 296,
+  "win": 8.52,
+  "raw": 9.96,
+  "link": "both abilities",
+  "existing": 2.94,
+  "existingN": 9638
+ },
+ {
+  "c": 238,
+  "cards": [
+   1310,
+   3078
+  ],
+  "names": [
+   "Clown College",
+   "The Boom and the Bass"
+  ],
+  "n": 147,
+  "win": 9.56,
+  "raw": 12.81,
+  "link": "both ad",
+  "existing": 4.16,
+  "existingN": 5912
+ },
+ {
+  "c": 82,
+  "cards": [
+   1001,
+   1353
+  ],
+  "names": [
+   "Titan's Resolve",
+   "Tank Engine"
+  ],
+  "n": 131,
+  "win": 7.65,
+  "raw": 10.57,
+  "link": "both size",
+  "existing": 2.73,
+  "existingN": 3797
+ },
+ {
+  "c": 200,
+  "cards": [
+   3078,
+   3131
+  ],
+  "names": [
+   "The Boom and the Bass",
+   "Still Here"
+  ],
+  "n": 146,
+  "win": 7.41,
+  "raw": 9.95,
+  "link": "both attack_speed",
+  "existing": 5.92,
+  "existingN": 2967
+ },
+ {
+  "c": 126,
+  "cards": [
+   1068,
+   3060
+  ],
+  "names": [
+   "Recursion",
+   "One Hit Wonder"
+  ],
+  "n": 287,
+  "win": 5.76,
+  "raw": 6.76,
+  "link": "both ability_haste",
+  "existing": 2.94,
+  "existingN": 2170
+ },
+ {
+  "c": 102,
+  "cards": [
+   1181,
+   1353
+  ],
+  "names": [
+   "Heavy Hitter",
+   "Tank Engine"
+  ],
+  "n": 115,
+  "win": 8.73,
+  "raw": 12.53,
+  "link": "both health",
+  "existing": 5.02,
+  "existingN": 2922
+ },
+ {
+  "c": 223,
+  "cards": [
+   1041,
+   3262
+  ],
+  "names": [
+   "Goliath",
+   "Slime Time"
+  ],
+  "n": 204,
+  "win": 10.33,
+  "raw": 12.86,
+  "link": "both health",
+  "existing": 7.1,
+  "existingN": 8874
+ },
+ {
+  "c": 89,
+  "cards": [
+   3049,
+   3129
+  ],
+  "names": [
+   "Armored Impact",
+   "Sap Magic"
+  ],
+  "n": 312,
+  "win": 10.24,
+  "raw": 11.89,
+  "link": "both on_hit",
+  "existing": 3.39,
+  "existingN": 7003
+ },
+ {
+  "c": 39,
+  "cards": [
+   1058,
+   3131
+  ],
+  "names": [
+   "Mystic Punch",
+   "Still Here"
+  ],
+  "n": 114,
+  "win": 6.88,
+  "raw": 9.89,
+  "link": "both attack_speed",
+  "existing": 2.6,
+  "existingN": 2208
+ },
+ {
+  "c": 74,
+  "cards": [
+   1030,
+   3150
+  ],
+  "names": [
+   "Eureka",
+   "Upgrade Stormsurge"
+  ],
+  "n": 131,
+  "win": 8.42,
+  "raw": 11.63,
+  "link": "both ap",
+  "existing": 3.38,
+  "existingN": 4948
+ },
+ {
+  "c": 74,
+  "cards": [
+   1097,
+   3059
+  ],
+  "names": [
+   "Witchful Thinking",
+   "No Mana, No Problem"
+  ],
+  "n": 135,
+  "win": 8.42,
+  "raw": 11.54,
+  "link": "both ap",
+  "existing": 3.38,
+  "existingN": 4948
+ },
+ {
+  "c": 804,
+  "cards": [
+   1336,
+   3081
+  ],
+  "names": [
+   "Upgrade Infinity Edge",
+   "Weapon of Destiny"
+  ],
+  "n": 313,
+  "win": 7.82,
+  "raw": 9.07,
+  "link": "both gold_items",
+  "existing": 3.01,
+  "existingN": 9346
+ },
+ {
+  "c": 888,
+  "cards": [
+   1005,
+   3163
+  ],
+  "names": [
+   "Wee Woo Wee Woo",
+   "Enchanting Butterflies"
+  ],
+  "n": 150,
+  "win": 5.97,
+  "raw": 7.96,
+  "link": "both heal",
+  "existing": 2.04,
+  "existingN": 4125
+ },
+ {
+  "c": 6,
+  "cards": [
+   1152,
+   1181
+  ],
+  "names": [
+   "Steel Your Heart",
+   "Heavy Hitter"
+  ],
+  "n": 184,
+  "win": 8.72,
+  "raw": 11.09,
+  "link": "both health",
+  "existing": 5.73,
+  "existingN": 2182
+ },
+ {
+  "c": 61,
+  "cards": [
+   1030,
+   1098
+  ],
+  "names": [
+   "Eureka",
+   "With Haste"
+  ],
+  "n": 134,
+  "win": 7.18,
+  "raw": 9.86,
+  "link": "both ability_haste",
+  "existing": 2.37,
+  "existingN": 4101
+ },
+ {
+  "c": 8,
+  "cards": [
+   1030,
+   1098
+  ],
+  "names": [
+   "Eureka",
+   "With Haste"
+  ],
+  "n": 172,
+  "win": 9.14,
+  "raw": 11.8,
+  "link": "both ability_haste",
+  "existing": 4.15,
+  "existingN": 4582
+ },
+ {
+  "c": 106,
+  "cards": [
+   2009,
+   3078
+  ],
+  "names": [
+   "Zealot",
+   "The Boom and the Bass"
+  ],
+  "n": 102,
+  "win": 6.22,
+  "raw": 9.27,
+  "link": "both attack_speed",
+  "existing": 4.31,
+  "existingN": 4349
+ },
+ {
+  "c": 432,
+  "cards": [
+   1048,
+   3086
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "BEES!!!"
+  ],
+  "n": 121,
+  "win": 5.6,
+  "raw": 7.92,
+  "link": "both abilities",
+  "existing": 1.39,
+  "existingN": 2944
+ },
+ {
+  "c": 42,
+  "cards": [
+   1048,
+   3018
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Big Shot"
+  ],
+  "n": 146,
+  "win": 9.18,
+  "raw": 12.32,
+  "link": "both crit_chance",
+  "existing": 3,
+  "existingN": 3009
+ },
+ {
+  "c": 50,
+  "cards": [
+   1390,
+   2077
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "Ravenous Bind"
+  ],
+  "n": 198,
+  "win": 9.55,
+  "raw": 11.96,
+  "link": "both abilities",
+  "existing": 1.35,
+  "existingN": 7966
+ },
+ {
+  "c": 50,
+  "cards": [
+   1015,
+   3262
+  ],
+  "names": [
+   "Circle of Death",
+   "Slime Time"
+  ],
+  "n": 123,
+  "win": 9.22,
+  "raw": 12.97,
+  "link": "both heal",
+  "existing": 1.35,
+  "existingN": 7966
+ },
+ {
+  "c": 555,
+  "cards": [
+   1310,
+   3078
+  ],
+  "names": [
+   "Clown College",
+   "The Boom and the Bass"
+  ],
+  "n": 154,
+  "win": 8.29,
+  "raw": 10.98,
+  "link": "both ad",
+  "existing": 1.73,
+  "existingN": 5725
+ },
+ {
+  "c": 555,
+  "cards": [
+   1007,
+   1027
+  ],
+  "names": [
+   "Blunt Force",
+   "Earthwake"
+  ],
+  "n": 121,
+  "win": 5.95,
+  "raw": 8.41,
+  "link": "both ad",
+  "existing": 1.73,
+  "existingN": 5725
+ },
+ {
+  "c": 120,
+  "cards": [
+   1103,
+   3116
+  ],
+  "names": [
+   "Bread And Butter",
+   "Take'em Down Down Down"
+  ],
+  "n": 106,
+  "win": 11.48,
+  "raw": 16.9,
+  "link": "both abilities",
+  "existing": 7.42,
+  "existingN": 2934
+ },
+ {
+  "c": 115,
+  "cards": [
+   1030,
+   3060
+  ],
+  "names": [
+   "Eureka",
+   "One Hit Wonder"
+  ],
+  "n": 254,
+  "win": 9.51,
+  "raw": 11.38,
+  "link": "both ability_haste",
+  "existing": 3.38,
+  "existingN": 5725
+ },
+ {
+  "c": 523,
+  "cards": [
+   1080,
+   1336
+  ],
+  "names": [
+   "Tank It Or Leave It",
+   "Upgrade Infinity Edge"
+  ],
+  "n": 137,
+  "win": 5.52,
+  "raw": 7.53,
+  "link": "both crit_chance",
+  "existing": 2.41,
+  "existingN": 7058
+ },
+ {
+  "c": 523,
+  "cards": [
+   1092,
+   1336
+  ],
+  "names": [
+   "Vulnerability",
+   "Upgrade Infinity Edge"
+  ],
+  "n": 168,
+  "win": 4.4,
+  "raw": 5.71,
+  "link": "both gold_items",
+  "existing": 2.41,
+  "existingN": 7058
+ },
+ {
+  "c": 517,
+  "cards": [
+   3116,
+   3171
+  ],
+  "names": [
+   "Take'em Down Down Down",
+   "POWER"
+  ],
+  "n": 106,
+  "win": 8.44,
+  "raw": 12.42,
+  "link": "both abilities",
+  "existing": 4.47,
+  "existingN": 4240
+ },
+ {
+  "c": 498,
+  "cards": [
+   1007,
+   1079
+  ],
+  "names": [
+   "Blunt Force",
+   "Symphony of War"
+  ],
+  "n": 122,
+  "win": 5.94,
+  "raw": 8.37,
+  "link": "both ad",
+  "existing": 1.62,
+  "existingN": 7365
+ },
+ {
+  "c": 117,
+  "cards": [
+   1005,
+   1420
+  ],
+  "names": [
+   "Wee Woo Wee Woo",
+   "Sonata"
+  ],
+  "n": 216,
+  "win": 9.06,
+  "raw": 11.16,
+  "link": "both heal",
+  "existing": 4.03,
+  "existingN": 4338
+ },
+ {
+  "c": 17,
+  "cards": [
+   2054,
+   3086
+  ],
+  "names": [
+   "Tripleshot",
+   "BEES!!!"
+  ],
+  "n": 283,
+  "win": 11.25,
+  "raw": 13.24,
+  "link": "both abilities",
+  "existing": 4.61,
+  "existingN": 7504
+ },
+ {
+  "c": 36,
+  "cards": [
+   1015,
+   1060
+  ],
+  "names": [
+   "Circle of Death",
+   "Ocean Soul"
+  ],
+  "n": 113,
+  "win": 11.94,
+  "raw": 17.23,
+  "link": "both heal",
+  "existing": 7.04,
+  "existingN": 9545
+ },
+ {
+  "c": 36,
+  "cards": [
+   1353,
+   1361
+  ],
+  "names": [
+   "Tank Engine",
+   "Icathia's Fall"
+  ],
+  "n": 231,
+  "win": 11.83,
+  "raw": 14.39,
+  "link": "both health",
+  "existing": 7.04,
+  "existingN": 9545
+ },
+ {
+  "c": 69,
+  "cards": [
+   1390,
+   2054
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "Tripleshot"
+  ],
+  "n": 145,
+  "win": 4.08,
+  "raw": 5.48,
+  "link": "both abilities",
+  "existing": 1.43,
+  "existingN": 2791
+ },
+ {
+  "c": 22,
+  "cards": [
+   1115,
+   1328
+  ],
+  "names": [
+   "Scopiest Weapons",
+   "Critical Rhythm"
+  ],
+  "n": 433,
+  "win": 10.78,
+  "raw": 12.03,
+  "link": "both basic_attacks",
+  "existing": 5.36,
+  "existingN": 11852
+ },
+ {
+  "c": 22,
+  "cards": [
+   2135,
+   3131
+  ],
+  "names": [
+   "Pin Cushion",
+   "Still Here"
+  ],
+  "n": 229,
+  "win": 10.78,
+  "raw": 13.14,
+  "link": "both attack_speed",
+  "existing": 5.36,
+  "existingN": 11852
+ },
+ {
+  "c": 9,
+  "cards": [
+   3081,
+   3150
+  ],
+  "names": [
+   "Weapon of Destiny",
+   "Upgrade Stormsurge"
+  ],
+  "n": 109,
+  "win": 9.52,
+  "raw": 13.88,
+  "link": "both gold_items",
+  "existing": 1.73,
+  "existingN": 3390
+ },
+ {
+  "c": 9,
+  "cards": [
+   1344,
+   3118
+  ],
+  "names": [
+   "Final Form",
+   "Arcane Axiom"
+  ],
+  "n": 105,
+  "win": 6.45,
+  "raw": 9.53,
+  "link": "both ult",
+  "existing": 1.73,
+  "existingN": 3390
+ },
+ {
+  "c": 72,
+  "cards": [
+   1152,
+   1353
+  ],
+  "names": [
+   "Steel Your Heart",
+   "Tank Engine"
+  ],
+  "n": 133,
+  "win": 7.21,
+  "raw": 9.92,
+  "link": "both health",
+  "existing": 4.12,
+  "existingN": 2112
+ },
+ {
+  "c": 60,
+  "cards": [
+   2132,
+   3150
+  ],
+  "names": [
+   "Warlock Juicebox",
+   "Upgrade Stormsurge"
+  ],
+  "n": 117,
+  "win": 4,
+  "raw": 5.72,
+  "link": "both ap",
+  "existing": 3.5,
+  "existingN": 1315
+ },
+ {
+  "c": 16,
+  "cards": [
+   2104,
+   3039
+  ],
+  "names": [
+   "Spirit Bomb",
+   "Salvation"
+  ],
+  "n": 126,
+  "win": 10.51,
+  "raw": 14.69,
+  "link": "both heal",
+  "existing": 2.85,
+  "existingN": 6746
+ },
+ {
+  "c": 16,
+  "cards": [
+   1324,
+   3163
+  ],
+  "names": [
+   "Protein Shake",
+   "Enchanting Butterflies"
+  ],
+  "n": 276,
+  "win": 9.09,
+  "raw": 10.74,
+  "link": "both heal",
+  "existing": 2.85,
+  "existingN": 6746
+ },
+ {
+  "c": 40,
+  "cards": [
+   2104,
+   3149
+  ],
+  "names": [
+   "Spirit Bomb",
+   "Group Hug"
+  ],
+  "n": 150,
+  "win": 10.24,
+  "raw": 13.65,
+  "link": "both heal",
+  "existing": 3.89,
+  "existingN": 6579
+ },
+ {
+  "c": 40,
+  "cards": [
+   1037,
+   2104
+  ],
+  "names": [
+   "First-Aid Kit",
+   "Spirit Bomb"
+  ],
+  "n": 235,
+  "win": 7.88,
+  "raw": 9.55,
+  "link": "both heal",
+  "existing": 3.89,
+  "existingN": 6579
+ },
+ {
+  "c": 26,
+  "cards": [
+   1133,
+   2087
+  ],
+  "names": [
+   "Magic Missile",
+   "Archmage"
+  ],
+  "n": 178,
+  "win": 10.22,
+  "raw": 13.09,
+  "link": "both abilities",
+  "existing": 3.78,
+  "existingN": 5079
+ },
+ {
+  "c": 26,
+  "cards": [
+   1068,
+   3060
+  ],
+  "names": [
+   "Recursion",
+   "One Hit Wonder"
+  ],
+  "n": 256,
+  "win": 10.06,
+  "raw": 12.02,
+  "link": "both ability_haste",
+  "existing": 3.78,
+  "existingN": 5079
+ },
+ {
+  "c": 201,
+  "cards": [
+   1041,
+   1181
+  ],
+  "names": [
+   "Goliath",
+   "Heavy Hitter"
+  ],
+  "n": 258,
+  "win": 6.15,
+  "raw": 7.35,
+  "link": "both health",
+  "existing": 2.84,
+  "existingN": 2906
+ },
+ {
+  "c": 876,
+  "cards": [
+   1045,
+   1390
+  ],
+  "names": [
+   "Infernal Conduit",
+   "Phenomenal Evil"
+  ],
+  "n": 481,
+  "win": 9.99,
+  "raw": 11.03,
+  "link": "both ap",
+  "existing": 3.03,
+  "existingN": 6627
+ },
+ {
+  "c": 876,
+  "cards": [
+   1390,
+   2132
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "Warlock Juicebox"
+  ],
+  "n": 538,
+  "win": 9.94,
+  "raw": 10.86,
+  "link": "both ap",
+  "existing": 3.03,
+  "existingN": 6627
+ },
+ {
+  "c": 107,
+  "cards": [
+   1007,
+   1310
+  ],
+  "names": [
+   "Blunt Force",
+   "Clown College"
+  ],
+  "n": 238,
+  "win": 9.33,
+  "raw": 11.29,
+  "link": "both ad",
+  "existing": 4.73,
+  "existingN": 4045
+ },
+ {
+  "c": 526,
+  "cards": [
+   1041,
+   1333
+  ],
+  "names": [
+   "Goliath",
+   "Escape Plan"
+  ],
+  "n": 120,
+  "win": 7.03,
+  "raw": 9.96,
+  "link": "both size",
+  "existing": 3.05,
+  "existingN": 5911
+ },
+ {
+  "c": 119,
+  "cards": [
+   1134,
+   3131
+  ],
+  "names": [
+   "Draw Your Sword",
+   "Still Here"
+  ],
+  "n": 102,
+  "win": 11.2,
+  "raw": 16.69,
+  "link": "both attack_speed",
+  "existing": 2.62,
+  "existingN": 5877
+ },
+ {
+  "c": 119,
+  "cards": [
+   1007,
+   3048
+  ],
+  "names": [
+   "Blunt Force",
+   "Bouncing Bees"
+  ],
+  "n": 104,
+  "win": 10.88,
+  "raw": 16.12,
+  "link": "both ad",
+  "existing": 2.62,
+  "existingN": 5877
+ },
+ {
+  "c": 4,
+  "cards": [
+   2062,
+   3086
+  ],
+  "names": [
+   "Echo Cast",
+   "BEES!!!"
+  ],
+  "n": 256,
+  "win": 12.96,
+  "raw": 15.49,
+  "link": "both abilities",
+  "existing": 6.34,
+  "existingN": 6252
+ },
+ {
+  "c": 4,
+  "cards": [
+   1133,
+   2062
+  ],
+  "names": [
+   "Magic Missile",
+   "Echo Cast"
+  ],
+  "n": 280,
+  "win": 12.29,
+  "raw": 14.48,
+  "link": "both abilities",
+  "existing": 6.34,
+  "existingN": 6252
+ },
+ {
+  "c": 31,
+  "cards": [
+   1053,
+   1353
+  ],
+  "names": [
+   "Mad Scientist",
+   "Tank Engine"
+  ],
+  "n": 211,
+  "win": 8.95,
+  "raw": 11.07,
+  "link": "both health",
+  "existing": 3.63,
+  "existingN": 7550
+ },
+ {
+  "c": 31,
+  "cards": [
+   1353,
+   1375
+  ],
+  "names": [
+   "Tank Engine",
+   "Soul Eater"
+  ],
+  "n": 298,
+  "win": 8.38,
+  "raw": 9.78,
+  "link": "both health",
+  "existing": 3.63,
+  "existingN": 7550
+ },
+ {
+  "c": 122,
+  "cards": [
+   1007,
+   1041
+  ],
+  "names": [
+   "Blunt Force",
+   "Goliath"
+  ],
+  "n": 147,
+  "win": 5.76,
+  "raw": 7.72,
+  "link": "both ad",
+  "existing": 3.52,
+  "existingN": 3197
+ },
+ {
+  "c": 427,
+  "cards": [
+   1420,
+   3149
+  ],
+  "names": [
+   "Sonata",
+   "Group Hug"
+  ],
+  "n": 130,
+  "win": 9.44,
+  "raw": 13.07,
+  "link": "both heal",
+  "existing": 5.51,
+  "existingN": 2379
+ },
+ {
+  "c": 427,
+  "cards": [
+   1324,
+   3163
+  ],
+  "names": [
+   "Protein Shake",
+   "Enchanting Butterflies"
+  ],
+  "n": 131,
+  "win": 9.15,
+  "raw": 12.64,
+  "link": "both heal",
+  "existing": 5.51,
+  "existingN": 2379
+ },
+ {
+  "c": 893,
+  "cards": [
+   1030,
+   1390
+  ],
+  "names": [
+   "Eureka",
+   "Phenomenal Evil"
+  ],
+  "n": 132,
+  "win": 7.11,
+  "raw": 9.81,
+  "link": "both ap",
+  "existing": 2.48,
+  "existingN": 2852
+ },
+ {
+  "c": 893,
+  "cards": [
+   1048,
+   1415
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Twin Fire"
+  ],
+  "n": 128,
+  "win": 6.99,
+  "raw": 9.72,
+  "link": "both crit_chance",
+  "existing": 2.48,
+  "existingN": 2852
+ },
+ {
+  "c": 711,
+  "cards": [
+   1133,
+   1415
+  ],
+  "names": [
+   "Magic Missile",
+   "Twin Fire"
+  ],
+  "n": 136,
+  "win": 6.86,
+  "raw": 9.39,
+  "link": "both abilities",
+  "existing": 2.82,
+  "existingN": 3211
+ },
+ {
+  "c": 12,
+  "cards": [
+   1319,
+   1353
+  ],
+  "names": [
+   "Upgrade Immolate",
+   "Tank Engine"
+  ],
+  "n": 113,
+  "win": 9.9,
+  "raw": 14.29,
+  "link": "both health",
+  "existing": 3.33,
+  "existingN": 4927
+ },
+ {
+  "c": 62,
+  "cards": [
+   1310,
+   2111
+  ],
+  "names": [
+   "Clown College",
+   "BONK!"
+  ],
+  "n": 111,
+  "win": 5.21,
+  "raw": 7.56,
+  "link": "both basic_attacks",
+  "existing": 1.86,
+  "existingN": 2421
+ },
+ {
+  "c": 85,
+  "cards": [
+   1048,
+   3150
+  ],
+  "names": [
+   "Jeweled Gauntlet",
+   "Upgrade Stormsurge"
+  ],
+  "n": 152,
+  "win": 5.48,
+  "raw": 7.28,
+  "link": "both ap",
+  "existing": 1.4,
+  "existingN": 2034
+ },
+ {
+  "c": 85,
+  "cards": [
+   3081,
+   3150
+  ],
+  "names": [
+   "Weapon of Destiny",
+   "Upgrade Stormsurge"
+  ],
+  "n": 101,
+  "win": 4.17,
+  "raw": 6.24,
+  "link": "both gold_items",
+  "existing": 1.4,
+  "existingN": 2034
+ },
+ {
+  "c": 420,
+  "cards": [
+   1001,
+   1353
+  ],
+  "names": [
+   "Titan's Resolve",
+   "Tank Engine"
+  ],
+  "n": 109,
+  "win": 7.8,
+  "raw": 11.38,
+  "link": "both size",
+  "existing": 3.49,
+  "existingN": 2943
+ },
+ {
+  "c": 420,
+  "cards": [
+   1152,
+   2157
+  ],
+  "names": [
+   "Steel Your Heart",
+   "Upgrade Death's Dance"
+  ],
+  "n": 103,
+  "win": 5.25,
+  "raw": 7.79,
+  "link": "both gold_items",
+  "existing": 3.49,
+  "existingN": 2943
+ },
+ {
+  "c": 902,
+  "cards": [
+   1420,
+   2104
+  ],
+  "names": [
+   "Sonata",
+   "Spirit Bomb"
+  ],
+  "n": 209,
+  "win": 12.88,
+  "raw": 15.96,
+  "link": "both heal",
+  "existing": 5.6,
+  "existingN": 3561
+ },
+ {
+  "c": 902,
+  "cards": [
+   2104,
+   3025
+  ],
+  "names": [
+   "Spirit Bomb",
+   "Sound Barrier"
+  ],
+  "n": 148,
+  "win": 11.24,
+  "raw": 15.04,
+  "link": "both shield",
+  "existing": 5.6,
+  "existingN": 3561
+ },
+ {
+  "c": 41,
+  "cards": [
+   1077,
+   1092
+  ],
+  "names": [
+   "Soul Siphon",
+   "Vulnerability"
+  ],
+  "n": 386,
+  "win": 8.37,
+  "raw": 9.46,
+  "link": "both crit_chance",
+  "existing": 4.39,
+  "existingN": 6002
+ },
+ {
+  "c": 254,
+  "cards": [
+   3078,
+   3131
+  ],
+  "names": [
+   "The Boom and the Bass",
+   "Still Here"
+  ],
+  "n": 102,
+  "win": 7.73,
+  "raw": 11.52,
+  "link": "both attack_speed",
+  "existing": 2.65,
+  "existingN": 1657
+ },
+ {
+  "c": 254,
+  "cards": [
+   1077,
+   1336
+  ],
+  "names": [
+   "Soul Siphon",
+   "Upgrade Infinity Edge"
+  ],
+  "n": 108,
+  "win": 4.5,
+  "raw": 6.58,
+  "link": "both crit_chance",
+  "existing": 2.65,
+  "existingN": 1657
+ },
+ {
+  "c": 34,
+  "cards": [
+   1390,
+   3086
+  ],
+  "names": [
+   "Phenomenal Evil",
+   "BEES!!!"
+  ],
+  "n": 112,
+  "win": 7.24,
+  "raw": 10.47,
+  "link": "both abilities",
+  "existing": 1.3,
+  "existingN": 2783
+ },
+ {
+  "c": 34,
+  "cards": [
+   1068,
+   2054
+  ],
+  "names": [
+   "Recursion",
+   "Tripleshot"
+  ],
+  "n": 105,
+  "win": 5.68,
+  "raw": 8.38,
+  "link": "both abilities",
+  "existing": 1.3,
+  "existingN": 2783
+ },
+ {
+  "c": 5,
+  "cards": [
+   1054,
+   2009
+  ],
+  "names": [
+   "Master of Duality",
+   "Zealot"
+  ],
+  "n": 106,
+  "win": 7.77,
+  "raw": 11.43,
+  "link": "both basic_attacks",
+  "existing": 4.12,
+  "existingN": 2551
+ },
+ {
+  "c": 5,
+  "cards": [
+   2009,
+   3116
+  ],
+  "names": [
+   "Zealot",
+   "Take'em Down Down Down"
+  ],
+  "n": 111,
+  "win": 5.09,
+  "raw": 7.38,
+  "link": "both basic_attacks",
+  "existing": 4.12,
+  "existingN": 2551
+ },
+ {
+  "c": 78,
+  "cards": [
+   1152,
+   1353
+  ],
+  "names": [
+   "Steel Your Heart",
+   "Tank Engine"
+  ],
+  "n": 175,
+  "win": 10.57,
+  "raw": 13.59,
+  "link": "both health",
+  "existing": 4.98,
+  "existingN": 2441
+ },
+ {
+  "c": 78,
+  "cards": [
+   3049,
+   3129
+  ],
+  "names": [
+   "Armored Impact",
+   "Sap Magic"
+  ],
+  "n": 153,
+  "win": 9.69,
+  "raw": 12.86,
+  "link": "both on_hit",
+  "existing": 4.98,
+  "existingN": 2441
+ },
+ {
+  "c": 83,
+  "cards": [
+   1104,
+   1353
+  ],
+  "names": [
+   "Minionmancer",
+   "Tank Engine"
+  ],
+  "n": 125,
+  "win": 4.73,
+  "raw": 6.62,
+  "link": "both size",
+  "existing": 3.95,
+  "existingN": 1047
+ },
+ {
+  "c": 268,
+  "cards": [
+   1129,
+   2132
+  ],
+  "names": [
+   "Marksmage",
+   "Warlock Juicebox"
+  ],
+  "n": 181,
+  "win": 5.17,
+  "raw": 6.59,
+  "link": "both ap",
+  "existing": 4.09,
+  "existingN": 2197
+ },
+ {
+  "c": 268,
+  "cards": [
+   1129,
+   1225
+  ],
+  "names": [
+   "Marksmage",
+   "Dual Wield"
+  ],
+  "n": 108,
+  "win": 4.4,
+  "raw": 6.43,
+  "link": "both on_hit",
+  "existing": 4.09,
+  "existingN": 2197
+ }
+]

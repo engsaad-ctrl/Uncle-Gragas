@@ -1,0 +1,253 @@
+{
+ "part": "a",
+ "candidates": 31,
+ "holders": 2060,
+ "cand": 6.47,
+ "candCi": [
+  4.15,
+  8.28
+ ],
+ "existing": 2.73,
+ "existingN": 32476,
+ "diff": 3.74,
+ "diffCi": [
+  1.41,
+  5.66
+ ],
+ "pass": true,
+ "withinChampion": 3.3,
+ "withinCi": [
+  0.89,
+  5.36
+ ],
+ "exclusive": 3.93,
+ "exclusiveCi": [
+  1.55,
+  5.95
+ ],
+ "oneCardHolders": 28131,
+ "vsOneCardWithin": 4.85,
+ "vsOneCardWithinCi": [
+  2.33,
+  6.88
+ ],
+ "per": [
+  {
+   "key": "41|1092,3086",
+   "pair": "Vulnerability + BEES!!!",
+   "c": 41,
+   "n": 25,
+   "win": 20.95
+  },
+  {
+   "key": "110|1022,1225",
+   "pair": "Deft + Dual Wield",
+   "c": 110,
+   "n": 45,
+   "win": 19.84
+  },
+  {
+   "key": "15|1036,1092",
+   "pair": "Firebrand + Vulnerability",
+   "c": 15,
+   "n": 14,
+   "win": 19.1
+  },
+  {
+   "key": "90|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 90,
+   "n": 81,
+   "win": 16.26
+  },
+  {
+   "key": "50|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 50,
+   "n": 19,
+   "win": 15.5
+  },
+  {
+   "key": "33|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 33,
+   "n": 56,
+   "win": 13.42
+  },
+  {
+   "key": "63|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 63,
+   "n": 109,
+   "win": 12.9
+  },
+  {
+   "key": "63|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 63,
+   "n": 60,
+   "win": 10.38
+  },
+  {
+   "key": "36|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 36,
+   "n": 133,
+   "win": 9.99
+  },
+  {
+   "key": "223|1152,1181",
+   "pair": "Steel Your Heart + Heavy Hitter",
+   "c": 223,
+   "n": 64,
+   "win": 9.95
+  },
+  {
+   "key": "89|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 89,
+   "n": 76,
+   "win": 8.91
+  },
+  {
+   "key": "412|3049,3265",
+   "pair": "Armored Impact + Fortified",
+   "c": 412,
+   "n": 67,
+   "win": 8.25
+  },
+  {
+   "key": "89|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 89,
+   "n": 70,
+   "win": 7.59
+  },
+  {
+   "key": "45|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 45,
+   "n": 91,
+   "win": 7.07
+  },
+  {
+   "key": "36|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 36,
+   "n": 131,
+   "win": 7.03
+  },
+  {
+   "key": "111|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 111,
+   "n": 73,
+   "win": 6.9
+  },
+  {
+   "key": "17|1028,3086",
+   "pair": "Erosion + BEES!!!",
+   "c": 17,
+   "n": 29,
+   "win": 6.5
+  },
+  {
+   "key": "161|1030,1390",
+   "pair": "Eureka + Phenomenal Evil",
+   "c": 161,
+   "n": 55,
+   "win": 5.95
+  },
+  {
+   "key": "29|1225,1328",
+   "pair": "Dual Wield + Critical Rhythm",
+   "c": 29,
+   "n": 92,
+   "win": 5.62
+  },
+  {
+   "key": "14|1181,1353",
+   "pair": "Heavy Hitter + Tank Engine",
+   "c": 14,
+   "n": 75,
+   "win": 5.12
+  },
+  {
+   "key": "143|1028,1045",
+   "pair": "Erosion + Infernal Conduit",
+   "c": 143,
+   "n": 68,
+   "win": 4.54
+  },
+  {
+   "key": "41|1092,1336",
+   "pair": "Vulnerability + Upgrade Infinity Edge",
+   "c": 41,
+   "n": 93,
+   "win": 3.67
+  },
+  {
+   "key": "901|1092,3086",
+   "pair": "Vulnerability + BEES!!!",
+   "c": 901,
+   "n": 44,
+   "win": 2.75
+  },
+  {
+   "key": "98|1041,1181",
+   "pair": "Goliath + Heavy Hitter",
+   "c": 98,
+   "n": 57,
+   "win": 1.21
+  },
+  {
+   "key": "134|1048,1415",
+   "pair": "Jeweled Gauntlet + Twin Fire",
+   "c": 134,
+   "n": 49,
+   "win": 0.63
+  },
+  {
+   "key": "222|1071,1081",
+   "pair": "Scopier Weapons + Tap Dancer",
+   "c": 222,
+   "n": 112,
+   "win": -0.3
+  },
+  {
+   "key": "876|1026,1305",
+   "pair": "Don't Blink + Leg Day",
+   "c": 876,
+   "n": 34,
+   "win": -0.88
+  },
+  {
+   "key": "96|1071,1225",
+   "pair": "Scopier Weapons + Dual Wield",
+   "c": 96,
+   "n": 67,
+   "win": -1.45
+  },
+  {
+   "key": "101|1048,1415",
+   "pair": "Jeweled Gauntlet + Twin Fire",
+   "c": 101,
+   "n": 105,
+   "win": -1.6
+  },
+  {
+   "key": "136|1028,3086",
+   "pair": "Erosion + BEES!!!",
+   "c": 136,
+   "n": 29,
+   "win": -2.19
+  },
+  {
+   "key": "74|1103,1104",
+   "pair": "Bread And Butter + Minionmancer",
+   "c": 74,
+   "n": 61,
+   "win": -10.43
+  }
+ ]
+}

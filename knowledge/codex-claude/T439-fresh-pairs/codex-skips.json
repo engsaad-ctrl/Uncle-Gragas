@@ -1,0 +1,158 @@
+[
+ {
+  "champion": "Hecarim",
+  "build": "لكمة أثيرية",
+  "card": "Ultimate Awakening",
+  "why": "Requires an ultimate cast. Back To Basics on the same line locks the ultimate."
+ },
+ {
+  "champion": "Varus",
+  "build": "عفن الضربات",
+  "card": "Draw Your Sword",
+  "why": "Makes Varus melee and conflicts with the line's ranged-only Runaan's Hurricane. Owning Runaan's also blocks the augment offer."
+ },
+ {
+  "champion": "Kayle",
+  "build": "شر سماوي",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Kayle",
+  "build": "ثنائية الضربات",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks both Rabadon's Deathcap and Zhonya's Hourglass."
+ },
+ {
+  "champion": "Fizz",
+  "build": "شر متسارع",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Fizz",
+  "build": "قفزات سريعة",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Ryze",
+  "build": "فيض المانا",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Vladimir",
+  "build": "بركة الدم",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Akali",
+  "build": "ضربة بعد المهارة",
+  "card": "Wooglet's Witchcap",
+  "why": "The fixed line lacks Zhonya's Hourglass."
+ },
+ {
+  "champion": "Leona",
+  "build": "ضربة الشمس الثقيلة",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Leona",
+  "build": "اصطدام مشتعل",
+  "card": "Icathia's Fall",
+  "why": "The fixed line has Hollow Radiance but lacks Sunfire Aegis."
+ },
+ {
+  "champion": "Leona",
+  "build": "أشواك القيد",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Shen",
+  "build": "روح الصحة",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Alistar",
+  "build": "نمو وحرق",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Dr. Mundo",
+  "build": "شفاء قاتل",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Dr. Mundo",
+  "build": "هايدرا المهرج",
+  "card": "Icathia's Fall",
+  "why": "The fixed line lacks both Sunfire Aegis and Hollow Radiance."
+ },
+ {
+  "champion": "Talon",
+  "build": "شفرة الافتتاح",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Master Yi",
+  "build": "لكمة ثنائية",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Pantheon",
+  "build": "ضربة بعد مهارة",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Pantheon",
+  "build": "طعنة حرجة",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Rengar",
+  "build": "قفزة حرجة",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Zed",
+  "build": "شفرة الجامع",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Zed",
+  "build": "زيد التكرار",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Twitch",
+  "build": "قنّاص المجاري",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Naafiri",
+  "build": "قوة وطعن",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ },
+ {
+  "champion": "Naafiri",
+  "build": "تسريع ومهارات",
+  "card": "Ultra Hydra",
+  "why": "The fixed line has none of the three required Hydra items."
+ }
+]
