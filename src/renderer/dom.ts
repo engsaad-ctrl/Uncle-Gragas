@@ -140,6 +140,20 @@ export function fitBar(pct: number): HTMLElement {
   return box;
 }
 
+/** T463 (owner 2026-12-14 «اعتمد»): an offered card's estimated win chance against the other offered cards (offerWinChance), one decimal.
+ *  The bar spans 40-60% so the small real differences between offered cards can be seen. */
+export function winBar(pct: number): HTMLElement {
+  const box = el('span', 'fit-bar-box');
+  const bar = el('span', 'fit-bar');
+  const fill = el('i');
+  fill.style.width = `${Math.max(0, Math.min(100, (pct - 40) * 5))}%`;
+  fill.className = pct >= 51 ? 'hi' : pct >= 49 ? 'mid' : 'lo';
+  bar.append(fill);
+  box.append(bar, el('b', '', `فوز ⁦${pct.toFixed(1)}%⁩`)); // isolated: in right-to-left text the % would land before the number
+  box.title = 'فرصة فوز تقديرية مقارنة بالبطاقات المعروضة معها (50% = متوسطها).';
+  return box;
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;

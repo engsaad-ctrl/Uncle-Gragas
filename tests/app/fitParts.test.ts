@@ -26,7 +26,7 @@ describe('fit parts (T404)', () => {
       }
     }
     expect(checked).toBeGreaterThan(1000);
-  });
+  }, 60_000); // loops every champion and offer; 1.4 s alone, past 10 s under the full parallel run
   it('the base comes first; a penalty is negative', () => {
     expect(shownParts([{ n: 45, t: 'أساس' }, { n: 10, t: 'خط' }, { n: -8, t: 'نوع' }])).toEqual({ parts: [{ n: 45, t: 'أساس' }, { n: 10, t: 'خط' }, { n: -8, t: 'نوع' }], total: 47 });
     expect(shownParts([{ n: 95, t: 'أساس' }, { n: 20, t: 'خط' }]).parts.at(-1)).toEqual({ n: -15, t: 'الرقم محصور بين 0 و100' });

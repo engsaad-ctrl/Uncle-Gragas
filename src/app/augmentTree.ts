@@ -9,6 +9,8 @@ import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
+import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
+import { ROUTE_SWITCH } from '../ai/routeSwitchData.js';
 import { BOOTS_WIN } from '../ai/bootsWinData.js';
 import { LINK_NAME } from '../ai/linkWhyData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
@@ -215,11 +217,23 @@ export const sitePoints = (tree: CompactTree, id: number): number => {
   return c === undefined ? 0 : SITE_CARD[c]?.[String(id)] ?? 0;
 };
 
-export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
+/** shown: the build the screen shows (after the held cards' items and swaps); Weapon of Destiny reads it (review 2026-12-14: the raw line
+ *  named Death's Dance while Olaf's shown build had none). Without it the followed line's items are used. */
+export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick, shown?: string[]): TreeFit[] {
   // the tree's own line and the direction are found once (buildLine would find the tree's line again)
   const def = held.length ? defaultLine(tree, held) : undefined;
   const hid = held.length ? hiddenIndex(tree, held, def) : -1;
-  const followed = hid >= 0 ? hiddenAt(tree, hid) : def;
+  const treeFollowed = hid >= 0 ? hiddenAt(tree, hid) : def;
+  // T462 (self-review): the penalties follow the line actually shown, so after a route switch (T459) the switched build, not the old line
+  const switched = held.length ? routeSwitch(tree, held, treeFollowed) : undefined, followed = switched ?? treeFollowed;
+  // T462 (owner: the first card sets the build route): how much each offered card adds to the best build route its cards point to
+  const baseRoute: string | undefined = treeFollowed ? lineRoute(treeFollowed.items) : lineRoute(tree.lines[0]?.[2] ?? []);
+  const champ = (() => { if (!champReady) { for (const [c, t] of Object.entries(AUGMENT_TREES)) champByTree.set(t, c); champReady = true; } return champByTree.get(tree); })();
+  const routeValue = (h: number[]): [number, string | undefined] => { let best: [number, string | undefined] = [0, undefined]; if (champ === undefined || !h.length) return best;
+    const b = baseRoute ? routePoints(champ, h, baseRoute) : 0;
+    for (const r of ROUTE_SWITCH_STEP.routes) { if (r === baseRoute || !ROUTE_SWITCH.tpl[`${champ}|${r}`]) continue; const g = routePoints(champ, h, r) - b; if (g > best[0]) best = [g, r]; }
+    return best; };
+  const routeNow = ROUTE_FIT.w ? routeValue(held)[0] : 0;
   const lineItems = followed?.items ?? [];
   const kindNow = held.length ? buildKind(lineItems) : null;
   const linesOf = (id: number) => tree.a[id]?.[2] ?? [];
@@ -227,7 +241,9 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
   const followedIdx = followed ? tree.lines.findIndex((l) => l[0] === followed.name) : -1;
   // T418: when a direction line leads, the cards that point to it complete it like a tree line's cards and are never wrong-kind.
   // A card is of the direction line when it leans toward the line's kind (a card close to the chosen build, not only the exact one).
-  const hk = hid >= 0 ? tree.hx!.l[hid][3] : -1;
+  // Review 2026-12-14 (Nunu: AP cards got +20 for the AP direction line under a tank switch): after a route switch the direction line
+  // is no longer shown, so no card completes it.
+  const hk = hid >= 0 && !switched ? tree.hx!.l[hid][3] : -1;
   const inHidden = (id: number) => hk >= 0 && leanOf(tree, id).some(([k, v]) => k === hk && v > 0);
   const hiddenHeld = hid >= 0 ? new Set(held.filter(inHidden).map(oneId)).size : 0;
   // (a direction line copied from a tree line keeps that line's name, so followedIdx still finds the tree line and its cards)
@@ -241,8 +257,9 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
   // T340: -KIND_STEP per held card, at least 1 once the build has a kind, at most KIND_CAP: -8, -16, -24. T346: the held cards counted are
   // those in the followed line (the tree's own AP lines hold crit/on-hit cards whose tags read AD), not those whose card kind is the build's.
   // (a card held under two twin ids counts once: Codex re-review P2)
-  const kindSteps = kindNow ? Math.min(KIND_CAP, Math.max(1, new Set(held.filter(inFollowed).map(oneId)).size)) : 0;
-  const destiny = held.length ? destinyShift(lineItems) : { step: 0 }; // T343: only once a card is held (a line is followed)
+  // (a switched build is no tree line: every held pick led to it, so each counts, as in T340)
+  const kindSteps = kindNow ? Math.min(KIND_CAP, Math.max(1, switched ? pickCount(held) : new Set(held.filter(inFollowed).map(oneId)).size)) : 0;
+  const destiny = held.length ? destinyShift(shown ?? lineItems) : { step: 0 }; // T343: only once a card is held (a line is followed)
   const rows = offered.map((id) => {
     const row = tree.a[id];
     const base = row?.[0] ?? 50;
@@ -274,16 +291,18 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const linkName = aug.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
     const augWhy = [...(aug.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['قوي عمومًا.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['ضعيف عمومًا.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
+    const [rv, rr] = ROUTE_FIT.w ? routeValue([...held, id]) : [0, undefined];
+    const routeIn = rv >= ROUTE_SWITCH_STEP.alt || routeNow >= ROUTE_SWITCH_STEP.alt ? ROUTE_FIT.w * (rv - routeNow) : 0;
     const parts: FitPart[] = [
       { n: base, t: row ? 'أساس الشجرة لبطلك' : 'ليست في شجرة بطلك (محايد)' },
       { n: line, t: 'يكمل خطاً بدأته' }, { n: off, t: 'خارج الخط الذي بدأته' }, { n: after, t: 'مع ما اخترته' },
-      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' },
+      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' }, { n: routeIn, t: routeIn > 0 && rr ? `يفتح بلد ${ROUTE_AR[rr] ?? rr} يفوز أكثر` : 'يضعف البلد الذي تفتحه تعزيزاتك' },
       { n: ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0), t: 'تشكيلة الفريقين' }, { n: STAT_STEP * shared.length, t: 'يجمع الإحصائية نفسها مع ما عندك' },
       { n: -cap, t: 'ضربة حرجة فوق 100% تضيع' }, { n: shift, t: 'المهارة المختارة على البطاقة' },
       { n: wrongKind ? -KIND_STEP * kindSteps : 0, t: 'نوع ضرر لا يناسب بلدك' }, { n: noMana ? -NO_MANA_STEP : 0, t: 'بطلك بلا مانا' },
       { n: noCrit ? -NO_CRIT_STEP : 0, t: 'بلا ضربة حرجة تكبر معها' }, { n: noCond ? -NO_COND_STEP : 0, t: 'شرطها لا تحققه مهارات بطلك' },
     ].filter((x, i) => i === 0 || x.n !== 0);
-    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
+    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + routeIn + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -293,6 +312,16 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
   return rows.sort((x, y) => y.fit - x.fit);
 }
 
+/** T463 (owner 2026-12-14 «اعتمد», Codex T452 study): an offered card's estimated win chance against the other offered cards:
+ *  50 + beta(pick) x (its unclamped fit - the offer's mean fit), clamped 0-100. beta = win points per fit point fitted on TRAIN games
+ *  (sources 0-4) for picks 1-4; the unclamped fit had the strongest card win signal at every pick on FRESH (r 0.0551 at pick 1).
+ *  Ranked by the unrounded value. */
+export const WIN_BETA = [0.0936, 0.0881, 0.0692, 0.0777];
+export function offerWinChance(fits: readonly { id: number; fit: number }[], heldCount: number): Map<number, number> {
+  const b = WIN_BETA[Math.max(0, Math.min(WIN_BETA.length - 1, heldCount))];
+  const m = fits.length ? fits.reduce((s, f) => s + f.fit, 0) / fits.length : 0;
+  return new Map(fits.map((f) => [f.id, Math.max(0, Math.min(100, 50 + b * (f.fit - m)))]));
+}
 /** T404: the parts as whole points that add up to the shown 0-100 fit: each rounded, the rounding left over given to the parts with the
  *  largest remainders (so no part moves by more than 1), then the 0-100 limit as its own line when it cut the sum. */
 export function shownParts(parts: readonly FitPart[]): { parts: FitPart[]; total: number } {
@@ -320,7 +349,82 @@ export const abilityFits = (tree: CompactTree, champion: number | undefined, id:
 /** The line whose items the build page shows (owner 2026-11-27: the tree's build first). T349 (owner 2026-12-01 «نعم، طبّقه»): the main
  *  line (strongLine: the strongest when clearly stronger, else the popular one), else the tree's first line. It is also the followed line in
  *  fitOffer (kindNow, T340, T343, T346), so the penalties follow the line actually shown. */
-export const buildLine = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); return j >= 0 ? hiddenAt(tree, j) : def; };
+export const buildLine = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); const line = j >= 0 ? hiddenAt(tree, j) : def; return routeSwitch(tree, held, line) ?? line; };
+/** T459 (owner 2026-12-14 «جميع الشخصيات ... اي بلد ... تبدا من التعزيز الاول مسار البلد ويتبعها الايتمات والتعزيزات الاخرى»): the FIRST
+ *  card sets the build route, the next cards add to it. Score of route R = the first card's win points for building R (pooled over
+ *  champions, plus this champion's own shrunk deviation) + each later card's points for R (src/ai/routeSwitchData.ts, TRAIN, difference in
+ *  differences vs non-holders). The shown line becomes route R when R beats the line's own route by min points and this champion's players
+ *  have built R (30+ of them; their most held items). routes: the routes allowed to switch (set by the held-out tests). */
+/** T462: fit points per win point a card adds to the build route its cards open (routeValue); 0 = off. Set by fit-route-test.mjs. */
+export const ROUTE_FIT = { w: 0 };
+/** T474 (Codex review 4 P2): tplCheck offers a route only when its template's items read as that route (13 ad templates were mixed or AP). */
+export const ROUTE_SWITCH_STEP = { min: 3, alt: 2, routes: ['tank', 'onhit', 'supp', 'ad'] as string[], tplCheck: true };
+/** T471 (owner «اكمل العمل ... وتذكر اهدافنا»: several real builds per champion): the switch also weighs the champion's own win with each route
+ *  (ROUTE_SWITCH.base: shrunk residual win of the champion's TRAIN players who built it; 'mixed' when the line has no clear route). The card
+ *  points alone are pooled over champions, so an AP card could turn Ashe to an AP build her players lose with (crit +4.5, ap -5.1).
+ *  Shipped as V3 (knowledge/codex-claude/T471-route-ap): the ad route only, and the base only vetoes a switch the cards make.
+ *  12f+12g: ad switch K2 +8.27, K4 +4.49; all switches K2 +3.84 vs +3.36 before. */
+/** T474 (Codex review 4 P2): rankCards: among routes that clear the bar, the most card points wins and the reason shows the card points;
+ *  the base never picks the route. 12f+12g: all switches K2 +3.51, K4 +2.72; ad K2 +6.74, K4 +5.22. */
+export const ROUTE_BASE = { on: true, routes: ['ad'] as string[] | undefined, veto: true, rankCards: true };
+const routeBase = (champ: string, r: string | undefined) => ROUTE_SWITCH.base?.[`${champ}|${r ?? 'mixed'}`] ?? 0;
+/** The base gap counts only for a switch to one of ROUTE_BASE.routes (all routes when unset). */
+const hasBase = (to: string) => ROUTE_BASE.on && (!ROUTE_BASE.routes || ROUTE_BASE.routes.includes(to));
+const baseGap = (champ: string, to: string, from: string | undefined) => hasBase(to) ? routeBase(champ, to) - routeBase(champ, from) : 0;
+/** T471 V3: with veto, the base can only stop a switch the cards make; it never makes one by itself (owner «لا اترك المجال للبطاقات لا تحكمها»). */
+const vetoed = (to: string, cards: number, bar: number) => ROUTE_BASE.veto && hasBase(to) && !(cards >= bar);
+const ROUTE_AR: Record<string, string> = { crit: 'كريت', leth: 'فتك', ap: 'سحر', onhit: 'ضربات', ad: 'ضرر جسدي', bruiser: 'مقاتل', tank: 'تانك', supp: 'دعم' };
+/** T459: a weaker route signal (alt..min points) is shown as the alternative build under the main one, not as the main build.
+ *  T462 (Codex T460 P2-7): only while that route still leads the shown line's route with all the held cards. */
+export function routeAlt(tree: CompactTree, held: number[], shown?: LineView): LineView | undefined {
+  if (!(ROUTE_SWITCH_STEP.alt < ROUTE_SWITCH_STEP.min) || isSwitched(shown)) return undefined;
+  const r = routeSwitch(tree, held, shown, ROUTE_SWITCH_STEP.alt); if (!r) return undefined;
+  const champ = champOf(tree), to = routeOfItems(r.items), from = shown ? routeOfItems(shown.items) : undefined;
+  if (champ === undefined || !to || to === from) return undefined;
+  const cards = routePoints(champ, held, to) - (from ? routePoints(champ, held, from) : 0);
+  return cards + baseGap(champ, to, from) > 0 && !vetoed(to, cards, Number.MIN_VALUE) ? r : undefined;
+}
+/** Win points the held cards give building route r (first card + this champion's deviation, then the later cards). T462 (Codex T460 P1-5):
+ *  granted cards (Pentakill 3176) are not picks: they never take the first card's place. */
+const GRANTED = new Set([3176]);
+/** The player's own picks among the held cards: twins once, granted cards (Pentakill) not counted (review 2026-12-14: the win-chance beta). */
+export const pickCount = (held: number[]) => new Set(held.filter((h) => !GRANTED.has(h)).map(oneId)).size;
+export function routePoints(champ: string | undefined, held: number[], r: string): number {
+  const ids = [...new Set(held.filter((h) => !GRANTED.has(h)).map(oneId))]; let s = 0;
+  ids.forEach((h, i) => { s += i === 0 ? (ROUTE_SWITCH.first[String(h)]?.[r] ?? 0) + (champ !== undefined ? ROUTE_SWITCH.dev[`${champ}|${h}`]?.[r] ?? 0 : 0) : ROUTE_SWITCH.any[String(h)]?.[r] ?? 0; });
+  return s;
+}
+/** T462 (Codex T460 P2-6): a build's route only when at least half its non-boot items are of it (as the route tables were fitted). */
+export const strictRoute = (items: string[]): string | undefined => {
+  const core = items.filter((n) => !BOOTS.test(n)), c = new Map<string, number>();
+  for (const n of core) { const k = ITEM_ROUTE[n]; if (k) c.set(k, (c.get(k) ?? 0) + 1); }
+  for (const [k, v] of c) if (core.length && v >= Math.ceil(core.length / 2)) return k;
+  return undefined;
+};
+const champOf = (tree: CompactTree) => { if (!champReady) { for (const [c, t] of Object.entries(AUGMENT_TREES)) champByTree.set(t, c); champReady = true; } return champByTree.get(tree); };
+/** A line routeSwitch made (its item list, by reference). */
+export const isSwitched = (l?: { items: string[] } | null) => !!l && SWITCHED.has(l.items);
+const treeLineAt = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); return j >= 0 ? hiddenAt(tree, j) : def; };
+/** T459/T462: the route is a path decided pick by pick (Codex T460 P1-2): before any switch, the route to beat is the tree line's route for
+ *  the cards held so far; once a card switches it, the next cards must beat the new route by min to switch again. The why gives the
+ *  margin that made the switch. */
+export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, min = ROUTE_SWITCH_STEP.min): LineView | undefined {
+  if (!held.length || !(min > 0)) return undefined;
+  const champ = champOf(tree); if (champ === undefined) return undefined;
+  const ids = [...new Set(held.filter((h) => !GRANTED.has(h)).map(oneId))]; if (!ids.length) return undefined;
+  let cur: string | undefined, margin = 0;
+  for (let i = 1; i <= ids.length; i++) {
+    const pre = ids.slice(0, i), inc = cur ?? strictRoute(treeLineAt(tree, pre)?.items ?? []), incS = inc ? routePoints(champ, pre, inc) : 0;
+    let top: [string, number] | undefined;
+    for (const r of ROUTE_SWITCH_STEP.routes) { if (r === inc || !ROUTE_SWITCH.tpl[`${champ}|${r}`]) continue; const tp = ROUTE_SWITCH.tpl[`${champ}|${r}`]![1]; if (ROUTE_SWITCH_STEP.tplCheck && strictRoute(tp) !== r) continue;
+      const c = routePoints(champ, pre, r) - incS; if (vetoed(r, c, min)) continue; const g = c + baseGap(champ, r, inc);
+      if (ROUTE_BASE.rankCards) { if (g >= min && (!top || c > top[1])) top = [r, c]; } else if (!top || g > top[1]) top = [r, g]; }
+    if (top && top[1] >= min) { cur = top[0]; margin = top[1]; }
+  }
+  if (!cur || (base && routeOfItems(base.items) === cur)) return undefined;
+  const items = [...ROUTE_SWITCH.tpl[`${champ}|${cur}`]![1]]; SWITCHED.set(items, cur);
+  return { name: `بلد ${ROUTE_AR[cur] ?? cur} مع تعزيزاتك`, why: `تعزيزاتك تقلب البلد إلى ${ROUTE_AR[cur] ?? cur}: من فعلها مثلك فاز أكثر بنحو ${Math.round(margin)} نقاط.`, items };
+}
 /** The tree's own line for these cards, before any direction. */
 // T420 (Codex review P2): with no strength data and no card signal, the most built line (popularLine), so the line agrees with its title.
 const defaultLine = (tree: CompactTree, held: number[]) => strongLine(tree, held) ?? popularLine(tree, held);
@@ -430,18 +534,28 @@ export function strongLine(tree: CompactTree, held: number[], s: LineStrength | 
 /** T372 (owner 2026-12-02, Ben D0ver's Shaco: Upgrade Collector moved the tree to the AP boxes line, so Ultra Hydra lost 8 as wrong-kind):
  *  once cards are held, the strongest line does not replace the popular line (the one the held cards point to) when the two lines are of
  *  opposite damage kinds (buildKind AD vs AP); strength alone never flips a build's kind. */
+/** T453 (FRESH, knowledge/codex-claude/T453-line-win): with LINE_STRENGTH refit on 321k games, letting the strongest line lead at any
+ *  edge (0) and dropping the T441 held-card count rule raised the win gap of players who built the shown line over other lines from +0.90 to
+ *  +1.54 pts after 1 card and +0.71 to +1.18 after 4; with the owner's 2-point edge (T349) kept: +1.17 and +0.94. The edge and the AD/AP kind
+ *  guard (owner case, T372) stay. The T441 count rule stays too (owner 2026-12-14: the line that fits his cards must not vanish, as the
+ *  crit Poppy family would; with it +1.04 / +0.76, a cost inside the noise). */
+export const STRONG_GATE = { edge: MIN_STRONG_EDGE, kind: true, member: true };
 function strongLeads(tree: CompactTree, held: number[], s: LineStrength | undefined): boolean {
   const edge = strongEdge(tree, held, s);
-  if (!(edge >= MIN_STRONG_EDGE)) return false; // Codex T372: a positive check, so NaN never lets the strong line lead
+  if (!(edge >= STRONG_GATE.edge)) return false; // Codex T372: a positive check, so NaN never lets the strong line lead
   if (!held.length) return true;
   // T421 (Codex P3): the kind guard compares with the line his cards point to (what shows when strength does not lead)
   const strong = strongestLine(tree, held, s), pop = heldLine(tree, held) ?? popularLine(tree, held);
   const ks = strong ? buildKind(strong.items) : null, kp = pop ? buildKind(pop.items) : null;
-  return !(ks && kp && ks !== kp);
+  if (STRONG_GATE.kind && ks && kp && ks !== kp) return false;
+  // T441 (Codex, owner «يبني حسب التعزيز الاول وترابطه»): the strongest line does not replace the line his cards point to when it lists
+  // fewer of his held cards (Jinx Weapon of Destiny, Soraka Butterflies + Spirit Bomb landed on a line without them).
+  const members = (name: string | undefined) => { const i = tree.lines.findIndex((l) => l[0] === name); return new Set(held.filter((h) => (tree.a[h]?.[2] ?? []).includes(i)).map(oneId)).size; };
+  return !(STRONG_GATE.member && strong && pop && members(strong.name) < members(pop.name));
 }
 /** T420 (Codex review P2): the shown line is the measured strongest one (not a direction switch, and strength data leads), so a
  *  win-point comparison with the popular line may be shown. */
-export const strongShown = (tree: CompactTree, held: number[]) => hiddenIndex(tree, held) < 0 && strongLeads(tree, held, strengthOf(tree));
+export const strongShown = (tree: CompactTree, held: number[]) => hiddenIndex(tree, held) < 0 && strongLeads(tree, held, strengthOf(tree)) && !isSwitched(buildLine(tree, held));
 /** T420 (Codex re-review P3): the line most players build, shown under the main line only when it differs from it by more than 3
  *  non-boot items (the same rule altLine uses), else undefined. */
 export function popularOther(tree: CompactTree, held: number[], shown: LineView | undefined): LineView | undefined {
@@ -455,6 +569,7 @@ export const cardKey = (id: number) => oneId(id);
 export const hasStrength = (tree: CompactTree) => !!strengthOf(tree);
 /** T349: the main line's title: «أقوى خط …» when the strong line leads, else «خطك …» (the popular line, no clearly stronger one). */
 export function lineTitle(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): string {
+  if (held.length && isSwitched(buildLine(tree, held))) return 'بلد تعزيزاتك'; // T462 (Codex T460 P2-7)
   if (hiddenIndex(tree, held) >= 0) return 'خطك مع بطاقاتك'; // T418: the player's own choice, never «أقوى»
   const strong = strongLeads(tree, held, s);
   return held.length ? (strong ? 'أقوى خط مع بطاقاتك' : 'خطك مع بطاقاتك') : strong ? 'أقوى خط لبطلك' : 'خط بطلك';
@@ -523,13 +638,19 @@ export function altLine(tree: CompactTree, held: number[]): { name: string; why:
  *  first items stay): anti-heal against 2+ healers, penetration against 3+ tanks, magic resist against 3+ magic damage dealers. The item
  *  for each need follows his own damage (magic, physical, or a frontline tank) and whether the line already crits. */
 const BOOTS = /Boots|Greaves|Treads|Steelcaps|Shoes|Swiftness|Lucidity|Symbiotic|Synchronized|Gunmetal|Crimson|Spellslinger|Armored Advance|Chainlaced|Forever Forward/;
-export interface ItemSwap { out: string; in: string; why: string }
+export interface ItemSwap { out: string; in: string; why: string; /** T448: suggested, not put in the build */ opt?: boolean }
 /** Items that share one unique passive: only one of each group can be held (owner 2026-11-27: Lord Dominik's and Mortal Reminder together). */
 // Owner, same day: «وكثير ايمات نفس الشي من عائله واحدة»; Hydras stay allowed together when a held card's quest asks for them.
 // The groups come from the game item file's unique limits (ITEM_GROUPS, made by bundle-trees.mjs).
 const UNIQUE_GROUPS = ITEM_GROUPS;
 let questItems = new Set<string>(); // set by adaptItems: a held card's quest lifts its group's limit (Ultra Hydra needs all three Hydras)
 // An item in two groups (Archangel's, Terminus) conflicts with both: its group is their union.
+// T455 (Codex T454 P1): one item under two names (Seraph's Embrace is Archangel's Staff) is one item; two items clash when they are one
+// item or share a unique group, unless one held quest needs both (Ultra Hydra's three Hydras; Stridebreaker still clashes with them).
+const CANON_ITEM: Record<string, string> = { Muramana: 'Manamune', "Seraph's Embrace": "Archangel's Staff", Fimbulwinter: "Winter's Approach" };
+const canonItem = (n: string) => CANON_ITEM[n] ?? n;
+const hasItem = (list: readonly string[], it: string) => list.some((x) => canonItem(x) === canonItem(it));
+const clashes = (a: string, b: string, quest: ReadonlySet<string>) => canonItem(a) === canonItem(b) || (ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b)) && !(quest.has(a) && quest.has(b)));
 const groupOf = (item: string) => { const gs = UNIQUE_GROUPS.filter((g) => g.includes(item) && !g.some((x) => questItems.has(x))); return gs.length ? [...new Set(gs.flat())] : undefined; };
 // T302: Guardian Angel left the fillers; Mayhem does not sell it (0 holders in 16,254 games on 16.23+).
 const FILLERS: Record<string, string[]> = { magic: ["Zhonya's Hourglass", "Banshee's Veil", "Rabadon's Deathcap", 'Void Staff', 'Shadowflame', "Liandry's Torment"], physical: ["Sterak's Gage", "Death's Dance", 'Black Cleaver', 'Spear of Shojin', 'Spirit Visage'], tank: ["Thornmail", "Force of Nature", "Randuin's Omen", "Spirit Visage", "Kaenic Rookern", "Jak'Sho, The Protean"] };
@@ -591,24 +712,62 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
  *  can come in; boots stay; no unique-group clash. Measured (knowledge/tree-improve-2026-12-05): learned on even game ids, on the odd ids
  *  following the list goes with winning r 0.0319 -> 0.0398, gain [0.0066, 0.0089]; creator items 161 -> 155 of 79 games (noise). */
 export const ITEM_WIN_STEP = { swaps: 2, min: 1 };
-export function winItems(items: string[], champion: number | undefined, held: number[]): { items: string[]; swaps: ItemSwap[] } {
+export function winItems(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), ban: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   const out = [...items], swaps: ItemSwap[] = [];
   if (!row) return { items: out, swaps };
-  const val = (it: string) => { const b = row.b[it] ?? 0; return held.length ? held.reduce((s, id) => s + (row.c[String(id)]?.[it] ?? b), 0) / held.length : b; };
-  const clash = (a: string, b: string) => ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b));
+  // T455 (Codex T454 P2): one card under two ids reads one row (its own id first, else a twin's)
+  const hs = [...new Set(held.map(oneId))];
+  const rowOf = (h: number) => row.c[String(h)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === h)?.[1];
+  const val = (it: string) => { const b = row.b[it] ?? 0; return hs.length ? hs.reduce((s, h) => s + (rowOf(h)?.[it] ?? b), 0) / hs.length : b; };
   for (let k = 0; k < ITEM_WIN_STEP.swaps; k++) {
     let best: { i: number; it: string; g: number } | undefined;
     out.forEach((cur, i) => {
-      if (BOOTS.test(cur)) return;
+      if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       const now = val(cur);
       for (const it of row.in) {
-        if (out.includes(it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clash(x, it))) continue;
+        if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const g = val(it) - now; if (g >= ITEM_WIN_STEP.min && (!best || g > best.g)) best = { i, it, g };
       }
     });
     if (!best) break;
     swaps.push({ out: out[best.i], in: best.it, why: held.length ? 'أقوى مع بطاقاتك:' : 'أقوى على بطلك:' });
+    out[best.i] = best.it;
+  }
+  return { items: out, swaps };
+}
+
+/** T450 (owner 2026-12-13 «يبني حسب التعزيز الاول وترابطه»): the build answers the held cards. Up to CARD_SWAP.swaps of the line's
+ *  items give way to an item of the same kind that his players buy (ITEM_WIN in-list) and that adds at least CARD_SWAP.min more win points
+ *  with the held cards together (src/ai/cardItemWinData.ts: item x card interaction, pooled over champions, TRAIN only, FRESH-checked).
+ *  These swaps are the cards' build, so they stay in the shown build (not optional). Boots stay; no unique-group clash. */
+export const CARD_SWAP = { swaps: 2, min: 2 };
+// T455 (Codex T454 P2): a card under two ids (Deft 22 / 1022) is one card: rows are read under the canonical id (twins averaged).
+let cardWinCanon: Map<number, Record<string, number>> | undefined;
+const cardWinRow = (id: number) => {
+  if (!cardWinCanon) { const acc = new Map<number, Map<string, number[]>>();
+    for (const [k, row] of Object.entries(CARD_ITEM_WIN)) { const c = oneId(Number(k)); const m = acc.get(c) ?? new Map<string, number[]>(); acc.set(c, m); for (const [it, v] of Object.entries(row)) m.set(it, [...(m.get(it) ?? []), v]); }
+    cardWinCanon = new Map([...acc].map(([c, m]) => [c, Object.fromEntries([...m].map(([it, vs]) => [it, vs.reduce((a, b) => a + b, 0) / vs.length]))])); }
+  return cardWinCanon.get(oneId(id));
+};
+export function cardSwaps(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
+  const out = [...items], swaps: ItemSwap[] = [];
+  if (!row || !held.length || CARD_SWAP.swaps <= 0) return { items: out, swaps };
+  const hs = [...new Set(held.map(oneId))];
+  const val = (it: string) => hs.reduce((s, id) => s + (cardWinRow(id)?.[it] ?? 0), 0);
+  for (let k = 0; k < CARD_SWAP.swaps; k++) {
+    let best: { i: number; it: string; g: number } | undefined;
+    out.forEach((cur, i) => {
+      if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
+      const now = val(cur);
+      for (const it of row.in) {
+        if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
+        const g = val(it) - now; if (g >= CARD_SWAP.min && (!best || g > best.g)) best = { i, it, g };
+      }
+    });
+    if (!best) break;
+    swaps.push({ out: out[best.i], in: best.it, why: `يفوز أكثر مع تعزيزاتك (+${Math.round(best.g)}%):` });
     out[best.i] = best.it;
   }
   return { items: out, swaps };
@@ -638,7 +797,19 @@ export function winBoots(items: string[], champion: number | undefined, enemy: E
   return { items: out, swaps: [{ out: cur, in: best.it, why: many ? 'أفضل ضد السحر:' : 'أفضل ضد هذا الخصم:' }] };
 }
 
-export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+/** T451 (FRESH layer test, knowledge/codex-claude/T450-aug-item-win/layer-test.mjs, duration-controlled): players who end with the swapped-in
+ *  item win more than those who keep the line's item for the win swaps (+2.0 pts), boots (+2.3) and card swaps (+1.0 at 4 cards); less for
+ *  enemy counters (-2.7); paired items show nothing (-0.1). So win, boots and card swaps stay in the shown build; counters, paired items and
+ *  stat pulls stay optional suggestions.
+ *  T448 (Codex T446 root audit: the adapted build matched players' final items 4/5 for 10-14% against 42-45% for its line): the line's
+ *  core stays; besides a held card's own items (quests, needs), at most ADAPT_FLEX.slots items change, by priority: an enemy counter, a
+ *  held card's paired item, a win swap, a stat pull. The others go back to the line's item in that place and stay as optional suggestions
+ *  (ItemSwap.opt). Measured on FRESH (knowledge/goal-scoreboard): slots 0 -> shown build matches final items 4/5 for 42.4% (all changes:
+ *  10.6%), and following it goes with winning as much (r 0.0156 vs 0.0159). The screens pass ADAPT_FLEX.slots; the default keeps the old
+ *  behavior for direct callers. */
+export const ADAPT_FLEX = { slots: 0 };
+export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity): { items: string[]; swaps: ItemSwap[] } {
+  if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
   const feet = win ? winBoots(first.items, win.champion, enemy) : { items: first.items, swaps: [] };
   const out = [...feet.items], swaps: ItemSwap[] = [...first.swaps, ...feet.swaps];
@@ -706,6 +877,70 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   if (enemy && win.champion !== undefined && BOOTS_WIN[String(win.champion)]) for (const n of clean.items) if (BOOTS.test(n)) lock.add(n);
   const st = statItems(clean.items, win.held, lock, questItems);
   return { items: st.items, swaps: [...clean.swaps, ...st.swaps.map((s) => ({ out: s.out, in: s.in, why: s.why }))] };
+}
+
+/** T455 (Codex T454 P1/P2): the shown build, one plan in a fixed order so no later step undoes an earlier one: (1) a held card's own items
+ *  (quests: every item; else one), and any line item that clashes with them gives way to a filler; (2) card swaps (T450), never over a
+ *  card's own item; (3) measured win swaps (T413), never over (1)-(2) nor bringing back what (2) took out; (4) measured boots (winBoots).
+ *  Enemy counters, paired items and stat pulls are optional suggestions, kept only when they would replace an item that is in the shown
+ *  build and bring no clash. The notes are the swaps whose item is in the final build. */
+/** T462 (self-review: Lillia's tank build turned back to Rabadon's): a build switched to a route by the held cards (T459) keeps it: the
+ *  win and card swaps, measured over all the champion's players (mostly its usual route), may only bring items of that route. */
+let routeKeep: string | undefined;
+export const ROUTE_KEEP = { on: true };
+// the item lists routeSwitch returned, with the route it switched to (by reference: a tree line with the same items is not switched).
+// Review 2026-12-14: 6 templates (904 onhit/tank, 233 tank, 81/122/48 onhit) are not their route by strictRoute, so the route is kept here.
+const SWITCHED = new WeakMap<string[], string>();
+/** A build's route: the route a switch chose for it, else strictRoute. */
+export const routeOfItems = (items: string[]) => SWITCHED.get(items) ?? strictRoute(items);
+function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+  routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
+  try { return shownBuildIn(items, me, enemy, needAll, win); } finally { routeKeep = undefined; }
+}
+function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+  const need = needAll.filter((n) => !n.soft);
+  const quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
+  questItems = quest;
+  const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>();
+  let slot = out.length - 1;
+  for (const n of need) {
+    for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
+    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items[0]];
+    for (const item of add) {
+      while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
+      if (slot < 1) break;
+      applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${n.items.join(n.all ? ' و' : ' أو ')}.` });
+      out[slot] = item; hard.add(item); slot--;
+    }
+  }
+  const fill = FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical'];
+  out.forEach((x, k) => {
+    if (hard.has(x) || BOOTS.test(x) || !out.some((y, j) => j !== k && (hard.has(y) || j < k) && clashes(y, x, quest))) return;
+    const f = fill.find((c) => !out.some((y, j) => j !== k && clashes(y, c, quest))); if (!f) return;
+    applied.push({ out: x, in: f, why: `${x} لا يُجمع مع ما في البلد: ميزة واحدة لا تتكرر.` }); out[k] = f;
+  });
+  let cur = out;
+  if (win) {
+    const cs = cardSwaps(cur, win.champion, win.held, hard, quest); applied.push(...cs.swaps); cur = cs.items;
+    const lock = new Set([...hard, ...cs.swaps.map((s) => s.in)]), ban = new Set(cs.swaps.map((s) => s.out));
+    const w = winItems(cur, win.champion, win.held, lock, ban, quest); applied.push(...w.swaps); cur = w.items;
+    const b = winBoots(cur, win.champion, enemy); applied.push(...b.swaps); cur = b.items;
+  }
+  const final = cur;
+  const all = adaptItems(items, me, enemy, needAll, win, Infinity);
+  questItems = quest;
+  const opt: ItemSwap[] = [];
+  for (const s of all.swaps) {
+    if (hasItem(final, s.in) || !final.includes(s.out) || hard.has(s.out) || opt.some((o) => o.in === s.in || o.out === s.out)) continue;
+    if (final.some((x) => x !== s.out && clashes(x, s.in, quest))) continue;
+    if (applied.some((a) => a.in === s.out)) continue; // never suggest undoing a measured or card change
+    opt.push({ ...s, opt: true });
+  }
+  // Review 2026-12-14 (Sion: Titanic Hydra -> filler Thornmail -> Warmog's showed «Warmog's بدل Thornmail»): a swap of an item an earlier
+  // step brought in joins that step's note, so each note names the line's own item and the final one, with both reasons.
+  const notes: ItemSwap[] = [];
+  for (const a of applied) { const e = notes.find((n) => n.in === a.out); if (e) { e.in = a.in; e.why = `${e.why} ${a.why}`; } else notes.push({ ...a }); }
+  return { items: final, swaps: [...notes.filter((s) => s.in !== s.out && final.includes(s.in)), ...opt] };
 }
 
 /** Keeps one item of each unique group: a swapped-in item replaces its group's earlier item in place; a second item of a group already in

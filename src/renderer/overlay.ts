@@ -1,7 +1,7 @@
 // The over-the-game window: the picked champion's build (spells, runes, skills, items) and augments, with a quick search.
 
 import type { Advice } from '../ai/advisor.js';
-import { EZREAL, MANAMUNE, MURAMANA, TEAR, ezrealNextItems, ezrealTearStage } from '../app/ezrealPurchases.js';
+import { EZREAL, MANAMUNE, MURAMANA, TEAR, ezrealNextItems, ezrealTearHint, ezrealTearStage } from '../app/ezrealPurchases.js';
 import { walkedPath, type BuildPath } from '../app/buildPath.js';
 import { MAX_PLANS, offerPlanIds, pathChange, pathChangeLine, planReason, rankOffer, walkItems } from '../app/walk.js';
 import { cardFit, conflictsWith, itemPart, openLines, placesOf, type ChampionDamage } from '../ai/lines.js';
@@ -20,7 +20,7 @@ import type { AugmentEffect, AugmentValue, ExperimentalBuild, GameTeams, Overlay
 import type { PickSnapshot } from '../main/pickLog.js';
 import { adviceNodes, AI_HINT, AI_LOADING, EXPERIMENTAL_TITLE, experimentalHint, WHY_AR } from './aiAdvice.js';
 import { RARITY_LABEL } from './augmentsView.js';
-import { byId, el, fitBar, getFlashKey, getNameLang, icon, isError, MODE_TITLE, pct, pills, shownName, stackInput, withTooltip, type Describable } from './dom.js';
+import { byId, el, fitBar, winBar, getFlashKey, getNameLang, icon, isError, MODE_TITLE, pct, pills, shownName, stackInput, withTooltip, type Describable } from './dom.js';
 import { filterAugments, findOfferMatches } from './search.js';
 import { progressRequests } from './progressRequests.js';
 import { calculationNotes } from './calculationNotes.js';
@@ -29,7 +29,7 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
-import { abilityFits, altLine, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts } from '../app/augmentTree.js';
+import { abilityFits, altLine, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap } from '../app/augmentTree.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
@@ -686,12 +686,13 @@ function renderReaderSection(): HTMLElement {
   const ids = [...offer], held = [...picked];
   const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
   const scores = orFallback(
-    () => tree && ids.length ? fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }).map((f) => [f.id, shownParts(f.parts)] as const) : [],
+    () => { if (!tree || !ids.length) return []; const sl = held.length ? buildLine(tree, held) : undefined; const fo = fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }, sl && shownTreeBuild(sl).items); const win = offerWinChance(fo, pickCount(held)); return fo.map((f) => [f.id, { ...shownParts(f.parts), win: win.get(f.id)! }] as const); },
     () => null,
   );
   const fits = new Map(scores ?? []);
-  const top = Math.max(...[...fits.values()].map((f) => f.total));
-  const isBest = (id: number) => ids.length > 1 && fits.get(id)?.total === top;
+  // T463: the estimated win chance against the other offered cards (owner «اعتمد»); the points below explain the order
+  const top = Math.max(...[...fits.values()].map((f) => f.win));
+  const isBest = (id: number) => ids.length > 1 && fits.get(id)?.win === top;
   const slots = el('div', 'ov-slots');
   const cards = ids.map((id) => d.augments.find((x) => x.id === id)).filter((a): a is OverlayData['augments'][number] => !!a);
   for (let i = 0; i < MAX_OFFER; i++) {
@@ -703,7 +704,7 @@ function renderReaderSection(): HTMLElement {
     s.title = `اخترت ${a.enName || a.name}`;
     const name = el('span', 'ov-slot-name en', a.enName || a.name);
     name.dir = 'ltr';
-    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', String(f.total))] : []));
+    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', `⁦${f.win.toFixed(1)}%⁩`)] : []));
     s.addEventListener('click', () => chooseOffered(a.id));
     slots.append(s);
   }
@@ -714,7 +715,7 @@ function renderReaderSection(): HTMLElement {
     const row = el('div', 'ov-card-top');
     const name = el('b', 'en', a.enName || a.name);
     name.dir = 'ltr';
-    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('span', 'ov-card-fit', String(f.total))] : []), pill('اخترتها', () => chooseOffered(a.id)));
+    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('span', 'ov-card-fit', `فوز ⁦${f.win.toFixed(1)}%⁩`)] : []), pill('اخترتها', () => chooseOffered(a.id)));
     const desc = el('p', 'ov-card-desc');
     if (a.html) desc.innerHTML = a.html; // safe: produced by cleanText (escaped text, whitelisted tags only)
     else { desc.className = 'ov-card-desc missing'; desc.textContent = 'لا يوجد وصف.'; }
@@ -722,13 +723,13 @@ function renderReaderSection(): HTMLElement {
     if (f) {
       const pts = el('div', 'ov-points');
       f.parts.forEach((p, i) => pts.append(el('span', i === 0 ? 'pt base' : p.n > 0 ? 'pt plus' : 'pt minus', `\u2066${i === 0 ? p.n : p.n > 0 ? `+${p.n}` : `−${-p.n}`}\u2069 ${p.t}`)));
-      pts.append(el('span', 'pt total', `= ${f.total}`));
+      pts.append(el('span', 'pt total', `= ${f.total} نقطة`));
       card.append(pts);
     }
     box.append(card);
   }
   if (!scores) box.append(cardFitUnavailable());
-  if (scores?.length) box.append(el('p', 'hint', 'الرقم من 100: أساس الشجرة لبطلك، ثم نقاط تزيده وعقوبات تنقصه. ليس احتمال فوز.'));
+  if (scores?.length) box.append(el('p', 'hint', 'النسبة: فرصة فوز تقديرية مقارنة بالبطاقات المعروضة معها (50% = متوسطها). النقاط تحتها تشرح الترتيب: أساس الشجرة لبطلك، ثم نقاط تزيده وعقوبات تنقصه.'));
   return box;
 }
 /** The cards on offer this round, typed in only when he wants them compared; nothing else on the page waits for it (T036). */
@@ -846,7 +847,7 @@ function renderOfferSection(): HTMLElement {
     const held = [...picked];
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
     const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularOther(tree, held, line) : undefined;
-    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(line.items, d.champion?.id, destinyHeld(held)).join(' › ')}`));
+    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(shownTreeBuild(line).items, d.champion?.id, destinyHeld(held), destinyOwned()).join(' › ')}`));
     // T420 (Codex review P2): the win-point gap only when the shown line is the measured strongest one
     if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name}${strongShown(tree, held) ? ` (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة)` : ''}.`));
     if (cards.length) {
@@ -858,8 +859,10 @@ function renderOfferSection(): HTMLElement {
       let anyStrong = false;
       // T435 (owner 2026-12-09 «ايوه الافضل»): the bar stops at 100, so two offered cards can show the same top number; the first one
       // (fitOffer orders by the unclamped fit) is then marked «الأفضل». Not marked when the unclamped fits tie too.
-      const offerFits = fitOffer(tree, cards.map((a) => a.id), held, foes, ability);
-      const shownPct = offerFits.map((f) => fitPercent(tree, f.id, held, foes, ability));
+      const offerFits = fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && shownTreeBuild(line).items);
+      // T463 (owner «اعتمد»): the estimated win chance against the other offered cards; «الأفضل» when the top two show the same number
+      const win = offerWinChance(offerFits, pickCount(held));
+      const shownPct = offerFits.map((f) => win.get(f.id)!.toFixed(1));
       const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
       for (const f of offerFits) {
         const a = cardOf.get(f.id)!;
@@ -867,7 +870,7 @@ function renderOfferSection(): HTMLElement {
         const txt = el('div', 'ov-name');
         const head = el('div', 'ov-tree-head');
         const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
-        head.append(el('b', '', shownName(a)), fitBar(fitPercent(tree, f.id, held, foes, ability)), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
+        head.append(el('b', '', shownName(a)), winBar(win.get(f.id)!), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
         txt.append(head);
         if (isChosenAbility(f.id)) {
           const row = el('div', 'ov-ability-fit');
@@ -1173,26 +1176,37 @@ const destinyHeld = (h: number[]) => {
   // Codex review 4: the late rule stays off when the item it would move is already bought.
   return (h[0] === WEAPON_OF_DESTINY ? destinyItem === undefined && bought.length === 0 : bought.length <= 1 && !bought.some((n) => n !== undefined && DESTINY_SECOND.includes(n))) ? h : [];
 };
+/** T441 (Codex A4): the legendary already bought, kept first by buyOrder when Weapon of Destiny comes 2nd or 3rd. */
+const destinyOwned = () => destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName)[0];
+/** T455 (Codex T454 P2): the build every overlay place shows, one calculation (the offer summary used the raw line). */
+function shownTreeBuild(line: { items: string[] }): { items: string[]; swaps: ItemSwap[] } {
+  const d = data!;
+  const kit = CHAMPION_KITS.find((k) => k.id === d.champion?.id);
+  const need = neededItems(d.augments.filter((a) => picked.has(a.id)).map((a) => ({ ids: [a.id, ...(a.ids ?? [])], name: shownName(a) })));
+  return adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }, ADAPT_FLEX.slots);
+}
 function treeBuildSection(): HTMLElement | null {
   const d = data!;
   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
   const line = tree && buildLine(tree, [...picked]);
   if (!line) return null;
   const pool = [...(d.items ?? []), ...(d.boots ?? [])];
-  const kit = CHAMPION_KITS.find((k) => k.id === d.champion?.id);
-  const need = neededItems(d.augments.filter((a) => picked.has(a.id)).map((a) => ({ ids: [a.id, ...(a.ids ?? [])], name: shownName(a) })));
-  const { items, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] });
+  const { items, swaps } = shownTreeBuild(line);
   const row = el('div', 'ov-tree-items');
   // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
-  row.append(...buyOrder(items, d.champion?.id, destinyHeld([...picked])).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
-  const notes = swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`));
+  row.append(...buyOrder(items, d.champion?.id, destinyHeld([...picked]), destinyOwned()).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  const notes = swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`));
+  // T441 (Codex A3, owner 2026-11-09 Ezreal rule): Tear of the Goddess alone first, the next items while it stacks, then Manamune.
+  const tearHint = d.champion?.id === EZREAL && items.some((n) => n === 'Manamune' || n === 'Muramana') ? ezrealTearHint(ezrealTearStage(owned, tearCharged)) : undefined;
+  if (tearHint) notes.unshift(el('p', 'hint', tearHint));
   // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, small, under the main one. T349: when the line most players build
   // differs from the strong one, it takes this slot under «ما يبنيه أغلب اللاعبين»; else the old alternative stays.
   const popular = popularOther(tree, [...picked], line); // T420: only when it really differs (more than 3 items)
-  const usePopular = !!popular;
-  const alt = usePopular ? popular : altLine(tree, [...picked]);
+  const ralt = routeAlt(tree, [...picked], line); // T459: the build route the cards point to, when not strong enough for the main build
+  const usePopular = !ralt && !!popular;
+  const alt = ralt ?? (usePopular ? popular : altLine(tree, [...picked]));
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
-  if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }).items, d.champion?.id, destinyHeld([...picked])).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
+  if (alt) altRow.append(...buyOrder(shownTreeBuild(alt).items, d.champion?.id, destinyHeld([...picked]), destinyOwned()).map((n) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); }));
   const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
   return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }

@@ -464,8 +464,11 @@ describe('strongest line with his cards (T349)', () => {
     expect(strongEdge(t, [1], small)).toBeCloseTo(0.9);
     expect(strongLine(t, [1], small)!.name).toBe('Popular');
     expect(lineTitle(t, [1], small)).toBe('خطك مع بطاقاتك');
-    expect(strongLine(t, [1], big)!.name).toBe('Strong');
-    expect(lineTitle(t, [1], big)).toBe('أقوى خط مع بطاقاتك');
+    // T441: a strong line that lists fewer of his held cards never takes over; listing card 1 too, a big edge leads
+    expect(strongLine(t, [1], big)!.name).toBe('Popular');
+    const both: CompactTree = { ...t, a: { 1: [50, '', [0, 1]], 2: [50, '', [0]] } };
+    expect(strongLine(both, [1], big)!.name).toBe('Strong');
+    expect(lineTitle(both, [1], big)).toBe('أقوى خط مع بطاقاتك');
     expect(MIN_STRONG_EDGE).toBe(2);
   });
   it('without strength data, the popular line (heldLine); popularLine falls back to the most built line', () => {
@@ -507,8 +510,9 @@ describe('strongest line with his cards (T349)', () => {
     const k: CompactTree = { lines: [['A', '', AD], ['B', '', [...AD].reverse()], ['C', '', AP]], a: { 1: [50, '', [2]] }, after: [], lt: { 1: [10, 10, 10] } };
     expect(popularLine(k, [1])!.name).toBe('A');
     expect(strongLine(k, [1], { l: [0, 5, 0], c: {} })!.name).toBe('C');
-    // a clear edge (5 >= 2) over the most built line (B here) leads
-    expect(strongLine({ ...t, lt: { 1: [10, 90] } }, [1], { l: [0, 0], c: { 1: [[0, 5]] } } as typeof s)!.name).toBe('A');
+    // a clear edge (5 >= 2) over the most built line (B here) leads only when the strong line lists his card too (T441)
+    expect(strongLine({ ...t, lt: { 1: [10, 90] } }, [1], { l: [0, 0], c: { 1: [[0, 5]] } } as typeof s)!.name).toBe('B');
+    expect(strongLine({ ...t, a: { 1: [50, '', [0, 1]] }, lt: { 1: [10, 90] } }, [1], { l: [0, 0], c: { 1: [[0, 5]] } } as typeof s)!.name).toBe('A');
   });
   // T420: two builds of one kind share their players, so with no card the most built kind leads (crit 30+28 over AP 40)
   it('with no card picks the most built kind, then its most built line', () => {

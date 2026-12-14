@@ -12,7 +12,7 @@ import { FIT_POINTS, fitOf, gradesFor, outsidePoints, playedOnly } from './fit.j
 import { filterAugments } from './search.js';
 import { placeFlash } from '../lcu/apply.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, altLine, buildLine, fitRaw, lineTitle, neededItems, popularOther } from '../app/augmentTree.js';
+import { adaptItems, altLine, routeAlt, buildLine, fitRaw, lineTitle, neededItems, popularOther, ADAPT_FLEX } from '../app/augmentTree.js';
 import { buyOrder } from '../app/buyOrder.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
@@ -140,17 +140,18 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     if (!shop) { const l = await window.lolh.listItems('mayhem'); shop = isError(l) ? [] : l.list; }
     const kit = CHAMPION_KITS.find((k) => k.id === p.champion.id);
     const need = neededItems([...picked.values()].map((a) => ({ ids: [a.id, ...((a as { ids?: number[] }).ids ?? [])], name: shownName(a) })));
-    const { items: shown, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] });
+    const { items: shown, swaps } = adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }, ADAPT_FLEX.slots);
     const row = el('div', 'icons');
     // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
     row.append(...buyOrder(shown, p.champion.id, [...picked.keys()]).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
     // Owner 2026-11-27 «1، بلد بديل»: a second build that really differs, under the main one.
     // T349: the line most players build takes the second slot when it differs from the strong line; else the old alternative.
-    const popular = popularOther(tree, [...picked.keys()], line), usePopular = !!popular; // T420: only when it really differs
-    const alt = usePopular ? popular : altLine(tree, [...picked.keys()]);
+    const ralt = routeAlt(tree, [...picked.keys()], line); // T459: the route the cards point to, weaker than the main switch
+    const popular = popularOther(tree, [...picked.keys()], line), usePopular = !ralt && !!popular; // T420: only when it really differs
+    const alt = ralt ?? (usePopular ? popular : altLine(tree, [...picked.keys()]));
     const altRow = el('div', 'icons');
-    if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }).items, p.champion.id, [...picked.keys()]).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
-    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${line.name}`), el('p', 'hint', line.why), row, ...swaps.map((s) => el('p', 'hint', `${s.why} ${s.in} بدل ${s.out}.`)),
+    if (alt) altRow.append(...buyOrder(adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }, ADAPT_FLEX.slots).items, p.champion.id, [...picked.keys()]).map((n) => { const it = shop!.find((i) => i.enName === n); return it ? iconOf(it) : el('span', 'missing', n); }));
+    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${line.name}`), el('p', 'hint', line.why), row, ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`)),
       ...(alt ? [el('h3', 'sub-title', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}` : `بلد بديل: ${alt.name}`), el('p', 'hint', alt.why), altRow] : []));
   }
 

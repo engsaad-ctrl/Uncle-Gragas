@@ -80,3 +80,11 @@ describe('Weapon of Destiny as the 2nd or 3rd card (T436, 2026-12-09)', () => {
     expect(buyOrder(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge'], 222, [9999, 3081])).toEqual(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge']);
   });
 });
+describe('Weapon of Destiny late with a legendary already bought (T441, Codex A4)', () => {
+  it('the bought legendary keeps the 1st place; the DESTINY_SECOND item goes after it', () => {
+    const senna = ["Berserker's Greaves", 'Infinity Edge', 'Rapid Firecannon', 'The Collector', 'Statikk Shiv', 'Blade of The Ruined King'];
+    expect(buyOrder(senna, 235, [9999, 3081], 'Statikk Shiv')).toEqual(["Berserker's Greaves", 'Statikk Shiv', 'Infinity Edge', 'Rapid Firecannon', 'The Collector', 'Blade of The Ruined King']);
+    expect(buyOrder(senna, 235, [9999, 3081], 'Kraken Slayer')).toEqual(buyOrder(senna, 235, [9999, 3081]));
+    expect(buyOrder(senna, 235, [9999], 'Statikk Shiv')).toEqual(senna);
+  });
+});

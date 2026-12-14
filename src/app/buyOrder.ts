@@ -8,7 +8,8 @@ import { ITEM_KIND } from '../ai/augmentTreesData.js';
  *  only the order. */
 
 /** Riot's first role "mage" and a mana user (the tree's nm flag unset), from champion-summary.json (patch 16.23), ids below 10000. */
-export const MANA_MAGES: ReadonlySet<number> = new Set([1, 4, 9, 13, 30, 34, 43, 45, 50, 61, 63, 69, 74, 90, 99, 101, 103, 112, 115, 127, 134, 136, 142, 143, 161, 163, 268, 517, 518, 711, 800, 893, 910]);
+// T440: plus Morgana, Zilean and Seraphine (first role support), whom the owner counts as mages (2026-11-04 «نعم، أدخلهم»).
+export const MANA_MAGES: ReadonlySet<number> = new Set([25, 26, 147, 1, 4,9, 13, 30, 34, 43, 45, 50, 61, 63, 69, 74, 90, 99, 101, 103, 112, 115, 127, 134, 136, 142, 143, 161, 163, 268, 517, 518, 711, 800, 893, 910]);
 /** Items that grow for good with stacks or time (game text, patch 16.23), in priority order when a line holds several: Heartsteel (max
  *  Health per proc), Hubris (the owner named it first), Rod of Ages (every 60 s, the timer starts when it is complete), Yun Tal Wildarrows
  *  (crit for good), then the Tear items under any of their names (max Mana per charge; their Tear component stacks on its own, so a timer
@@ -34,7 +35,9 @@ export const DESTINY_SECOND: readonly string[] = ["Runaan's Hurricane", 'Infinit
 
 /** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
  *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. With Weapon of Destiny as the 2nd or 3rd card, a DESTINY_SECOND item then takes the 2nd place. Boots keep their places; every other item keeps its relative order; the item set never changes. */
-export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = []): string[] {
+/** T441 (Codex A4, Senna): with Weapon of Destiny as the 2nd or 3rd card, the legendary already bought (firstOwned) keeps the first place
+ *  when the shown line holds it, so the DESTINY_SECOND item goes after it, as the late rule means. */
+export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = [], firstOwned?: string): string[] {
   const slots = items.map((n, i) => i).filter((i) => !BOOTS.test(items[i]));
   const core = slots.map((i) => items[i]);
   if (!core.length) return [...items];
@@ -49,6 +52,8 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
   const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
   // Weapon of Destiny as the 2nd or 3rd card: the first item stays; the first DESTINY_SECOND item shown after it moves to the 2nd place.
   if (held[1] === WEAPON_OF_DESTINY || held[2] === WEAPON_OF_DESTINY) {
+    const own = firstOwned !== undefined ? order.indexOf(firstOwned) : -1;
+    if (own > 0) order.unshift(...order.splice(own, 1));
     const second = DESTINY_SECOND.map((n) => order.indexOf(n)).find((i) => i >= 1) ?? -1;
     if (second > 1) order.splice(1, 0, ...order.splice(second, 1));
   }

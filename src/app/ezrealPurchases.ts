@@ -20,3 +20,12 @@ export function ezrealNextItems(owned: number[], advised: number[], charged: boo
   const other = next.filter((id) => id % 10000 !== MANAMUNE);
   return stage === 'ready' && manamune !== undefined ? [manamune, ...other] : other;
 }
+
+/** T441 (Codex A3): the tree panel's line for Ezreal when the shown build holds Manamune (owner 2026-11-09: «يشتري التير فقط، وبعدها يبني
+ *  المناسب حتى تكتمل استاكات التير بعدها يشتريه»); none once Manamune is complete. */
+export function ezrealTearHint(stage: 'start' | 'charging' | 'ready' | 'complete'): string | undefined {
+  if (stage === 'start') return 'ابدأ بـ Tear of the Goddess وحده، وابنِ الأغراض التالية حتى تكتمل تراكماته، ثم كمّل Manamune.';
+  if (stage === 'charging') return 'تراكمات Tear of the Goddess لم تكتمل: ابنِ الغرض التالي، وكمّل Manamune بعد اكتمالها.';
+  if (stage === 'ready') return 'اكتملت تراكمات Tear of the Goddess: كمّل Manamune الآن.';
+  return undefined;
+}

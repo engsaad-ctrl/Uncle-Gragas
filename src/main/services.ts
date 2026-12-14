@@ -245,6 +245,15 @@ const MAGE_SUPPORTS = new Set([99, 1, 61, 147, 25, 43, 26]);
 // aoe: not for an enchanter, whose damage isn't what he's for (the owner, 2026-11-06: Sona and Rakan don't start Liandry's Torment).
 /** Ranks read from the live game, at the level they were read. */
 const knownRanksOf = (p?: AugmentProgress): KnownRanks | undefined => (p?.abilityRanks && p.level !== undefined ? { level: p.level, ranks: p.abilityRanks } : undefined);
+const AD_STATS = new Set(['ad', 'bonus_ad', 'lethality']);
+/** An augment that turns AD into AP or the reverse (ADAPt), or AP into attack stats (Zealot: AP gives crit and attack speed, so AP on-hit items fit an attacker; the owner's Varus case). */
+// Jeweled Gauntlet's AP-to-crit is for abilities: it rewards AP, so it keeps a mage on magic (the owner's Akali case, 2026-11-05).
+// T238 (the owner, 2026-11-25, «ADAPt يستخدمونها السحره بكثره لانها تعطيهم 15 بالميه زياده»; T237: 83.5% of 16,614 holders on magic kits build no AD legendary):
+// for a magic kit, AD into AP rewards staying on AP items, so it is no switch and the off-kind filter keeps AD items out; hybrid items (AD and AP) stay open as before.
+export const switchesDamage = (ids: number[], kitDamage?: 'ap' | 'ad' | 'mixed') =>
+  AUGMENT_MECHANICS.some((m) => ids.includes(m.id) && !m.relies.includes('abilities') && m.converts.some((c) => (AD_STATS.has(c.from) && c.to === 'ap' && kitDamage !== 'ap') || (c.from === 'ap' && (AD_STATS.has(c.to) || c.to === 'crit' || c.to === 'attack_speed'))));
+/** The damage kind the build rules read from a champion's kit: magic 'ap', physical 'ad', anything else 'mixed'. */
+const kitDamageKind = (id: number) => { const d = CHAMPION_KITS.find((k) => k.id === id)?.damage; return d === 'magic' ? 'ap' as const : d === 'physical' ? 'ad' as const : 'mixed' as const; };
 export const fightKitOf = (id: number) => { const k = CHAMPION_KITS.find((x) => x.id === id); return { damage: k?.damage ?? ('mixed' as const), aoe: !!k?.traits.includes('aoe') && !(k.relies.includes('allies') && (k.relies.includes('healing') || k.relies.includes('shielding')) && !MAGE_SUPPORTS.has(id)), attacks: k?.relies.includes('attacks') ?? false, buffsAllies: !!k && k.relies.includes('allies') && (k.relies.includes('healing') || k.relies.includes('shielding')), attackPace: ATTACK_PACE[id] }; };
 
 /** T120b: an explicit approach scenario a caller may pass (no live caller does yet): one straight approach to a stationary target at a constant
@@ -477,7 +486,8 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
     const champ = mayhemStats(stored, championId);
     const withThem = mayhemStats(stored.map((g) => ({ ...g, players: g.players.filter((p) => p.augments.some((id) => ids.has(id))) })), championId);
     // Asked again only for a new patch or a new game of this champion with these augments.
-    const cacheKey = `${v}|${withThem.championGames}`;
+    // r2 (review 2026-12-14): advice saved before the ADAPt switchesDamage rule change is asked again.
+    const cacheKey = `${v}|${withThem.championGames}|r2`;
     const r = await diskCache(
       join(cacheDir, 'ai', `${championId}-${key}.json`),
       (e) => v === null || e.key === cacheKey,
@@ -512,7 +522,8 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
               items: namedItems({ enName: a.enName, text: a.html }, shop),
             })),
             pool: shop.map((i) => ({ id: i.id, enName: i.enName, gold: i.gold, boots: i.group === 'boots', text: english.get(i.id) || i.html, damage: itemDamage(i.id) })),
-            switchesDamage: chosen.some((a) => switchesDamage(a.ids)),
+            // T238b (Codex T238): the kit's kind, as the build rule reads it, so ADAPt keeps a magic kit's advice on its own kind too.
+            switchesDamage: chosen.some((a) => switchesDamage(a.ids, kitDamageKind(championId))),
             usual: usual.filter((id) => gameItems[id]),
             played: { games: champ.championGames, items: bought(champ), withAugments: withThem.championGames, itemsWithAugments: bought(withThem) },
             links: mechanicLinks(chosen.map((a) => a.ids), shopIds),
@@ -544,7 +555,6 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
     return k && `${k.note}. Relies on ${k.relies.join(', ')}; scales with ${k.scales.join(', ')}.`;
   };
 
-  const AD_STATS = new Set(['ad', 'bonus_ad', 'lethality']);
   /** An item's damage kind from what it gives: AP only, AD only (lethality counts), or neither / both. */
   function itemDamage(id: number): 'ap' | 'ad' | 'none' {
     const gives = new Set(ITEM_MECHANICS.find((m) => m.id === id)?.gives.map((g) => g.stat) ?? []);
@@ -553,10 +563,6 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
   }
   /** An item with both AD and AP (Hextech Gunblade, Guinsoo's): itemDamage calls it 'none', but it isn't a tank item (the owner's rule 16, full tank; 2026-11-09). */
   const hybrid = (id: number) => { const gives = new Set(ITEM_MECHANICS.find((m) => m.id === id)?.gives.map((g) => g.stat) ?? []); return gives.has('ap') && [...gives].some((x) => AD_STATS.has(x)); };
-  /** An augment that turns AD into AP or the reverse (ADAPt), or AP into attack stats (Zealot: AP gives crit and attack speed, so AP on-hit items fit an attacker; the owner's Varus case). */
-  // Jeweled Gauntlet's AP-to-crit is for abilities: it rewards AP, so it keeps a mage on magic (the owner's Akali case, 2026-11-05).
-  const switchesDamage = (ids: number[]) =>
-    AUGMENT_MECHANICS.some((m) => ids.includes(m.id) && !m.relies.includes('abilities') && m.converts.some((c) => (AD_STATS.has(c.from) && c.to === 'ap') || (c.from === 'ap' && (AD_STATS.has(c.to) || c.to === 'crit' || c.to === 'attack_speed'))));
 
   /** The chosen augments' links to shop items and to each other, read from the texts (src/ai/mechanics.ts). */
   function mechanicLinks(chosenIds: number[][], shopIds: Set<number>, max = 12): string[] {
@@ -659,8 +665,8 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
     // by text links and lines named the rest worse than the plain list (first item 43.8% against 55.4%; 58.6% without the pull).
     const r = buildFor({
       owned,
-      championDamage: kit?.damage === 'magic' ? 'ap' : kit?.damage === 'physical' ? 'ad' : 'mixed',
-      switchesDamage: ids.some((x) => switchesDamage(x)),
+      championDamage: kitDamageKind(championId),
+      switchesDamage: ids.some((x) => switchesDamage(x, kitDamageKind(championId))), // T238b: the same kind as the build rule
       pool: shop.map((i) => ({ id: i.id, boots: i.group === 'boots', damage: itemDamage(i.id), mr: ITEM_MECHANICS.some((m) => m.id === i.id && m.gives.some((g) => g.stat === 'mr' || g.stat === 'resists')) })),
       ...sources,
       // Only with the whole enemy team known (the game loaded): magic 1, mixed 0.5.
@@ -1069,7 +1075,7 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
       const plannedItem = ownedItems.some((id) => id % 10000 === MURAMANA) || (style !== undefined && style !== 'ad') ? undefined : manamune;
       const required = [...new Set([...cards.flatMap((c) => (c.need?.class === 'item' ? (c.need.items ?? []).slice(0, 1) : [])).flatMap((n) => sold.find((i) => i.enName === n)?.id ?? []), ...upgraded, ...quests])];
       const damageKind = kit?.damage === 'magic' ? 'ap' : kit?.damage === 'physical' ? 'ad' : 'mixed';
-      const switched = cards.some((c) => switchesDamage([c.id]));
+      const switched = cards.some((c) => switchesDamage([c.id], damageKind));
       // A held card that repeats on-hit effects (Dual Wield) opens on-hit items of the other damage kind: the owner's Teemo with Dual Wield builds BotRK and Terminus (2026-11-08).
       const onHitCard = cards.some((c) => liveCard(c).ops.some((x) => x.op === 'on_hit_repeat'));
       const onHitItem = (id: number) => (ITEM_NUMBERS.find((x) => x.id === id % 10000)?.ops ?? []).some((x) => 'trigger' in x && x.trigger === 'on_hit');
