@@ -3,6 +3,7 @@
 // of the tree grouped prismatic, gold, silver, event, each group by name, with the tree's score from 100 and how it moved on the last pick,
 // then the champion's measured pairs. Scores come from the same code F7 uses (fitPercent), so they are the app's own numbers.
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
+import { buildRowHtml, mergeNotes } from './questSlots.js';
 import { adaptItems, buildKind, buildLine, cardKey, championPairs, fitOffer, fitRaw, hasStrength, isSiteWhy, lineTitle, neededItems, popularLine, popularOther, strongEdge, strongShown, targetHints, type CompactTree, ADAPT_FLEX } from '../app/augmentTree.js';
 import { buyOrder } from '../app/buyOrder.js';
 import { byId, isError, lcuNow, pageSignal, shownName } from './dom.js';
@@ -96,8 +97,9 @@ export async function treeView(root: HTMLElement, alive: () => boolean, champion
     const hints = targetHints(tree, champ, held, []);
     byId('tv-build').innerHTML = line ? `<h2>${lineTitle(tree, held)}</h2><div class="tv-line ink-${routeInk(line.items)}"><i class="tv-bullet"></i>${esc(line.name)}</div><div class="muted">${esc(line.why)}</div>
       <div class="muted small">${strongShown(tree, held) ? `فاز لاعبوه أكثر في مبارياتنا بنحو ${edge.toFixed(1)} نقطة من الخط الشائع.` : other ? `أغلب اللاعبين يبنون ${esc(other.name)}.` : popularLine(tree, held)?.name !== line.name ? 'يتبع بطاقاتك.' : hasStrength(tree) ? 'ما يبنيه أغلب اللاعبين، ولا خط أقوى منه بفرق واضح.' : 'ما يبنيه أغلب اللاعبين.'}</div>
-      <div class="tv-items">${buyOrder(built.items, champ, held).map((n) => { const src = itemIcon.get(n);
-        return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>
+      <div class="tv-items">${buildRowHtml(built, (xs) => buyOrder(xs, champ, held), (n) => { const src = itemIcon.get(n);
+        return `<span class="tv-item${swapped.has(n) ? ' swapped' : ''}${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; })}</div>
+      ${mergeNotes(built).map((t) => `<div class="muted small q-note">${esc(t)}</div>`).join('')}
       ${built.swaps.length ? `<div class="muted small">${built.swaps.map((s) => esc((s.opt ? 'اختياري: ' : '') + s.why)).join('<br>')}</div>` : ''}
       ${other ? `<h3 class="tv-alt">ما يبنيه أغلب اللاعبين: ${esc(other.name)}</h3><div class="tv-items">${buyOrder(other.items, champ, held).map((n) => { const src = itemIcon.get(n);
         return `<span class="tv-item${src ? ' pic' : ''}" title="${esc(n)}">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ''}<small>${esc(n)}</small></span>`; }).join('')}</div>` : ''}

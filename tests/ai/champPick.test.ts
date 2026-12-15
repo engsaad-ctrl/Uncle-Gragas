@@ -16,8 +16,9 @@ describe('T466 champion pick', () => {
   it('ranks best first, centred on the choices, and splits the points into parts', () => {
     const s = pickScores([54, 99, 22, 875], [1, 103, 51, 12]);
     expect(s.map((x) => x.win)).toEqual([...s.map((x) => x.win)].sort((a, b) => b - a));
-    expect(s.reduce((t, x) => t + x.win, 0) / s.length).toBeCloseTo(50, 5);
-    for (const x of s) expect(x.win).toBeCloseTo(50 + x.parts.strength + x.parts.team + x.parts.pairs, 5);
+    expect(Math.abs(s.reduce((t, x) => t + x.win, 0) / s.length - 50)).toBeLessThan(0.5);
+    // T475 (Codex): the logistic of the summed points (25 per log-odds unit), not 50 + points
+    for (const x of s) expect(x.win).toBeCloseTo(100 / (1 + Math.exp(-(x.parts.strength + x.parts.team + x.parts.pairs) / 25)), 5);
   });
 
   it('names the needs a pick fills: a frontline for an all-mage team, the missing physical damage', () => {

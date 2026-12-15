@@ -26,16 +26,18 @@ const NEED_AR: Record<string, string> = { front1: 'خط أمامي', peel1: 'ح�
 
 export interface PickScore {
   id: number;
-  /** Estimated win chance against the other choices' mean, 0..100 (50 = their mean). */
+  /** Estimated win chance against a lineup at the choices' mean (50 = that lineup): the logistic of the summed parts. T475 (Codex): not 50 + points. */
   win: number;
+  /** The champion's own strength in our games, in win points against an average champion (not centered on the choices). */
+  own: number;
   /** Win points (25 per log-odds unit) against the choices' mean: the champion's own strength, what it adds to the team, its pairs with allies. */
   parts: { strength: number; team: number; pairs: number };
   /** Team needs this pick fills that the allies lack (Arabic labels). */
   fills: string[];
   /** The ally this champion did best with, when that pair is worth at least half a point. */
   partner?: number;
-  /** The kind of damage this pick brings that the allies lack. */
-  damage?: 'magic' | 'physical';
+  /** The kind of damage this pick brings that the allies have less of; balance when it evens an even team (a mixed kit). */
+  damage?: 'magic' | 'physical' | 'balance';
 }
 
 /** Each choice's worth with the known allies, best first. Allies that are also choices (the player's own slot) are left out of the team. */
@@ -48,13 +50,14 @@ export function pickScores(choices: readonly number[], allies: readonly number[]
     const pairs = team.map((a) => [a, pair(id, a)] as const), pairSum = pairs.reduce((s, [, v]) => s + v, 0);
     const best = [...pairs].sort((x, y) => y[1] - x[1])[0];
     const fills = team.length >= 2 ? Object.keys(NEED_AR).filter((k) => !base[k] && f[k] && (CHAMP_PICK.w[k] ?? 0) > 0).map((k) => NEED_AR[k]!) : [];
-    const mBefore = team.reduce((s, a) => s + magic(a), 0), damage = team.length >= 2 && f.bal! > base.bal! ? (mBefore < team.length / 2 ? 'magic' as const : 'physical' as const) : undefined;
+    const mBefore = team.reduce((s, a) => s + magic(a), 0), damage = team.length >= 2 && f.bal! > base.bal! ? (mBefore < team.length / 2 ? 'magic' as const : mBefore > team.length / 2 ? 'physical' as const : 'balance' as const) : undefined;
     return { id, strength, needs, pairSum, fills, damage, partner: best && 25 * best[1] >= 0.5 ? best[0] : undefined };
   });
   const mean = (g: (r: (typeof raw)[number]) => number) => raw.reduce((s, r) => s + g(r), 0) / (raw.length || 1);
   const ms = mean((r) => r.strength), mn = mean((r) => r.needs), mp = mean((r) => r.pairSum);
   return raw.map((r) => {
     const parts = { strength: 25 * (r.strength - ms), team: 25 * (r.needs - mn), pairs: 25 * (r.pairSum - mp) };
-    return { id: r.id, win: Math.max(0, Math.min(100, 50 + parts.strength + parts.team + parts.pairs)), parts, fills: r.fills, ...(r.partner !== undefined ? { partner: r.partner } : {}), ...(r.damage ? { damage: r.damage } : {}) };
+    const pts = parts.strength + parts.team + parts.pairs;
+    return { id: r.id, win: 100 / (1 + Math.exp(-pts / 25)), own: 25 * r.strength, parts, fills: r.fills, ...(r.partner !== undefined ? { partner: r.partner } : {}), ...(r.damage ? { damage: r.damage } : {}) };
   }).sort((a, b) => b.win - a.win);
 }

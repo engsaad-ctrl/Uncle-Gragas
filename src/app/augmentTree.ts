@@ -651,6 +651,54 @@ const CANON_ITEM: Record<string, string> = { Muramana: 'Manamune', "Seraph's Emb
 const canonItem = (n: string) => CANON_ITEM[n] ?? n;
 const hasItem = (list: readonly string[], it: string) => list.some((x) => canonItem(x) === canonItem(it));
 const clashes = (a: string, b: string, quest: ReadonlySet<string>) => canonItem(a) === canonItem(b) || (ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b)) && !(quest.has(a) && quest.has(b)));
+/** T480 (Codex review 5, knowledge/codex-claude/T480-review5-fixes): alias = win tables read an item under its other name (they hold
+ *  Muramana, the lines Manamune); sheen = Upgrade Sheen needs a finished Spellblade item, not the Sheen part; needRank = an any-of need takes
+ *  the option of the build's kind with the best champion number; fillRank = fillers by the champion number; basis = winItems compares two
+ *  items on one basis per card; notes = a note whose replaced item is still in the build is dropped. */
+export const T480 = { alias: true, sheen: true, needRank: true, fillRank: false, basis: false, notes: true };
+/** T481 (web research 2026-12-15, LoL wiki; owner 2026-12-15 «اعتمد» on the preview): three quests merge their items into one item, which
+ *  frees slots: Wooglet's Witchcap (Rabadon's + Zhonya's, 1 slot), Icathia's Fall (Sunfire Aegis + Hollow Radiance into Void Immolation, 1),
+ *  Ultra Hydra (the three Hydras, 2). The screens frame the quest's items as one and show the freed slots empty: on 51,950 held-out games
+ *  neither fill passed (knowledge/codex-claude/T481-quest-merge): the line items the quest pushed out K4 -0.64 [-1.86, 0.58] against the
+ *  shown items' +1.63; the best ITEM_WIN item with the cards +0.89 [-0.24, 2.02] (fill 'win', off until new games confirm it).
+ *  Keyed by the quest tag's item list (src/ai/augmentTags.ts). */
+export const QUEST_MERGE: Record<string, string> = { "Rabadon's Deathcap|Zhonya's Hourglass": "Wooglet's Witchcap", 'Sunfire Aegis|Hollow Radiance': 'Void Immolation', 'Profane Hydra|Ravenous Hydra|Titanic Hydra': 'Ultra Hydra' };
+export const T481: { on: boolean; fill: 'none' | 'win' } = { on: true, fill: 'none' };
+/** A quest's merge in the shown build: its items (all in the build), the item they become, how many slots it frees, and the items shown
+ *  in them (none while fill is 'none'). */
+export interface QuestMerge { card: string; items: string[]; into: string; slots: number; freed: string[] }
+/** T481: one shown slot for the screens: a merged quest item carries its merge; a freed slot is marked (name '' when empty). */
+export interface ShownSlot { name: string; merge?: QuestMerge; freed?: boolean }
+/** T481: the shown build in buy order (order: the screen's buyOrder) with the freed slots last, after the merge that frees them. */
+export function shownSlots(build: { items: string[]; merged?: QuestMerge[] }, order: (items: string[]) => string[]): ShownSlot[] {
+  const freed = new Set((build.merged ?? []).flatMap((m) => m.freed));
+  const base = order(build.items.filter((x) => !freed.has(x)));
+  return [...base.map((name) => { const merge = build.merged?.find((m) => m.items.includes(name)); return merge ? { name, merge } : { name }; }),
+    ...build.items.filter((x) => freed.has(x)).map((name) => ({ name, freed: true })),
+    ...(build.merged ?? []).flatMap((m) => Array.from({ length: Math.max(0, m.slots - m.freed.length) }, () => ({ name: '', freed: true })))];
+}
+/** T481: the note under the build (owner's approved preview wording). */
+export function mergeNote(m: QuestMerge): string {
+  const k = m.slots;
+  return `المهمة تدمج ${m.items.join(' و')} في قطعة واحدة (${m.into})، فتبقى لك ${k === 1 ? 'خانة' : 'خانتان'}${m.freed.length ? `: ${m.freed.join(' و')}` : ` ${k === 1 ? 'إضافية' : 'إضافيتان'}`}.`;
+}
+const winAt = (rec: Readonly<Record<string, number>> | undefined, it: string): number | undefined => {
+  if (!rec) return undefined; const v = rec[it]; if (v !== undefined || !T480.alias) return v;
+  const c = canonItem(it); if (c !== it && rec[c] !== undefined) return rec[c];
+  for (const [k, base] of Object.entries(CANON_ITEM)) if (base === c && k !== it && rec[k] !== undefined) return rec[k];
+  return undefined;
+};
+/** Upgrade Sheen (1996): Spellblade effects; any one finished Spellblade item carries it (src/ai/mechanicsData.ts). */
+const SPELLBLADE = ['Trinity Force', 'Lich Bane', 'Iceborn Gauntlet', 'Essence Reaver', 'Dusk and Dawn'];
+/** T480 needRank: the option of the build's damage kind with the best champion number (list order breaks ties). */
+const pickNeed = (opts: string[], out: string[], champion: number | undefined): string => {
+  if (!T480.needRank || opts.length < 2) return opts[0]!;
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
+  const lean = buildKind(out);
+  const ok = opts.filter((o) => { const k = ITEM_KIND[o]; return !lean || !k || k === 'none' || k === 'both' || k === lean; });
+  const pool = ok.length ? ok : opts;
+  return pool.reduce((best, o) => ((winAt(row?.b, o) ?? 0) > (winAt(row?.b, best) ?? 0) ? o : best), pool[0]!);
+};
 const groupOf = (item: string) => { const gs = UNIQUE_GROUPS.filter((g) => g.includes(item) && !g.some((x) => questItems.has(x))); return gs.length ? [...new Set(gs.flat())] : undefined; };
 // T302: Guardian Angel left the fillers; Mayhem does not sell it (0 holders in 16,254 games on 16.23+).
 const FILLERS: Record<string, string[]> = { magic: ["Zhonya's Hourglass", "Banshee's Veil", "Rabadon's Deathcap", 'Void Staff', 'Shadowflame', "Liandry's Torment"], physical: ["Sterak's Gage", "Death's Dance", 'Black Cleaver', 'Spear of Shojin', 'Spirit Visage'], tank: ["Thornmail", "Force of Nature", "Randuin's Omen", "Spirit Visage", "Kaenic Rookern", "Jak'Sho, The Protean"] };
@@ -699,7 +747,7 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
     const tags = h.ids.flatMap((id) => AUGMENT_TAGS[id]?.tags ?? []);
     const quest = [...new Set(tags.flatMap((t) => (t.startsWith('quest:') ? t.slice(6).split('|') : [])))];
     if (quest.length) return [{ card: h.name, items: quest, all: true }];
-    const items = [...new Set(tags.flatMap((t) => (t.startsWith('needs_item:') ? [t.slice(11)] : [])))];
+    const items = [...new Set(tags.flatMap((t) => (t.startsWith('needs_item:') ? (T480.sheen && t.slice(11) === 'Sheen' ? SPELLBLADE : [t.slice(11)]) : [])))];
     if (items.length) return [{ card: h.name, items }];
     const paired = [...new Set(h.ids.flatMap((id) => CARD_ITEM_PAIRS[id] ?? []))];
     return paired.length ? [{ card: h.name, items: paired, soft: true }] : [];
@@ -712,6 +760,21 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
  *  can come in; boots stay; no unique-group clash. Measured (knowledge/tree-improve-2026-12-05): learned on even game ids, on the odd ids
  *  following the list goes with winning r 0.0319 -> 0.0398, gain [0.0066, 0.0089]; creator items 161 -> 155 of 79 games (noise). */
 export const ITEM_WIN_STEP = { swaps: 2, min: 1 };
+/** T481 fill 'win': the item his players buy (ITEM_WIN in-list) that wins most with the held cards (as winItems), of the given kind, not in
+ *  the build, no clash, the kept route's. */
+function bestWinItem(champion: number | undefined, held: number[], have: string[], kind: string | undefined, quest: ReadonlySet<string>): string | undefined {
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
+  if (!row) return undefined;
+  const hs = [...new Set(held.map(oneId))];
+  const rowOf = (h: number) => row.c[String(h)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === h)?.[1];
+  const val = (it: string) => { const b = winAt(row.b, it) ?? 0; return hs.length ? hs.reduce((s, h) => s + (winAt(rowOf(h), it) ?? b), 0) / hs.length : b; };
+  let best: { it: string; v: number } | undefined;
+  for (const it of row.in) {
+    if (BOOTS.test(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(have, it) || (kind !== undefined && (ITEM_KIND[it] ?? '-') !== kind) || have.some((x) => clashes(x, it, quest))) continue;
+    const v = val(it); if (!best || v > best.v) best = { it, v };
+  }
+  return best?.it;
+}
 export function winItems(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), ban: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   const out = [...items], swaps: ItemSwap[] = [];
@@ -719,15 +782,17 @@ export function winItems(items: string[], champion: number | undefined, held: nu
   // T455 (Codex T454 P2): one card under two ids reads one row (its own id first, else a twin's)
   const hs = [...new Set(held.map(oneId))];
   const rowOf = (h: number) => row.c[String(h)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === h)?.[1];
-  const val = (it: string) => { const b = row.b[it] ?? 0; return hs.length ? hs.reduce((s, h) => s + (rowOf(h)?.[it] ?? b), 0) / hs.length : b; };
+  const bOf = (it: string) => winAt(row.b, it) ?? 0;
+  const val = (it: string) => { const b = bOf(it); return hs.length ? hs.reduce((s, h) => s + (winAt(rowOf(h), it) ?? b), 0) / hs.length : b; };
+  // T480 basis (Codex review 5: Mundo's Warmog's -5.9 on the card row against Randuin's base): per card both items from its row, else both from the base
+  const gain = (cur: string, it: string) => !T480.basis ? val(it) - val(cur) : hs.length ? hs.reduce((s, h) => { const r = rowOf(h), a = winAt(r, it), c = winAt(r, cur); return s + (a !== undefined && c !== undefined ? a - c : bOf(it) - bOf(cur)); }, 0) / hs.length : bOf(it) - bOf(cur);
   for (let k = 0; k < ITEM_WIN_STEP.swaps; k++) {
     let best: { i: number; it: string; g: number } | undefined;
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
-      const now = val(cur);
       for (const it of row.in) {
         if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = val(it) - now; if (g >= ITEM_WIN_STEP.min && (!best || g > best.g)) best = { i, it, g };
+        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g)) best = { i, it, g };
       }
     });
     if (!best) break;
@@ -741,7 +806,10 @@ export function winItems(items: string[], champion: number | undefined, held: nu
  *  items give way to an item of the same kind that his players buy (ITEM_WIN in-list) and that adds at least CARD_SWAP.min more win points
  *  with the held cards together (src/ai/cardItemWinData.ts: item x card interaction, pooled over champions, TRAIN only, FRESH-checked).
  *  These swaps are the cards' build, so they stay in the shown build (not optional). Boots stay; no unique-group clash. */
-export const CARD_SWAP = { swaps: 2, min: 2 };
+/** T476 (owner 2026-12-15: Ekko lost Dusk and Dawn to Lich Bane on Multishot): veto = the item's own number on the champion (ITEM_WIN b)
+ *  can stop a card swap, never make one; the cards alone must reach min. On 51,950 held-out games the swaps it stops lost (K2 -1.24
+ *  [-2.28, -0.19], K4 -1.06), kept swaps +2.0 vs +0.9 before; follow-win r k4 0.0306 -> 0.0312 (knowledge/codex-claude/T476-card-swap-base). */
+export const CARD_SWAP = { swaps: 2, min: 2, veto: true };
 // T455 (Codex T454 P2): a card under two ids (Deft 22 / 1022) is one card: rows are read under the canonical id (twins averaged).
 let cardWinCanon: Map<number, Record<string, number>> | undefined;
 const cardWinRow = (id: number) => {
@@ -755,19 +823,20 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
   const out = [...items], swaps: ItemSwap[] = [];
   if (!row || !held.length || CARD_SWAP.swaps <= 0) return { items: out, swaps };
   const hs = [...new Set(held.map(oneId))];
-  const val = (it: string) => hs.reduce((s, id) => s + (cardWinRow(id)?.[it] ?? 0), 0);
+  const val = (it: string) => hs.reduce((s, id) => s + (winAt(cardWinRow(id), it) ?? 0), 0);
   for (let k = 0; k < CARD_SWAP.swaps; k++) {
-    let best: { i: number; it: string; g: number } | undefined;
+    let best: { i: number; it: string; c: number } | undefined;
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       const now = val(cur);
       for (const it of row.in) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = val(it) - now; if (g >= CARD_SWAP.min && (!best || g > best.g)) best = { i, it, g };
+        const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
+        if (!best || c > best.c) best = { i, it, c };
       }
     });
     if (!best) break;
-    swaps.push({ out: out[best.i], in: best.it, why: `يفوز أكثر مع تعزيزاتك (+${Math.round(best.g)}%):` });
+    swaps.push({ out: out[best.i], in: best.it, why: `يفوز أكثر مع تعزيزاتك (+${Math.round(best.c)}%):` });
     out[best.i] = best.it;
   }
   return { items: out, swaps };
@@ -808,7 +877,7 @@ export function winBoots(items: string[], champion: number | undefined, enemy: E
  *  10.6%), and following it goes with winning as much (r 0.0156 vs 0.0159). The screens pass ADAPT_FLEX.slots; the default keeps the old
  *  behavior for direct callers. */
 export const ADAPT_FLEX = { slots: 0 };
-export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity): { items: string[]; swaps: ItemSwap[] } {
+export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
   const feet = win ? winBoots(first.items, win.champion, enemy) : { items: first.items, swaps: [] };
@@ -893,27 +962,30 @@ export const ROUTE_KEEP = { on: true };
 const SWITCHED = new WeakMap<string[], string>();
 /** A build's route: the route a switch chose for it, else strictRoute. */
 export const routeOfItems = (items: string[]) => SWITCHED.get(items) ?? strictRoute(items);
-function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
   try { return shownBuildIn(items, me, enemy, needAll, win); } finally { routeKeep = undefined; }
 }
-function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[] } {
+function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   const need = needAll.filter((n) => !n.soft);
   const quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   questItems = quest;
-  const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>();
+  const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>(), pushed = new Map<string, string[]>();
   let slot = out.length - 1;
   for (const n of need) {
     for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
-    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items[0]];
+    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [pickNeed(n.items, out, win?.champion)];
     for (const item of add) {
       while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
       if (slot < 1) break;
       applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${n.items.join(n.all ? ' و' : ' أو ')}.` });
+      if (n.all) pushed.set(n.card, [...(pushed.get(n.card) ?? []), out[slot]]); // T481: what a quest pushed out
       out[slot] = item; hard.add(item); slot--;
     }
   }
-  const fill = FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical'];
+  const fill0 = FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical'];
+  const fRow = win?.champion === undefined ? undefined : ITEM_WIN[String(win.champion)];
+  const fill = T480.fillRank && fRow ? [...fill0].sort((a, b) => (winAt(fRow.b, b) ?? 0) - (winAt(fRow.b, a) ?? 0)) : fill0;
   out.forEach((x, k) => {
     if (hard.has(x) || BOOTS.test(x) || !out.some((y, j) => j !== k && (hard.has(y) || j < k) && clashes(y, x, quest))) return;
     const f = fill.find((c) => !out.some((y, j) => j !== k && clashes(y, c, quest))); if (!f) return;
@@ -940,7 +1012,26 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   // step brought in joins that step's note, so each note names the line's own item and the final one, with both reasons.
   const notes: ItemSwap[] = [];
   for (const a of applied) { const e = notes.find((n) => n.in === a.out); if (e) { e.in = a.in; e.why = `${e.why} ${a.why}`; } else notes.push({ ...a }); }
-  return { items: final, swaps: [...notes.filter((s) => s.in !== s.out && final.includes(s.in)), ...opt] };
+  // T481: a held quest that merges its items frees slots, shown empty; with fill 'win' each gets the best ITEM_WIN item with the cards of
+  // the kind of the line item the quest pushed out there. A note naming an item that is back in the build drops.
+  const merged: QuestMerge[] = [], extra: string[] = [];
+  if (T481.on) for (const n of need) {
+    const into = n.all ? QUEST_MERGE[n.items.join('|')] : undefined;
+    if (!into || !n.items.every((i) => hasItem(final, i))) continue;
+    const back = [...(pushed.get(n.card) ?? [])].sort((a, b) => items.indexOf(a) - items.indexOf(b)), freed: string[] = [];
+    if (T481.fill === 'win') {
+      const kinds = final.filter((x) => !BOOTS.test(x) && !n.items.includes(x)).map((x) => ITEM_KIND[x] ?? '-');
+      const lean = [...new Set(kinds)].sort((a, b) => kinds.filter((k) => k === b).length - kinds.filter((k) => k === a).length)[0];
+      for (let k = 0; k < n.items.length - 1; k++) {
+        const kind = back[k] !== undefined && !BOOTS.test(back[k]) ? ITEM_KIND[back[k]] ?? '-' : lean;
+        const it = bestWinItem(win?.champion, win?.held ?? [], [...final, ...extra], kind, quest);
+        if (it) { freed.push(it); extra.push(it); }
+      }
+    }
+    merged.push({ card: n.card, items: n.items.map((i) => final.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed });
+  }
+  const shown = [...final, ...extra];
+  return { items: shown, swaps: [...notes.filter((s) => s.in !== s.out && shown.includes(s.in) && !(T480.notes && hasItem(shown, s.out))), ...opt], ...(merged.length ? { merged } : {}) };
 }
 
 /** Keeps one item of each unique group: a swapped-in item replaces its group's earlier item in place; a second item of a group already in
