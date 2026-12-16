@@ -645,6 +645,12 @@ body.overlay.large .ov-main.both .ov-list { grid-template-columns: repeat(2, min
 .fit-bar { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .fit-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .fit-bar > i.hi { background: var(--heal, #3fbf7f); } .fit-bar > i.lo { background: var(--muted); }
+/* T503: the fit before the held cards, as a faint shade on the same bar */
+.fit-bar { position: relative; }
+.fit-bar > i { position: relative; z-index: 1; } .fit-bar > i.dim { filter: brightness(0.62); }
+.fit-bar > u { position: absolute; top: 0; inset-inline-start: 0; height: 100%; border-radius: 3px; text-decoration: none; pointer-events: none; }
+.fit-bar > u.down { background: rgba(255, 255, 255, 0.22); }
+.fit-bar > u.up { z-index: 2; background: var(--accent); } .fit-bar > u.up.hi { background: var(--heal, #3fbf7f); } .fit-bar > u.up.lo { background: var(--muted); }
 .fit-win { flex: none; font-size: 10px; color: var(--muted); }
 .fit-best { flex: none; padding: 0 6px; font-size: 10px; font-weight: 700; color: var(--enamel); background: var(--porcelain); border-radius: 999px; }
 /* T397 «أرقام قوية» (owner 2026-12-03 «أضف العلامة أولاً»): red damage, amber soak, green heal; as approved in the preview. */
@@ -802,7 +808,7 @@ body.overlay .ov-row.picked { box-shadow: inset 0 0 0 2px var(--porcelain); }
 body.overlay .ov-name b { font-family: Inter, Cairo, sans-serif; }
 body.overlay .ov-name small, body.overlay .fit-win { color: var(--porcelain-2); }
 body.overlay .fit-bar { height: 6px; background: var(--rule); }
-body.overlay .fit-bar > i { background: var(--route-ap); } body.overlay .fit-bar > i.hi { background: var(--route-heal); } body.overlay .fit-bar > i.lo { background: var(--porcelain-2); }
+body.overlay .fit-bar > i, body.overlay .fit-bar > u.up { background: var(--route-ap); } body.overlay .fit-bar > i.hi, body.overlay .fit-bar > u.up.hi { background: var(--route-heal); } body.overlay .fit-bar > i.lo, body.overlay .fit-bar > u.up.lo { background: var(--porcelain-2); }
 body.overlay .ov-pick { box-sizing: border-box; width: 22px; height: 22px; font-size: 0; color: transparent; background: var(--enamel-2); border: 4px solid var(--porcelain-2); border-radius: 50%; }
 body.overlay .ov-pick:hover { border-color: var(--porcelain); }
 body.overlay .ov-pick.on { background: var(--route-ap); border-color: var(--porcelain); }

@@ -31,3 +31,10 @@ export function lastGames(n: number): string {
   if (n === 2) return 'آخر مباراتين';
   return n >= 3 && n <= 10 ? `آخر ${n} مباريات` : `آخر ${n} مباراة`;
 }
+
+/** Where the shade of fitBar sits, in percent of the bar; undefined when there is nothing to show. */
+export function fitShade(pct: number, was?: number): { from: number; width: number; rose: boolean } | undefined {
+  if (was === undefined || !Number.isFinite(was) || !Number.isFinite(pct)) return undefined;
+  const a = Math.max(0, Math.min(100, Math.round(was))), b = Math.max(0, Math.min(100, Math.round(pct)));
+  return a === b ? undefined : { from: Math.min(a, b), width: Math.abs(a - b), rose: b > a };
+}

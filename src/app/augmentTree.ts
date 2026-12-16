@@ -10,6 +10,7 @@ import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
 import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
+import { CARD_PULL, PULL_GROUP } from '../ai/cardPullData.js';
 import { ROUTE_SWITCH } from '../ai/routeSwitchData.js';
 import { BOOTS_WIN } from '../ai/bootsWinData.js';
 import { LINK_NAME } from '../ai/linkWhyData.js';
@@ -317,8 +318,9 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
  *  (sources 0-4) for picks 1-4; the unclamped fit had the strongest card win signal at every pick on FRESH (r 0.0551 at pick 1).
  *  Ranked by the unrounded value. */
 export const WIN_BETA = [0.0936, 0.0881, 0.0692, 0.0777];
-export function offerWinChance(fits: readonly { id: number; fit: number }[], heldCount: number): Map<number, number> {
-  const b = WIN_BETA[Math.max(0, Math.min(WIN_BETA.length - 1, heldCount))];
+export function offerWinChance(fits: readonly { id: number; fit: number }[], heldCount: number, beta: readonly number[] = WIN_BETA): Map<number, number> {
+  // T488: the hybrid fit (augmentHybrid.ts) passes its own slope per pick, refitted out-of-fold on TRAIN
+  const b = beta[Math.max(0, Math.min(beta.length - 1, heldCount))];
   const m = fits.length ? fits.reduce((s, f) => s + f.fit, 0) / fits.length : 0;
   return new Map(fits.map((f) => [f.id, Math.max(0, Math.min(100, 50 + b * (f.fit - m)))]));
 }
@@ -842,6 +844,40 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
   return { items: out, swaps };
 }
 
+/** T492 (owner 2026-12-15 «اعتمد»): the build leans to what the holders of his cards buy. After cardSwaps, each held card may bring in ONE
+ *  item its holders on this champion buy more than his other players (CARD_PULL), CARD_PULL_STEP.swaps in total. It replaces the item of the
+ *  same group (ap / atk / tank) that no held card pulls and that has the lowest champion number, never one above CARD_PULL_STEP.keep,
+ *  never boots, never a locked item. On unseen games owners of the pulled item beat owners of the replaced one by about 1.9 points. */
+export const CARD_PULL_STEP = { swaps: 2, keep: 1, cross: true };
+export function pullSwaps(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
+  const out = [...items], swaps: ItemSwap[] = [];
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)], cp = champion === undefined ? undefined : CARD_PULL[String(champion)];
+  if (!row || !cp || !held.length || CARD_PULL_STEP.swaps <= 0) return { items: out, swaps };
+  const pulls: { it: string; r: number; z: number; by: number }[] = [];
+  for (const h of new Set(held)) for (const [it, r, sh] of cp[String(h)] ?? cp[String(oneId(h))] ?? []) pulls.push({ it, r, z: r * sh, by: h });
+  pulls.sort((a, b) => b.z - a.z);
+  const wanted = new Set(pulls.map((p) => p.it)), used = new Set<number>();
+  for (const p of pulls) {
+    if (swaps.length >= CARD_PULL_STEP.swaps) break;
+    if (used.has(p.by) || hasItem(out, p.it) || (routeKeep && ITEM_ROUTE[p.it] !== routeKeep)) continue;
+    let best: { i: number; b: number } | undefined;
+    // T495: same group first; when the build has no item of the card's group (Lillia's all-AP build and Jak'Sho from Titan's Resolve),
+    // the pulled item may take the place of the weakest item of another group.
+    for (const same of CARD_PULL_STEP.cross ? [true, false] : [true]) {
+      out.forEach((cur, i) => {
+        if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
+        const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
+        if (!best || b < best.b) best = { i, b };
+      });
+      if (best) break;
+    }
+    if (!best) continue;
+    swaps.push({ out: out[best.i], in: p.it, why: `من أخذ تعزيزك يشتريه أكثر من غيره (×${p.r.toFixed(1)}) ويفوز به:` });
+    out[best.i] = p.it; used.add(p.by);
+  }
+  return { items: out, swaps };
+}
+
 /** Night 12-05 (owner «تقترح افضل ايتمات», «مضطرين يشترونها عشان التيم اللي ضدهم»): the line's boots answer the enemy. With the enemy team
  *  known, the boots become the pair that wins at least BOOTS_WIN_MIN points more on this champion against this many magic damage dealers
  *  (3+ or fewer; src/ai/bootsWinData.ts). Only boots 10%+ of his players buy, of the same kind: magic boots (the line's magic
@@ -994,7 +1030,8 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   let cur = out;
   if (win) {
     const cs = cardSwaps(cur, win.champion, win.held, hard, quest); applied.push(...cs.swaps); cur = cs.items;
-    const lock = new Set([...hard, ...cs.swaps.map((s) => s.in)]), ban = new Set(cs.swaps.map((s) => s.out));
+    const ps = pullSwaps(cur, win.champion, win.held, new Set([...hard, ...cs.swaps.map((s) => s.in)]), quest); applied.push(...ps.swaps); cur = ps.items;
+    const lock = new Set([...hard, ...cs.swaps.map((s) => s.in), ...ps.swaps.map((s) => s.in)]), ban = new Set([...cs.swaps, ...ps.swaps].map((s) => s.out));
     const w = winItems(cur, win.champion, win.held, lock, ban, quest); applied.push(...w.swaps); cur = w.items;
     const b = winBoots(cur, win.champion, enemy); applied.push(...b.swaps); cur = b.items;
   }

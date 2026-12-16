@@ -6,6 +6,7 @@
 // Codex review (T419): sizes in bytes, a report kept once by its id, at most REPORTS_PER_HOUR from one install, old reports never served.
 
 import { validShared } from '../src/lcu/gameShape.js';
+import { validSharedOffer } from '../src/lcu/offerShape.js';
 
 const MAX_BODY = 2_000_000;
 const MAX_BATCH = 100;
@@ -13,6 +14,7 @@ const PAGE = 500;
 const MAX_REPORT = 200_000;
 const REPORT_PAGE = 200;
 const KEEP_DAYS = 30;
+const OFFER_PAGE = 500;
 const REPORTS_PER_HOUR = 12;
 
 interface Statement {
@@ -96,9 +98,46 @@ async function reports(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ error: 'method not allowed' }, 405);
 }
 
+/** T502 (owner 2026-12-16): /offers takes the offer rounds of the apps with sharing on (what a player was offered and what they took;
+ *  src/lcu/offerShape.ts: no names, no accounts, no Riot game id). A repeat is kept once by its id. Only the owner's tool reads them
+ *  back, with the ADMIN_KEY secret: unlike the games, no app needs them. */
+async function offers(req: Request, env: Env, url: URL): Promise<Response> {
+  if (req.method === 'POST') {
+    // no length given, no reading (a body is never read to find out it was too large)
+    const length = Number(req.headers.get('content-length') ?? NaN);
+    if (!Number.isSafeInteger(length)) return json({ error: 'length required' }, 411);
+    if (length > MAX_BODY) return json({ error: 'too large' }, 413);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY) return json({ error: 'too large' }, 413);
+    let list: unknown;
+    try {
+      list = JSON.parse(text);
+    } catch {
+      return json({ error: 'bad json' }, 400);
+    }
+    if (!Array.isArray(list) || list.length > MAX_BATCH) return json({ error: 'bad batch' }, 400);
+    const good = list.filter((o) => validSharedOffer(o));
+    if (good.length) {
+      const insert = env.DB.prepare('INSERT OR IGNORE INTO offers (id, body) VALUES (?, ?)');
+      await env.DB.batch(good.map((o) => insert.bind(o.id, JSON.stringify(o))));
+    }
+    return json({ accepted: good.length, rejected: list.length - good.length });
+  }
+  if (req.method === 'GET') {
+    const auth = req.headers.get('authorization') ?? '';
+    if (!env.ADMIN_KEY || !sameKey(auth, `Bearer ${env.ADMIN_KEY}`)) return json({ error: 'not allowed' }, 403);
+    const after = Number(url.searchParams.get('after') ?? 0);
+    if (!Number.isSafeInteger(after) || after < 0) return json({ error: 'bad after' }, 400);
+    const { results } = await env.DB.prepare('SELECT seq, body FROM offers WHERE seq > ? ORDER BY seq LIMIT ?').bind(after, OFFER_PAGE).all();
+    return json({ offers: results.map((r) => JSON.parse(String(r.body)) as unknown), last: (results.at(-1)?.seq as number | undefined) ?? after });
+  }
+  return json({ error: 'method not allowed' }, 405);
+}
+
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === '/reports') return reports(req, env, url);
+  if (url.pathname === '/offers') return offers(req, env, url);
   if (url.pathname !== '/games') return json({ error: 'not found' }, 404);
 
   if (req.method === 'GET') {

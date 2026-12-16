@@ -29,6 +29,7 @@ import { gameLiftLine, OFFER_GROUP_TITLE, offerTradeoff, rangeComparison, type O
 import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
+import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
 import { abilityFits, altLine, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
@@ -460,9 +461,10 @@ function render() {
       const grade = el('span', `ov-grade g-${letter}`, letter);
       grade.title = why.join('\n');
       if (tree) {
-        const bar = fitBar(treeFit(a));
+        // T503: the faint shade shows where this card's fit stood before his cards (no cards held: nothing to compare)
+        const bar = fitBar(treeFit(a), held.length ? fitPercent(tree, a.id, [], foes) : undefined);
         // Owner 2026-11-27 «فقط يظهر لي الشجرة المرنه»: the tree's reason alone; the engine's letter, reasons and badges are not shown.
-        bar.title = tree.a[a.id]?.[1] ?? 'ليست في شجرة بطلك: درجتها محايدة 50.';
+        bar.title = tree.a[a.id]?.[1] ?? 'ليست في شجرة بطلك: درجة الشجرة محايدة 50.';
         tags.append(...winTag(a), bar);
       } else {
         // The letter comes last, against the row's end, so the letters of all rows line up.
@@ -624,7 +626,11 @@ function offerRound(pickedId: number): OfferRound | undefined {
     const tree = AUGMENT_TREES[String(champion)];
     const ability = { champion, keys: keys as Partial<Record<number, AbilityKey3>> };
     const fit = tree ? offered.map((id) => ({ id, pct: fitPercent(tree, id, held, foes, ability) })) : undefined;
-    return { game, championId: champion, held, offered, picked: pickedId, ...(fit ? { fit } : {}), ...(Object.keys(keys).length ? { keys } : {}) };
+    // T488 (Codex review P3): what he was shown: the scorer and each card's shown win chance, next to the tree fit kept for old readers
+    const shownFits = tree ? hybridOffer(champion, fitOffer(tree, offered, held, foes, ability), held) : undefined;
+    const shownWin = shownFits && offerWinChance(shownFits, pickCount(held), hybridBeta());
+    const hy = shownWin ? offered.map((id) => ({ id, pct: shownWin.get(id) ?? 0 })) : undefined;
+    return { game, championId: champion, held, offered, picked: pickedId, ...(fit ? { fit } : {}), ...(hy ? { hy, scorer: hybridScorer() } : {}), ...(Object.keys(keys).length ? { keys } : {}) };
   } catch { return undefined; } // the log never stands in the way of the pick
 }
 function saveOffer(round: OfferRound | undefined) {
@@ -687,7 +693,7 @@ function renderReaderSection(): HTMLElement {
   const ids = [...offer], held = [...picked];
   const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
   const scores = orFallback(
-    () => { if (!tree || !ids.length) return []; const sl = held.length ? buildLine(tree, held) : undefined; const fo = fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }, sl && shownTreeBuild(sl).items); const win = offerWinChance(fo, pickCount(held)); return fo.map((f) => [f.id, { ...shownParts(f.parts), win: win.get(f.id)! }] as const); },
+    () => { if (!tree || !ids.length) return []; const sl = held.length ? buildLine(tree, held) : undefined; const fo = hybridOffer(d.champion?.id, fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }, sl && shownTreeBuild(sl).items), held); const win = offerWinChance(fo, pickCount(held), hybridBeta()); return fo.map((f) => [f.id, { ...shownParts(f.parts), win: win.get(f.id)! }] as const); },
     () => null,
   );
   const fits = new Map(scores ?? []);
@@ -860,9 +866,10 @@ function renderOfferSection(): HTMLElement {
       let anyStrong = false;
       // T435 (owner 2026-12-09 «ايوه الافضل»): the bar stops at 100, so two offered cards can show the same top number; the first one
       // (fitOffer orders by the unclamped fit) is then marked «الأفضل». Not marked when the unclamped fits tie too.
-      const offerFits = fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && shownTreeBuild(line).items);
+      // T488: ordered by the tree and our games together (hybridOffer); the tree still gives the reasons, lines and items
+      const offerFits = hybridOffer(d.champion?.id, fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && shownTreeBuild(line).items), held);
       // T463 (owner «اعتمد»): the estimated win chance against the other offered cards; «الأفضل» when the top two show the same number
-      const win = offerWinChance(offerFits, pickCount(held));
+      const win = offerWinChance(offerFits, pickCount(held), hybridBeta());
       const shownPct = offerFits.map((f) => win.get(f.id)!.toFixed(1));
       const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
       for (const f of offerFits) {

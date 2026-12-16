@@ -1,4 +1,5 @@
 import type { ChampionPage, PageMode } from '../app/championPage.js';
+import { fitShade } from './format.js';
 import type { Position } from '../stats/opgg.js';
 import type { AugmentsResult } from '../texts/augmentsLoader.js';
 import type { ItemEntry } from '../app/itemList.js';
@@ -108,7 +109,7 @@ declare global {
       /** With wait, the log once marks still being recorded are in (after an F7 reload). */
       pickLog(game: number, championId: number, wait?: boolean): Promise<Reply<PickSnapshot | null>>;
       /** T308: one offered round and the card he took, saved by main for the running match (src/main/offerLog.ts). */
-      offerLog(entry: { game: number; championId: number; held: number[]; offered: number[]; picked: number; fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'>; reads?: number[][] }): Promise<Reply<{ saved: boolean }>>;
+      offerLog(entry: { game: number; championId: number; held: number[]; offered: number[]; picked: number; fit?: { id: number; pct: number }[]; hy?: { id: number; pct: number }[]; scorer?: string; keys?: Record<string, 'Q' | 'W' | 'E'>; reads?: number[][] }): Promise<Reply<{ saved: boolean }>>;
       /** F7 on the phone: starts or stops the page; its link (with the access key) while on. */
       setWebPage(on: boolean): Promise<Reply<{ url: string | null }>>;
       /** Windows Firewall: replace any rule for this app (a block from a cancelled prompt, or one for private networks only) with an allow rule
@@ -129,13 +130,23 @@ export const isError = <T>(r: Reply<T>): r is { error: string } => typeof r === 
 export const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** A fit bar like the stat sites': filled to pct (0–100), labelled as a fit out of 100 so it is not read as a win chance. */
-export function fitBar(pct: number): HTMLElement {
+/** `was` (T503, owner 2026-12-16 «ب»): the card's fit before any card was taken. A second, faint bar of the same rounded shape shows it on the same
+ *  track: behind the fill and longer than it when the fit fell, inside a dimmed fill when the fit rose (owner «حسن التصميم»: one shape,
+ *  never a square patch); no text, nothing when the two are equal. */
+export function fitBar(pct: number, was?: number): HTMLElement {
   const box = el('span', 'fit-bar-box');
   const bar = el('span', 'fit-bar');
   const fill = el('i');
   fill.style.width = `${pct}%`;
   fill.className = pct >= 70 ? 'hi' : pct >= 45 ? 'mid' : 'lo';
   bar.append(fill);
+  const shade = fitShade(pct, was);
+  if (shade) {
+    const s = el('u', shade.rose ? `up ${fill.className}` : 'down');
+    s.style.width = `${shade.rose ? shade.from : shade.from + shade.width}%`;
+    if (shade.rose) fill.classList.add('dim');
+    bar.append(s);
+  }
   box.append(bar, el('b', '', `ملاءمة ${pct}/100`));
   return box;
 }

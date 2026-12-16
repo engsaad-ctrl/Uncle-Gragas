@@ -15,3 +15,10 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE INDEX IF NOT EXISTS reports_at ON reports (at);
 CREATE INDEX IF NOT EXISTS reports_install_at ON reports (install, at);
+
+-- Offer rounds (owner 2026-12-16, T502): what a player with sharing on was offered and took. id: the round's own number (kept once).
+CREATE TABLE IF NOT EXISTS offers (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER NOT NULL UNIQUE,
+  body TEXT NOT NULL
+);

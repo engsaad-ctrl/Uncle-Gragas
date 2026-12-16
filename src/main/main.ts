@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { applyAll, toPayloads } from '../lcu/apply.js';
 import { findClient, lcuCaller, lcuGetter } from '../lcu/client.js';
 import { mayhemAugmentCheck } from '../lcu/diagnostics.js';
-import { collectMayhemGames } from '../lcu/mayhemGames.js';
+import { collectMayhemGames, readMayhemGames } from '../lcu/mayhemGames.js';
 import { loadProfile, parsePuuid, toRanked, withEnemies, type RankedQueue } from '../lcu/profile.js';
 import { myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js';
 import { LcuWatcher } from '../lcu/watcher.js';
@@ -25,6 +25,7 @@ import { sendErrorReport } from './errorReport.js';
 import { release } from 'node:os';
 import { gameWindowRect } from './gameWindow.js';
 import { shareGames } from '../lcu/shareGames.js';
+import { shareOffers } from '../lcu/shareOffers.js';
 import { withTimeout } from './fetchTimeout.js';
 import { overlayWindow } from './overlay.js';
 import { cardReader } from './cardReader.js';
@@ -195,10 +196,19 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
       ).then(() => {
         reportErrors();
         if (!shareOn || !SHARE_URL) return;
-        return shareGames(services.mayhemFile, SHARE_URL, fetchImpl).then(
+        let stored: Awaited<ReturnType<typeof readMayhemGames>> | undefined;
+        return shareGames(services.mayhemFile, SHARE_URL, fetchImpl, (games) => { stored = games; }).then(
           (r) => watcher.note(`shared games: ${r.sent} sent, ${r.taken} taken`),
           (err) => (logError('share', err), watcher.note(`shared games: ${err instanceof Error ? err.message : String(err)}`)),
-        );
+        ).then(() => {
+          // T502: the offer rounds go the same way; a sent round leaves the file. After the games, so a round finds its game.
+          // Sharing turned off meanwhile: nothing more is sent (Codex review P1).
+          if (!shareOn) return undefined;
+          return shareOffers(offerLogFile, async () => stored ?? readMayhemGames(services.mayhemFile), SHARE_URL, fetchImpl, { exclusive: (fn) => offers.exclusive(fn), allowed: () => shareOn }).then(
+            (r) => { if (r.sent) watcher.note(`shared offers: ${r.sent} sent, ${r.kept} kept`); },
+            (err) => (logError('share', err), watcher.note(`shared offers: ${err instanceof Error ? err.message : String(err)}`)),
+          );
+        });
       }),
     );
   }

@@ -187,7 +187,7 @@ const flashPills = pills('مكان الفلاش', [['keep', 'كما هو'], ['D'
 });
 for (const b of [...flashPills.children].slice(1)) b.prepend(icon(FLASH_ICON, 'flash-ico'));
 // Sharing games with the other players: off until the player agrees, asked once, and only offered once a server exists.
-const SHARE_TEXT = 'تُرسل مباريات Mayhem التي يجمعها البرنامج: الأبطال والتعزيزات والأيتمات والأرقام فقط، دون أسماء أو حسابات أو رقم المباراة، ويأخذ البرنامج مباريات غيرك في المقابل. يمكنك الإيقاف في أي وقت، لكن ما أُرسل لا يمكن حذفه لأنه بلا ما يدل على صاحبه.';
+const SHARE_TEXT = 'تُرسل مباريات Mayhem التي يجمعها البرنامج: الأبطال والتعزيزات والأيتمات والأرقام فقط، ومعها التعزيزات التي عُرضت عليك وما اخترته منها، دون أسماء أو حسابات أو رقم المباراة، ويأخذ البرنامج مباريات غيرك في المقابل. يمكنك الإيقاف في أي وقت، لكن ما أُرسل لا يمكن حذفه لأنه بلا ما يدل على صاحبه.';
 const shareSection = section(
   'مشاركة المباريات لتحسين التقييمات',
   pills('مشاركة المباريات', [['on', 'مفعّلة'], ['off', 'معطّلة']], storedShare() ? 'on' : 'off', (v) => {

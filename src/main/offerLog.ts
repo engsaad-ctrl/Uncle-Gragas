@@ -19,6 +19,8 @@ export interface OfferEntry {
   v: number; at: string; gameId: number; championId: number;
   held: number[]; offered: number[]; picked: number;
   fit?: { id: number; pct: number }[]; keys?: Record<string, 'Q' | 'W' | 'E'>;
+  /** T488: the shown win chance of each offered card (0-100) and the scorer that made it ("T488-2" for the hybrid, "tree" without it). */
+  hy?: { id: number; pct: number }[]; scorer?: string;
   /** T404: each screen read of the round in order (the first offer, then each reroll), when the cards came from the reader. */
   reads?: number[][];
   /** T404: the reader round's own key (a random id, set by main, never from the page), so a round is never written twice across restarts. */
@@ -71,6 +73,15 @@ export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'ch
     if (fit.length !== offered.length || !fit.every((f) => isId(f.id) && offered.includes(f.id) && typeof f.pct === 'number' && f.pct >= 0 && f.pct <= 100)
       || new Set(fit.map((f) => f.id)).size !== fit.length) throw rejected('bad fit');
     entry.fit = fit.map((f) => ({ id: f.id as number, pct: Math.round(f.pct as number) }));
+  }
+  if (r.hy !== undefined) {
+    if (!Array.isArray(r.hy)) throw rejected('bad hy');
+    const hy = r.hy.map((f) => (f && typeof f === 'object' ? (f as Record<string, unknown>) : {}));
+    if (hy.length !== offered.length || !hy.every((f) => isId(f.id) && offered.includes(f.id) && typeof f.pct === 'number' && f.pct >= 0 && f.pct <= 100)
+      || new Set(hy.map((f) => f.id)).size !== hy.length) throw rejected('bad hy');
+    if (typeof r.scorer !== 'string' || !/^[A-Za-z0-9.-]{1,16}$/.test(r.scorer)) throw rejected('bad scorer');
+    entry.hy = hy.map((f) => ({ id: f.id as number, pct: Math.round((f.pct as number) * 10) / 10 }));
+    entry.scorer = r.scorer;
   }
   if (r.keys !== undefined) {
     if (!r.keys || typeof r.keys !== 'object' || Array.isArray(r.keys)) throw rejected('bad keys');
@@ -125,6 +136,12 @@ export function createOfferLog(deps: OfferLogDeps) {
   return {
     check,
     write,
+    /** T502: runs fn while no line is being appended and holds later appends until it ends (sharing rewrites the file after sending). */
+    exclusive<T>(fn: () => Promise<T>): Promise<T> {
+      const done = writing.then(fn);
+      writing = done.catch(() => undefined);
+      return done;
+    },
     /** Appends one checked line. A repeat of the same round (same match, held cards, offer and pick) is not written twice. */
     async record(raw: unknown): Promise<{ saved: boolean }> {
       const e = await check(raw);

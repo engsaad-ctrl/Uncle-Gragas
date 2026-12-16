@@ -27,12 +27,13 @@ export function recentCount(games: { version: string }[]): number {
 
 type Fetch = typeof fetch;
 
-export async function shareGames(file: string, url: string, fetchImpl: Fetch): Promise<{ sent: number; taken: number }> {
+export async function shareGames(file: string, url: string, fetchImpl: Fetch, seen?: (games: MayhemGame[]) => void): Promise<{ sent: number; taken: number }> {
   const marks = `${file}.shared.json`;
   const saved = (await readFile(marks, 'utf8').then(JSON.parse, () => null)) as { sent?: number; after?: number } | null;
   let sentUpTo = saved?.sent ?? 0;
   let after = saved?.after ?? 0;
   const stored = await readMayhemGames(file);
+  seen?.(stored); // T502: the offer rounds look their games up in this list instead of reading the file again
   const save = () => writeFile(marks, JSON.stringify({ sent: sentUpTo, after }));
 
   // A failure stops here with the marks saved: the next run goes on from them.

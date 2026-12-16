@@ -41,12 +41,8 @@ export function validGame(g: unknown, now = Date.now()): g is MayhemGame {
   return team(players.slice(0, 5)) && team(players.slice(5)) && players[0].win !== players[5].win;
 }
 
-/**
- * A shared game's number, from what happened in it: the same for every sender, so a repeat is still caught, and it
- * can't be looked up the way Riot's game id could. 53 bits (cyrb53), plenty for games of a patch.
- */
-export function shareId(g: Pick<MayhemGame, 'version' | 'players'>): number {
-  const text = JSON.stringify([g.version, g.players.map((p) => [p.champion, p.augments, p.items])]);
+/** A 53-bit number from a text (cyrb53): the same on every machine. */
+export function hash53(text: string): number {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {
@@ -56,6 +52,14 @@ export function shareId(g: Pick<MayhemGame, 'version' | 'players'>): number {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/**
+ * A shared game's number, from what happened in it: the same for every sender, so a repeat is still caught, and it
+ * can't be looked up the way Riot's game id could. 53 bits (cyrb53), plenty for games of a patch.
+ */
+export function shareId(g: Pick<MayhemGame, 'version' | 'players'>): number {
+  return hash53(JSON.stringify([g.version, g.players.map((p) => [p.champion, p.augments, p.items])]));
 }
 
 /** What leaves this machine: Riot's game id replaced, and the start time only to the hour. */

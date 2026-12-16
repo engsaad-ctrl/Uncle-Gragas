@@ -71,6 +71,16 @@ describe('the offer log (T308)', () => {
     expect(parseOffer(entry({ keys: { '1001.0': 'Q' } }), deps, now).keys).toEqual({ [A]: 'Q' });
   });
 
+  it('T488: keeps the shown win chance of each card and its scorer, and refuses a bad one', () => {
+    const now = new Date(), hy = [{ id: A, pct: 52.34 }, { id: B, pct: 49.1 }, { id: C, pct: 48.5 }];
+    const e = parseOffer(entry({ hy, scorer: 'T488-2' }), deps, now);
+    expect(e.hy).toEqual([{ id: A, pct: 52.3 }, { id: B, pct: 49.1 }, { id: C, pct: 48.5 }]);
+    expect(e.scorer).toBe('T488-2');
+    expect(() => parseOffer(entry({ hy, scorer: '<x>' }), deps, now)).toThrow(/bad scorer/);
+    expect(() => parseOffer(entry({ hy: hy.slice(0, 2), scorer: 'tree' }), deps, now)).toThrow(/bad hy/);
+    expect(() => parseOffer(entry({ hy: [{ id: A, pct: 101 }, hy[1], hy[2]], scorer: 'tree' }), deps, now)).toThrow(/bad hy/);
+  });
+
   it('T404 mini read: a reroll round keeps up to 8 offered cards and each read, in order', async () => {
     const t = world();
     expect(await t.log.record(entry({ offered: [A, B, C, 1004], fit: undefined, keys: undefined, reads: [[A, B, C], [A, 1004, C]] }))).toEqual({ saved: true });
