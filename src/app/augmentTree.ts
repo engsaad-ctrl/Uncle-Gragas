@@ -8,6 +8,7 @@ import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
 import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
+import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
 import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
 import { CARD_PULL, PULL_GROUP } from '../ai/cardPullData.js';
@@ -218,6 +219,16 @@ export const sitePoints = (tree: CompactTree, id: number): number => {
   return c === undefined ? 0 : SITE_CARD[c]?.[String(id)] ?? 0;
 };
 
+/** T509 (owner 2026-12-16 «ايوه نزلها»): points for a card that clearly wins less (two cards: more) on this champion in our games while the tree
+ *  stood on the other side (src/ai/ownCardData.ts). Outside STATS_CAP on purpose; links can still lift it. */
+export const OWN = { on: true };
+export const ownPoints = (tree: CompactTree, id: number): number => {
+  if (!OWN.on) return 0;
+  sitePoints(tree, id); // fills champByTree
+  const c = champByTree.get(tree);
+  return c === undefined ? 0 : OWN_CARD[c]?.[String(id)] ?? 0;
+};
+
 /** shown: the build the screen shows (after the held cards' items and swaps); Weapon of Destiny reads it (review 2026-12-14: the raw line
  *  named Death's Dance while Olaf's shown build had none). Without it the followed line's items are used. */
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick, shown?: string[]): TreeFit[] {
@@ -287,6 +298,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const stats = Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, aug.strength + site));
     // T399 (Codex review P2): a table's reason is shown only when the capped move it fed points the same way (no "wins more" on a card the cap left at zero or pushed down)
     const siteWhy = SITE_WEIGHTS.card > 0 && sp >= 1.5 && stats > 0 ? [SITE_WHY.up] : SITE_WEIGHTS.card > 0 && sp <= -1.5 && stats < 0 ? [SITE_WHY.down] : [];
+    const own = ownPoints(tree, id); // T509
     const cs = CARD_STRENGTH[String(id)] ?? 0;
     // Owner 2026-12-05 «ابي كلمات مختصرة»: just the held card it goes with.
     const linkName = aug.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
@@ -297,13 +309,13 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const parts: FitPart[] = [
       { n: base, t: row ? 'أساس الشجرة لبطلك' : 'ليست في شجرة بطلك (محايد)' },
       { n: line, t: 'يكمل خطاً بدأته' }, { n: off, t: 'خارج الخط الذي بدأته' }, { n: after, t: 'مع ما اخترته' },
-      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' }, { n: routeIn, t: routeIn > 0 && rr ? `يفتح بلد ${ROUTE_AR[rr] ?? rr} يفوز أكثر` : 'يضعف البلد الذي تفتحه تعزيزاتك' },
+      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: own, t: own < 0 ? 'ضعيف على بطلك في مبارياتنا' : 'قوي على بطلك في مبارياتنا' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' }, { n: routeIn, t: routeIn > 0 && rr ? `يفتح بلد ${ROUTE_AR[rr] ?? rr} يفوز أكثر` : 'يضعف البلد الذي تفتحه تعزيزاتك' },
       { n: ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0), t: 'تشكيلة الفريقين' }, { n: STAT_STEP * shared.length, t: 'يجمع الإحصائية نفسها مع ما عندك' },
       { n: -cap, t: 'ضربة حرجة فوق 100% تضيع' }, { n: shift, t: 'المهارة المختارة على البطاقة' },
       { n: wrongKind ? -KIND_STEP * kindSteps : 0, t: 'نوع ضرر لا يناسب بلدك' }, { n: noMana ? -NO_MANA_STEP : 0, t: 'بطلك بلا مانا' },
       { n: noCrit ? -NO_CRIT_STEP : 0, t: 'بلا ضربة حرجة تكبر معها' }, { n: noCond ? -NO_COND_STEP : 0, t: 'شرطها لا تحققه مهارات بطلك' },
     ].filter((x, i) => i === 0 || x.n !== 0);
-    return { id, base, parts, fit: base + line + off + after + dest.step + stats + aug.link + routeIn + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
+    return { id, base, parts, fit: base + line + off + after + dest.step + stats + own + aug.link + routeIn + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(own ? [own < 0 ? 'ضعيف على بطلك في مبارياتنا.' : 'قوي على بطلك في مبارياتنا.'] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));
@@ -427,6 +439,20 @@ export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, 
   const items = [...ROUTE_SWITCH.tpl[`${champ}|${cur}`]![1]]; SWITCHED.set(items, cur);
   return { name: `بلد ${ROUTE_AR[cur] ?? cur} مع تعزيزاتك`, why: `تعزيزاتك تقلب البلد إلى ${ROUTE_AR[cur] ?? cur}: من فعلها مثلك فاز أكثر بنحو ${Math.round(margin)} نقاط.`, items };
 }
+/** T511 (owner 2026-12-16 «بلد زواق اصح», Shaco with Jeweled Gauntlet): with Jeweled Gauntlet the abilities crit, so a plain crit chance card
+ *  taken after it feeds the AP build too; its usual lean to crit items no longer turns that build away from AP. Only where this champion's
+ *  players win more with AP than with crit and on-hit (ROUTE_SWITCH.base), so Ashe or Miss Fortune still turn. Attack cards (Critical Rhythm,
+ *  Zealot, Double Tap) keep their lean, and a line that stays AP by itself is not touched. */
+export const CRIT_AP = { on: true, gauntlet: 1048, cards: new Set([1047, 1077, 1080, 1092, 1118, 1415, 3123]) };
+let rawCards = false; // true while lineCards reads the line of all the cards as they are
+export function lineCards(tree: CompactTree, held: number[]): number[] {
+  const g = CRIT_AP.on && !rawCards ? held.indexOf(CRIT_AP.gauntlet) : -1; if (g < 0) return held;
+  const rest = held.filter((h, i) => i < g || !CRIT_AP.cards.has(oneId(h))); if (rest.length === held.length) return held;
+  const c = champOf(tree); if (c === undefined) return held;
+  const ap = routeBase(c, 'ap'); if (!(ap > 0 && ap > routeBase(c, 'crit') && ap > routeBase(c, 'onhit'))) return held;
+  const isAp = (cards: number[]) => { rawCards = true; try { return buildKind(treeLineAt(tree, cards)?.items ?? []) === 'ap'; } finally { rawCards = false; } };
+  return !isAp(held) && isAp(rest) ? rest : held;
+}
 /** The tree's own line for these cards, before any direction. */
 // T420 (Codex review P2): with no strength data and no card signal, the most built line (popularLine), so the line agrees with its title.
 const defaultLine = (tree: CompactTree, held: number[]) => strongLine(tree, held) ?? popularLine(tree, held);
@@ -444,6 +470,7 @@ const oneId = (id: number) => DIRECTION_TWIN[String(id)] ?? id;
  *  from): the shown line holds +1.10 points more of the player's items over all players after one card (Phase 16's exact-card list: +0.23),
  *  +3.21 after four; 69% of the switches name the kind the player built. Returns the hx.l index or -1. */
 export function hiddenIndex(tree: CompactTree, held: number[], def: LineView | undefined = defaultLine(tree, held)): number {
+  held = lineCards(tree, held); // T511
   const hx = tree.hx;
   if (!hx || !held.length) return -1;
   const dk = def ? hx.tk[tree.lines.findIndex((l) => l[0] === def.name)] : -1;
@@ -489,6 +516,7 @@ const strengthOf = (tree: CompactTree): LineStrength | undefined => {
 /** T349: each line's measured win edge (points) with these cards: the line's shrunk win plus each held card's extra on that line. */
 export function lineStrengthScores(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): number[] | undefined {
   if (!s) return undefined;
+  held = lineCards(tree, held); // T511
   // T421: card terms are keyed by the twin group's first id; a card held under two twin ids counts once
   const ids = [...new Set(held.map(oneId))];
   return s.l.map((m, l) => m + ids.reduce((acc, h) => acc + (s.c[String(h)]?.find(([li]) => li === l)?.[1] ?? 0), 0));
@@ -543,6 +571,7 @@ export function strongLine(tree: CompactTree, held: number[], s: LineStrength | 
  *  crit Poppy family would; with it +1.04 / +0.76, a cost inside the noise). */
 export const STRONG_GATE = { edge: MIN_STRONG_EDGE, kind: true, member: true };
 function strongLeads(tree: CompactTree, held: number[], s: LineStrength | undefined): boolean {
+  held = lineCards(tree, held); // T511
   const edge = strongEdge(tree, held, s);
   if (!(edge >= STRONG_GATE.edge)) return false; // Codex T372: a positive check, so NaN never lets the strong line lead
   if (!held.length) return true;
@@ -600,6 +629,7 @@ export const ltRows = (tree: CompactTree, held: number[]): number[][] => {
   return out;
 };
 export function heldLine(tree: CompactTree, held: number[], logicW = LINE_LOGIC): { name: string; why: string; items: string[] } | undefined {
+  held = lineCards(tree, held); // T511
   // Owner 2026-11-27 «نعم، طبّقه»: with the data table, Bayes over the lines: the champion's prior (all rows summed) counted once, plus
   // how far each held card moves the share of each line. On held-out games: players' items matched 45.7% (old count 43.2%), and the shown
   // line leaves his most common line 58.8% of the time (summing raw shares gave 48.0% but stayed on the common line 93% of the time).
