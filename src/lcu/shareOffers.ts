@@ -11,6 +11,7 @@ import type { MayhemGame } from './mayhemGames.js';
 import { MAX_AGE, toSharedOffer, type SharedOffer } from './offerShape.js';
 
 const BATCH = 100;
+const NOT_READY = -1;
 export const WAIT_FOR_GAME = 3 * 86_400_000;
 
 type Fetch = typeof fetch;
@@ -71,6 +72,8 @@ export async function shareOffers(file: string, games: () => Promise<StoredGame[
   /** How many of the rounds the server accepted; throws when it did not answer ok. */
   const post = async (offers: SharedOffer[]): Promise<number> => {
     const res = await fetchImpl(`${url}/offers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(offers) });
+    // A server that does not take rounds yet (the app was released before the server): nothing is sent or removed, and it is no error.
+    if (res.status === 404) return NOT_READY;
     if (!res.ok) throw new Error(`share offers: HTTP ${res.status}`);
     const body = (await res.json().catch(() => null)) as { accepted?: unknown } | null;
     return typeof body?.accepted === 'number' ? body.accepted : 0;
@@ -79,7 +82,9 @@ export async function shareOffers(file: string, games: () => Promise<StoredGame[
     for (let i = 0; i < ready.length; i += BATCH) {
       if (opts.allowed && !opts.allowed()) break;
       const batch = ready.slice(i, i + BATCH);
-      if ((await post(batch.map((b) => b.offer))) === batch.length) {
+      const took = await post(batch.map((b) => b.offer));
+      if (took === NOT_READY) break;
+      if (took === batch.length) {
         for (const b of batch) drop(b.line);
         sent += batch.length;
         continue;

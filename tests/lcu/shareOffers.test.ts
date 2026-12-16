@@ -155,6 +155,15 @@ describe('T502 shareOffers', () => {
     expect(await shareOffers(old, async () => [game(2)], 'https://x', toWorker(env), { now })).toEqual({ sent: 1, kept: 0 });
     expect(env.tables.offers).toHaveLength(1);
   });
+  it('keeps everything, with no error, while the server does not take rounds yet', async () => {
+    const f = await file([line(1), line(2)]);
+    const before = await readFile(f, 'utf8');
+    let calls = 0;
+    const old = (async () => (calls++, new Response('{"error":"not found"}', { status: 404 }))) as unknown as typeof fetch;
+    expect(await shareOffers(f, async () => [game(1), game(2)], 'https://x', old, { now })).toEqual({ sent: 0, kept: 2 });
+    expect(await readFile(f, 'utf8')).toBe(before);
+    expect(calls).toBe(1);
+  });
   it('does nothing without a file', async () => {
     const f = join(await mkdtemp(join(tmpdir(), 'offers-')), 'none.jsonl');
     expect(await shareOffers(f, async () => { throw new Error('not read'); }, 'https://x', (async () => { throw new Error('not called'); }) as unknown as typeof fetch, { now })).toEqual({ sent: 0, kept: 0 });
