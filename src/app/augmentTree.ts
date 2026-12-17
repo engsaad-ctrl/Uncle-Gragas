@@ -824,7 +824,7 @@ export function winItems(items: string[], champion: number | undefined, held: nu
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       for (const it of row.in) {
         if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g)) best = { i, it, g };
+        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !badSwap(out, i, it)) best = { i, it, g };
       }
     });
     if (!best) break;
@@ -841,6 +841,16 @@ export function winItems(items: string[], champion: number | undefined, held: nu
 /** T476 (owner 2026-12-15: Ekko lost Dusk and Dawn to Lich Bane on Multishot): veto = the item's own number on the champion (ITEM_WIN b)
  *  can stop a card swap, never make one; the cards alone must reach min. On 51,950 held-out games the swaps it stops lost (K2 -1.24
  *  [-2.28, -0.19], K4 -1.06), kept swaps +2.0 vs +0.9 before; follow-win r k4 0.0306 -> 0.0312 (knowledge/codex-claude/T476-card-swap-base). */
+/** T515: a swap never turns the build into another route (strictRoute): a crit line stayed named crit while its items became on-hit. And it
+ *  never brings in what only a held quest makes (QUEST_MERGE). swapRoute: the build's route before the swaps, set by shownBuildIn. */
+let swapRoute: string | undefined;
+const MERGED_ITEMS = new Set(Object.values(QUEST_MERGE));
+const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (MERGED_ITEMS.has(it)) return true;
+  if (!swapRoute) return false;
+  const r = strictRoute(out.map((x, j) => (j === i ? it : x)));
+  return r !== undefined && r !== swapRoute;
+};
 export const CARD_SWAP = { swaps: 2, min: 2, veto: true };
 // T455 (Codex T454 P2): a card under two ids (Deft 22 / 1022) is one card: rows are read under the canonical id (twins averaged).
 let cardWinCanon: Map<number, Record<string, number>> | undefined;
@@ -864,7 +874,7 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
       for (const it of row.in) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
-        if (!best || c > best.c) best = { i, it, c };
+        if ((!best || c > best.c) && !badSwap(out, i, it)) best = { i, it, c };
       }
     });
     if (!best) break;
@@ -897,7 +907,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
       out.forEach((cur, i) => {
         if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
         const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
-        if (!best || b < best.b) best = { i, b };
+        if ((!best || b < best.b) && !badSwap(out, i, p.it)) best = { i, b };
       });
       if (best) break;
     }
@@ -943,8 +953,8 @@ export function winBoots(items: string[], champion: number | undefined, enemy: E
  *  10.6%), and following it goes with winning as much (r 0.0156 vs 0.0159). The screens pass ADAPT_FLEX.slots; the default keeps the old
  *  behavior for direct callers. */
 export const ADAPT_FLEX = { slots: 0 };
-export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
-  if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win);
+export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+  if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win, owned);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
   const feet = win ? winBoots(first.items, win.champion, enemy) : { items: first.items, swaps: [] };
   const out = [...feet.items], swaps: ItemSwap[] = [...first.swaps, ...feet.swaps];
@@ -1014,6 +1024,45 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   return { items: st.items, swaps: [...clean.swaps, ...st.swaps.map((s) => ({ out: s.out, in: s.in, why: s.why }))] };
 }
 
+/** T515: a Tear item that finished charging has a new name in the game; the builds and the win tables know it by the name it is bought under. */
+export const shopName = (n: string): string => (n === 'Diadem of Songs' ? 'Whispering Circlet' : n === 'Rite Of Ruin' ? 'Rite of Ruin' : canonItem(n));
+/** T515: the name the builds and the win tables use for a bought item (they hold Diadem of Songs, never its shop name). */
+const tableName = (n: string): string => (n === 'Whispering Circlet' ? 'Diadem of Songs' : canonItem(n));
+/** T515 (owner 2026-12-17 «اعمل على تحسين الايتمات واختيارها»): the finished items he bought take their places in the build (out is changed in
+ *  place), so the rest of the build completes them. A bought item replaces, in this order: the boots (bought boots), the item it clashes with,
+ *  the weakest item of its group on the champion, the weakest item left. A held card's own items are never replaced. Returns what he owns
+ *  in the build, under the build's names. */
+export function placeOwned(out: string[], owned: readonly string[], champion: number | undefined, keep: ReadonlySet<string>, quest: ReadonlySet<string> = new Set()): string[] {
+  const row = champion === undefined ? undefined : ITEM_WIN[String(champion)], mine = new Set<string>();
+  const known = owned.map(tableName).filter((n) => BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
+  for (const it of known) { const at = out.find((x) => canonItem(x) === canonItem(it)); if (at) mine.add(at); }
+  for (const it of known) {
+    if (hasItem(out, it)) continue;
+    const free = out.map((x, i) => ({ x, i })).filter(({ x }) => !keep.has(x) && !mine.has(x) && BOOTS.test(x) === BOOTS.test(it));
+    const clash = out.map((x, i) => ({ x, i })).filter(({ x }) => !mine.has(x) && clashes(x, it, quest)); // two bought items that clash are both in his bag, so both stay
+    if (clash.some(({ x }) => keep.has(x))) continue;
+    const same = free.filter(({ x }) => PULL_GROUP[x] === PULL_GROUP[it]);
+    const pool = clash.length ? clash : same.length ? same : free;
+    if (!pool.length) continue;
+    const b = (x: string) => winAt(row?.b, x) ?? 0;
+    // on a tie the later item gives way: the line's first items are its core
+    const best = pool.reduce((m, p) => (b(p.x) <= b(m.x) ? p : m));
+    out[best.i] = it; mine.add(it);
+  }
+  return [...mine];
+}
+/** T515: what he already bought comes first, so the first item after it is the next to buy. */
+export const boughtFirst = (order: readonly string[], owned: readonly string[]): string[] => { const mine = new Set(owned.map(shopName)); return [...order.filter((n) => mine.has(shopName(n))), ...order.filter((n) => !mine.has(shopName(n)))]; };
+/** T515: the line his purchases belong to: another of the champion's lines that holds at least 2 more of his bought items than the line his
+ *  cards point to (two magic items bought on a physical line); else the line itself. */
+export const OWNED_LINE_LEAD = 2;
+export function lineForOwned<T extends { name: string; why: string; items: string[] }>(tree: CompactTree, line: T, owned: readonly string[]): T {
+  const core = owned.map(tableName).filter((n) => !BOOTS.test(n)), n = (items: string[]) => core.filter((x) => hasItem(items, x)).length;
+  let best = line, most = n(line.items) + OWNED_LINE_LEAD - 1;
+  for (const [name, why, items] of [...tree.lines, ...(tree.hx?.l ?? [])]) if (n(items) > most) { most = n(items); best = { ...line, name, why, items }; }
+  return best;
+}
+
 /** T455 (Codex T454 P1/P2): the shown build, one plan in a fixed order so no later step undoes an earlier one: (1) a held card's own items
  *  (quests: every item; else one), and any line item that clashes with them gives way to a filler; (2) card swaps (T450), never over a
  *  card's own item; (3) measured win swaps (T413), never over (1)-(2) nor bringing back what (2) took out; (4) measured boots (winBoots).
@@ -1028,11 +1077,11 @@ export const ROUTE_KEEP = { on: true };
 const SWITCHED = new WeakMap<string[], string>();
 /** A build's route: the route a switch chose for it, else strictRoute. */
 export const routeOfItems = (items: string[]) => SWITCHED.get(items) ?? strictRoute(items);
-function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
-  try { return shownBuildIn(items, me, enemy, needAll, win); } finally { routeKeep = undefined; }
+  try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; }
 }
-function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   const need = needAll.filter((n) => !n.soft);
   const quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   questItems = quest;
@@ -1057,14 +1106,18 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     const f = fill.find((c) => !out.some((y, j) => j !== k && clashes(y, c, quest))); if (!f) return;
     applied.push({ out: x, in: f, why: `${x} لا يُجمع مع ما في البلد: ميزة واحدة لا تتكرر.` }); out[k] = f;
   });
+  // T515: what he already bought is in the build before any swap, and no later step replaces it.
+  for (const it of placeOwned(out, owned, win?.champion, hard, quest)) hard.add(it);
   let cur = out;
+  swapRoute = strictRoute(cur);
   if (win) {
     const cs = cardSwaps(cur, win.champion, win.held, hard, quest); applied.push(...cs.swaps); cur = cs.items;
     const ps = pullSwaps(cur, win.champion, win.held, new Set([...hard, ...cs.swaps.map((s) => s.in)]), quest); applied.push(...ps.swaps); cur = ps.items;
     const lock = new Set([...hard, ...cs.swaps.map((s) => s.in), ...ps.swaps.map((s) => s.in)]), ban = new Set([...cs.swaps, ...ps.swaps].map((s) => s.out));
     const w = winItems(cur, win.champion, win.held, lock, ban, quest); applied.push(...w.swaps); cur = w.items;
-    const b = winBoots(cur, win.champion, enemy); applied.push(...b.swaps); cur = b.items;
+    const b = cur.some((x) => BOOTS.test(x) && hard.has(x)) ? { items: cur, swaps: [] } : winBoots(cur, win.champion, enemy); applied.push(...b.swaps); cur = b.items;
   }
+  swapRoute = undefined;
   const final = cur;
   const all = adaptItems(items, me, enemy, needAll, win, Infinity);
   questItems = quest;
@@ -1098,7 +1151,9 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     merged.push({ card: n.card, items: n.items.map((i) => final.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed });
   }
   const shown = [...final, ...extra];
-  return { items: shown, swaps: [...notes.filter((s) => s.in !== s.out && shown.includes(s.in) && !(T480.notes && hasItem(shown, s.out))), ...opt], ...(merged.length ? { merged } : {}) };
+  // T515: the screens find an item's picture by the name the shop sells it under (Seraph's Embrace is bought as Archangel's Staff).
+  const named = (s: ItemSwap): ItemSwap => ({ ...s, in: shopName(s.in), out: shopName(s.out) });
+  return { items: shown.map(shopName), swaps: [...notes.filter((s) => s.in !== s.out && shown.includes(s.in) && !(T480.notes && hasItem(shown, s.out))), ...opt].map(named), ...(merged.length ? { merged } : {}) };
 }
 
 /** Keeps one item of each unique group: a swapped-in item replaces its group's earlier item in place; a second item of a group already in

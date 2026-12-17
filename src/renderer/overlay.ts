@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
-import { abilityFits, altLine, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
+import { abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -1187,22 +1187,26 @@ const destinyHeld = (h: number[]) => {
 /** T441 (Codex A4): the legendary already bought, kept first by buyOrder when Weapon of Destiny comes 2nd or 3rd. */
 const destinyOwned = () => destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName)[0];
 /** T455 (Codex T454 P2): the build every overlay place shows, one calculation (the offer summary used the raw line). */
-function shownTreeBuild(line: { items: string[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+function shownTreeBuild(line: { items: string[] }, bought: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   const d = data!;
   const kit = CHAMPION_KITS.find((k) => k.id === d.champion?.id);
   const need = neededItems(d.augments.filter((a) => picked.has(a.id)).map((a) => ({ ids: [a.id, ...(a.ids ?? [])], name: shownName(a) })));
-  return adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }, ADAPT_FLEX.slots);
+  return adaptItems(line.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, foes, need, { champion: d.champion?.id, held: [...picked] }, ADAPT_FLEX.slots, bought);
 }
+/** T515: the finished items he bought, by the build's English names (a mode copy of an item reads as its base item). The card numbers keep the
+ *  build without them: those were measured on it. */
+const ownedNames = (): string[] => { const pool = [...(data?.items ?? []), ...(data?.boots ?? [])]; return owned.flatMap((id) => (pool.find((i) => i.id === id) ?? pool.find((i) => i.id % 10000 === id % 10000))?.enName ?? []).map(shopName); };
 function treeBuildSection(): HTMLElement | null {
   const d = data!;
   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
-  const line = tree && buildLine(tree, [...picked]);
-  if (!line) return null;
+  const cardLine = tree && buildLine(tree, [...picked]);
+  if (!cardLine) return null;
+  const bought = ownedNames(), line = lineForOwned(tree, cardLine, bought);
   const pool = [...(d.items ?? []), ...(d.boots ?? [])];
-  const built = shownTreeBuild(line), { items, swaps } = built;
+  const built = shownTreeBuild(line, bought), { items, swaps } = built;
   const row = el('div', 'ov-tree-items');
   // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
-  const order = (xs: string[]) => buyOrder(xs, d.champion?.id, destinyHeld([...picked]), destinyOwned());
+  const order = (xs: string[]) => boughtFirst(buyOrder(xs, d.champion?.id, destinyHeld([...picked]), destinyOwned()), bought);
   const iconFor = (n: string) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); };
   buildRow(row, built, order, iconFor); // T481: a merging quest's items in one frame, then the slots it frees
   const notes = [...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`))];
@@ -1216,7 +1220,7 @@ function treeBuildSection(): HTMLElement | null {
   const usePopular = !ralt && !!popular;
   const alt = ralt ?? (usePopular ? popular : altLine(tree, [...picked]));
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
-  if (alt) buildRow(altRow, shownTreeBuild(alt), order, iconFor);
+  if (alt) buildRow(altRow, shownTreeBuild(alt, bought), order, iconFor);
   const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
   return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }
