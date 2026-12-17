@@ -155,8 +155,8 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     const altRow = el('div', 'icons');
     const altBuilt = alt && adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }, ADAPT_FLEX.slots);
     if (altBuilt) buildRow(altRow, altBuilt, order, iconFor);
-    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${buildName(line.name, built.items)}`), el('p', 'hint', buildWhy(line, built.items)), row, ...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`)),
-      ...(alt ? [el('h3', 'sub-title', `${usePopular ? 'ما يبنيه أغلب اللاعبين' : 'بلد بديل'}: ${buildName(alt.name, altBuilt!.items)}`), el('p', 'hint', buildWhy(alt, altBuilt!.items)), altRow] : []));
+    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${buildName(line.name, built.items)}`), el('p', 'hint', buildWhy(line, built.items, tree, [...picked.keys()])), row, ...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`)),
+      ...(alt ? [el('h3', 'sub-title', `${usePopular ? 'ما يبنيه أغلب اللاعبين' : 'بلد بديل'}: ${buildName(alt.name, altBuilt!.items)}`), el('p', 'hint', buildWhy(alt, altBuilt!.items, tree, [...picked.keys()])), altRow] : []));
   }
 
   const toggle = (a: AugmentText) => {

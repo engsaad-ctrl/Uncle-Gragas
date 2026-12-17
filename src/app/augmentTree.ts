@@ -599,12 +599,17 @@ export function popularOther(tree: CompactTree, held: number[], shown: LineView 
 export const cardKey = (id: number) => oneId(id);
 /** Strength data exists for this tree (else no claim about stronger lines is shown). */
 export const hasStrength = (tree: CompactTree) => !!strengthOf(tree);
+/** T520: a tree line's name and sentence speak of its own cards («كل إصابة تطلق نحلاً»). False when none of the held cards is one of them; lines the cards themselves chose (hidden, switched) always hold. */
+export function holdsLine(tree: CompactTree, held: readonly number[], line: { name: string; items: readonly string[] } | undefined): boolean {
+  const i = line ? tree.lines.findIndex((l) => l[2] === line.items && l[0] === line.name) : -1;
+  return i < 0 || held.some((id) => tree.a[id]?.[2].includes(i));
+}
 /** T349: the main line's title: «أقوى خط …» when the strong line leads, else «خطك …» (the popular line, no clearly stronger one). */
 export function lineTitle(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): string {
   if (held.length && isSwitched(buildLine(tree, held))) return 'بلد تعزيزاتك'; // T462 (Codex T460 P2-7)
   if (hiddenIndex(tree, held) >= 0) return 'خطك مع بطاقاتك'; // T418: the player's own choice, never «أقوى»
   const strong = strongLeads(tree, held, s);
-  return held.length ? (strong ? 'أقوى خط مع بطاقاتك' : 'خطك مع بطاقاتك') : strong ? 'أقوى خط لبطلك' : 'خط بطلك';
+  return held.length && holdsLine(tree, held, buildLine(tree, held)) ? (strong ? 'أقوى خط مع بطاقاتك' : 'خطك مع بطاقاتك') : strong ? 'أقوى خط لبطلك' : 'خط بطلك';
 }
 
 /** The line the held cards point to most (ties: the earlier line), with its items; undefined before any held card serves a line. */
@@ -1044,8 +1049,8 @@ export function buildName(name: string, shown: readonly string[]): string {
   return `بلد ${[...kept, ...rest].slice(0, parts.length).join(' و')}`;
 }
 /** T519: «يبنيه 9% … (4 من 5 قطع) ويفوزون 53%» speaks of players who built 4 of the line's 5 items. When the shown build keeps fewer, the sentence says the share belongs to the original build and how many items changed. */
-export function buildWhy(line: { why: string; items: readonly string[] }, shown: readonly string[]): string {
-  if (!/^يبنيه \d/.test(line.why)) return line.why;
+export function buildWhy(line: { name: string; why: string; items: readonly string[] }, shown: readonly string[], tree?: CompactTree, held: readonly number[] = []): string {
+  if (!/^يبنيه \d/.test(line.why)) return tree && !holdsLine(tree, held, line) ? `إذا جاءتك بطاقاته: ${line.why}` : line.why;
   const items = shown.map(shopName), core = line.items.map(shopName).filter((x) => !BOOTS.test(x)), kept = core.filter((x) => items.includes(x)).length;
   return kept >= 4 ? line.why : `أصله بلد ${line.why.replace(/\.$/, '')}، وتغيّر منه هنا ${core.length - kept} أغراض.`.replace('تغيّر منه هنا 2 أغراض', 'تغيّر منه هنا غرضان').replace('تغيّر منه هنا 1 أغراض', 'تغيّر منه هنا غرض');
 }
