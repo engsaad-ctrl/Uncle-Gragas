@@ -824,7 +824,7 @@ export function winItems(items: string[], champion: number | undefined, held: nu
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       for (const it of row.in) {
         if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !badSwap(out, i, it)) best = { i, it, g };
+        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it)) best = { i, it, g };
       }
     });
     if (!best) break;
@@ -851,6 +851,10 @@ const badSwap = (out: readonly string[], i: number, it: string): boolean => {
   const r = strictRoute(out.map((x, j) => (j === i ? it : x)));
   return r !== undefined && r !== swapRoute;
 };
+/** T516: healing-and-shielding items and magic damage items are both 'ap' by kind, but they are two builds: a win or card swap keeps a damage
+ *  build free of support items and a support build free of damage items (half a support build under Sorcerer's Shoes on Karma). A card pull may. */
+export const T516 = { on: true };
+const mixesSupport = (it: string): boolean => T516.on && swapRoute !== undefined && ITEM_ROUTE[it] !== undefined && (ITEM_ROUTE[it] === 'supp') !== (swapRoute === 'supp');
 export const CARD_SWAP = { swaps: 2, min: 2, veto: true };
 // T455 (Codex T454 P2): a card under two ids (Deft 22 / 1022) is one card: rows are read under the canonical id (twins averaged).
 let cardWinCanon: Map<number, Record<string, number>> | undefined;
@@ -874,7 +878,7 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
       for (const it of row.in) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
-        if ((!best || c > best.c) && !badSwap(out, i, it)) best = { i, it, c };
+        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it)) best = { i, it, c };
       }
     });
     if (!best) break;
