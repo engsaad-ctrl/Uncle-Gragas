@@ -2,6 +2,7 @@ import { ITEM_BASE, ITEM_TAGS } from '../ai/cardStatData.js';
 import { ITEM_KIND } from '../ai/augmentTreesData.js';
 import { FIRST_BUY } from '../ai/firstBuyData.js';
 import { SECOND_BUY } from '../ai/secondBuyData.js';
+import { THIRD_BUY } from '../ai/thirdBuyData.js';
 
 /** T429 (owner 2026-12-07 «نعم، طبّقه»): the owner's buy order on the SHOWN items only, after the line was adapted.
  *  Owner rules (knowledge/قرارات-المالك.md): «Heartsteel والأغراض التي تكبر بالتراكمات تُشترى أولاً. Hubris أول غرض عادة»;
@@ -38,11 +39,25 @@ export const DESTINY_SECOND: readonly string[] = ["Runaan's Hurricane", 'Infinit
 /** T533: the item his players start with leads when at least FIRST_MIN per cent start with it and FIRST_LEAD times as many as with ours. */
 export const FIRST_MIN = 10, FIRST_LEAD = 1.5;
 
+const THIRD_ID = new Map(THIRD_BUY.i.map((n, i) => [n, i]));
+/** T535: what his players with three finished items have next to these two, in per cent; nothing when too few have both. */
+const thirdShare = (champion: number | undefined, a: string, b: string): ((n: string) => number) | undefined => {
+  const x = THIRD_ID.get(a), y = THIRD_ID.get(b); if (x === undefined || y === undefined) return undefined;
+  const row = THIRD_BUY.c[String(champion)]?.[`${Math.min(x, y)}.${Math.max(x, y)}`]; if (!row) return undefined;
+  return (n) => { const i = THIRD_ID.get(n); for (let k = 0; k < row.length; k += 2) if (row[k] === i) return row[k + 1]!; return 0; };
+};
+/** The item at place `at` gives way to a later one his players clearly have more at that point (FIRST_MIN, FIRST_LEAD). */
+const leadAt = (order: string[], at: number, share: (n: string) => number): void => {
+  if (order.length < at + 2) return;
+  const best = order.reduce((b, n, i) => (i >= at && share(n) > share(order[b]!) ? i : b), at);
+  if (best > at && share(order[best]!) >= FIRST_MIN && share(order[best]!) >= FIRST_LEAD * share(order[at]!)) order.splice(at, 0, ...order.splice(best, 1));
+};
+
 /** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
  *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. With Weapon of Destiny as the 2nd or 3rd card, a DESTINY_SECOND item then takes the 2nd place. Boots keep their places; every other item keeps its relative order; the item set never changes. */
 /** T441 (Codex A4, Senna): with Weapon of Destiny as the 2nd or 3rd card, the legendary already bought (firstOwned) keeps the first place
  *  when the shown line holds it, so the DESTINY_SECOND item goes after it, as the late rule means. */
-export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = [], firstOwned?: string): string[] {
+export function buyOrder(items: readonly string[], champion?: number, held: readonly number[] = [], firstOwned?: string, bought: readonly string[] = []): string[] {
   const slots = items.map((n, i) => i).filter((i) => !BOOTS.test(items[i]));
   const core = slots.map((i) => items[i]);
   if (!core.length) return [...items];
@@ -62,12 +77,14 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
   }
   const out = [...items];
   const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
+  // T535: what he already bought leads, so each place is chosen next to the items he really has. A first item set by the owner's rules
+  // (stacking, mana, Weapon of Destiny) that he has not bought yet stays the next one.
+  const ruled = stackingFirst(core) >= 0 || held[0] === WEAPON_OF_DESTINY || (MANA_MAGES.has(champion ?? -1) && givesMana(order[0]!)) ? order[0] : undefined;
+  const mineFirst = () => { const mine = order.filter((n) => bought.includes(n)); order.splice(0, order.length, ...mine, ...order.filter((n) => !mine.includes(n))); return mine.length; };
+  const have = mineFirst(), free = (at: number) => have <= at && order[at] !== ruled;
   // T534: the second place goes to the item his players have next to this first one, under the same two limits
-  const rows = SECOND_BUY[String(champion)], next = rows?.[order[0]!] ?? rows?.['-'], part = (n: string) => next?.[n] ?? 0;
-  if (next && order.length > 2) {
-    const best = order.reduce((b, n, i) => (i >= 1 && part(n) > part(order[b]!) ? i : b), 1);
-    if (best > 1 && part(order[best]!) >= FIRST_MIN && part(order[best]!) >= FIRST_LEAD * part(order[1]!)) order.splice(1, 0, ...order.splice(best, 1));
-  }
+  const rows = SECOND_BUY[String(champion)], next = rows?.[order[0]!] ?? rows?.['-'];
+  if (next && order.length > 2 && free(1)) leadAt(order, 1, (n) => next[n] ?? 0);
   // Weapon of Destiny as the 2nd or 3rd card: the first item stays; the first DESTINY_SECOND item shown after it moves to the 2nd place.
   if (held[1] === WEAPON_OF_DESTINY || held[2] === WEAPON_OF_DESTINY) {
     const own = firstOwned !== undefined ? order.indexOf(firstOwned) : -1;
@@ -75,6 +92,10 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
     const second = DESTINY_SECOND.map((n) => order.indexOf(n)).find((i) => i >= 1) ?? -1;
     if (second > 1) order.splice(1, 0, ...order.splice(second, 1));
   }
+  // T535: the third place, next to the first two
+  mineFirst();
+  const third = order.length > 3 && free(2) ? thirdShare(champion, order[0]!, order[1]!) : undefined;
+  if (third) leadAt(order, 2, third);
   slots.forEach((i, k) => { out[i] = order[k]; });
   return out;
 }

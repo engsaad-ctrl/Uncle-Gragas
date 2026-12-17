@@ -1209,7 +1209,7 @@ function treeBuildSection(): HTMLElement | null {
   const built = shownTreeBuild(line, bought), { items, swaps } = built;
   const row = el('div', 'ov-tree-items');
   // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
-  const order = (xs: string[]) => boughtFirst(buyOrder(xs, d.champion?.id, destinyHeld([...picked]), destinyOwned()), bought);
+  const order = (xs: string[]) => boughtFirst(buyOrder(xs, d.champion?.id, destinyHeld([...picked]), destinyOwned(), bought.map(shopName)), bought);
   const iconFor = (n: string) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); };
   buildRow(row, built, order, iconFor); // T481: a merging quest's items in one frame, then the slots it frees
   const notes = [...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`))];

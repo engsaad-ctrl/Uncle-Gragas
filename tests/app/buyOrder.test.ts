@@ -114,3 +114,17 @@ describe('T534: the second item is the one his players have next to the first', 
     expect(buyOrder(['Hubris', 'The Collector', 'Infinity Edge'], 202, [9999, 3081])).toEqual(['Hubris', 'Infinity Edge', 'The Collector']);
   });
 });
+describe('T535: the third item, and the items he already bought', () => {
+  it('Ezreal after Manamune and Trinity Force', () => {
+    expect(buyOrder(['Manamune', 'Trinity Force', "Serylda's Grudge", 'Spear of Shojin', 'Endless Hunger'], 81).slice(0, 3)).toEqual(['Manamune', 'Trinity Force', 'Spear of Shojin']);
+  });
+  it('what he bought leads; a stacking item he has not bought is next', () => {
+    const out = buyOrder(['Manamune', 'Trinity Force', "Serylda's Grudge", 'Spear of Shojin', 'Endless Hunger'], 81, [], undefined, ['Trinity Force', 'Spear of Shojin']);
+    expect(out.slice(0, 2).sort()).toEqual(['Spear of Shojin', 'Trinity Force']);
+    expect(out[2]).toBe('Manamune');
+  });
+  it('the second place is chosen next to the item he really bought first', () => {
+    const line = ['Yun Tal Wildarrows', 'Infinity Edge', "Lord Dominik's Regards", "Runaan's Hurricane"];
+    expect(buyOrder(line, 222, [], undefined, ['Yun Tal Wildarrows']).slice(0, 2)).toEqual(['Yun Tal Wildarrows', "Runaan's Hurricane"]);
+  });
+});
