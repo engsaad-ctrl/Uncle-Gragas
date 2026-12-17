@@ -1,3 +1,4 @@
+import { ITEM_TAGS } from '../ai/cardStatData.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
 import { CHAMPION_PAIRS, TARGET_PAIRS } from '../ai/targetPairsData.js';
@@ -845,7 +846,12 @@ export function winItems(items: string[], champion: number | undefined, held: nu
  *  never brings in what only a held quest makes (QUEST_MERGE). swapRoute: the build's route before the swaps, set by shownBuildIn. */
 let swapRoute: string | undefined;
 const MERGED_ITEMS = new Set(Object.values(QUEST_MERGE));
+/** T518: crit items need each other: a swap never leaves a crit build (3+ crit items) with fewer than 3. */
+export const T518 = { on: true };
+const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? 0) > 0;
+const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T518.on && isCrit(out[i]!) && !isCrit(it) && out.filter(isCrit).length === 3;
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (breaksCrit(out, i, it)) return true;
   if (MERGED_ITEMS.has(it)) return true;
   if (!swapRoute) return false;
   const r = strictRoute(out.map((x, j) => (j === i ? it : x)));
