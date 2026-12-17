@@ -11,6 +11,7 @@ import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
+import { NEED_BUY } from '../ai/needBuyData.js';
 import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
 import { CARD_PULL, PULL_GROUP } from '../ai/cardPullData.js';
 import { ROUTE_SWITCH } from '../ai/routeSwitchData.js';
@@ -18,6 +19,7 @@ import { BOOTS_WIN } from '../ai/bootsWinData.js';
 import { LINK_NAME } from '../ai/linkWhyData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
 import { BOOT_KIND, statItems } from './statItems.js';
+import { CARD_UNUSED, championUnused } from '../ai/unusedItemsData.js';
 // The augment tree (owner 2026-11-26): one fit score per card for each champion, drawn from the principles in knowledge/tree-trial/,
 // and the fit changes with every augment already taken: base score + line following + specific "after" rules.
 // Percentages are fit percentages over the offered cards (softmax), not win chances.
@@ -734,7 +736,11 @@ const pickNeed = (opts: string[], out: string[], champion: number | undefined): 
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   const lean = buildKind(out);
   const ok = opts.filter((o) => { const k = ITEM_KIND[o]; return !lean || !k || k === 'none' || k === 'both' || k === lean; });
-  const pool = ok.length ? ok : opts;
+  // T528: an item his players hardly buy has no win number; read as 0 it beat the one they do buy (Galio: Trinity Force over Lich Bane)
+  // Where his holders of the card were counted, their most bought one that fits the build is taken.
+  const bought = NEED_BUY[opts.join('|')]?.[String(champion)], share = (o: string) => bought?.[opts.indexOf(o)] ?? 0;
+  const fit = ok.length ? ok : opts; if (bought && Math.max(...fit.map(share)) >= 10) return fit.reduce((b, o) => (share(o) > share(b) ? o : b));
+  const known = fit.filter((o) => winAt(row?.b, o) !== undefined), pool = known.length ? known : fit;
   return pool.reduce((best, o) => ((winAt(row?.b, o) ?? 0) > (winAt(row?.b, best) ?? 0) ? o : best), pool[0]!);
 };
 const groupOf = (item: string) => { const gs = UNIQUE_GROUPS.filter((g) => g.includes(item) && !g.some((x) => questItems.has(x))); return gs.length ? [...new Set(gs.flat())] : undefined; };
@@ -800,7 +806,7 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
 export const ITEM_WIN_STEP = { swaps: 2, min: 1 };
 /** T481 fill 'win': the item his players buy (ITEM_WIN in-list) that wins most with the held cards (as winItems), of the given kind, not in
  *  the build, no clash, the kept route's. */
-function bestWinItem(champion: number | undefined, held: number[], have: string[], kind: string | undefined, quest: ReadonlySet<string>): string | undefined {
+function bestWinItem(champion: number | undefined, held: number[], have: string[], kind: string | undefined, quest: ReadonlySet<string>, bad: (it: string) => boolean = () => false): string | undefined {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   if (!row) return undefined;
   const hs = [...new Set(held.map(oneId))];
@@ -808,7 +814,7 @@ function bestWinItem(champion: number | undefined, held: number[], have: string[
   const val = (it: string) => { const b = winAt(row.b, it) ?? 0; return hs.length ? hs.reduce((s, h) => s + (winAt(rowOf(h), it) ?? b), 0) / hs.length : b; };
   let best: { it: string; v: number } | undefined;
   for (const it of row.in) {
-    if (BOOTS.test(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(have, it) || (kind !== undefined && (ITEM_KIND[it] ?? '-') !== kind) || have.some((x) => clashes(x, it, quest))) continue;
+    if (BOOTS.test(it) || unused.has(it) || bad(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(have, it) || (kind !== undefined && (ITEM_KIND[it] ?? '-') !== kind) || have.some((x) => clashes(x, it, quest))) continue;
     const v = val(it); if (!best || v > best.v) best = { it, v };
   }
   return best?.it;
@@ -851,11 +857,18 @@ export function winItems(items: string[], champion: number | undefined, held: nu
  *  never brings in what only a held quest makes (QUEST_MERGE). swapRoute: the build's route before the swaps, set by shownBuildIn. */
 let swapRoute: string | undefined;
 const MERGED_ITEMS = new Set(Object.values(QUEST_MERGE));
+/** T527: what a card asks for without the items only a quest makes: the shop has no Wooglet's Witchcap (Upgrade Zhonya's put it in builds). */
+const buyable = (xs: string[]): string[] => { const l = xs.filter((x) => !MERGED_ITEMS.has(x)); return l.length ? l : xs; };
 /** T518: crit items need each other: a swap never leaves a crit build (3+ crit items) with fewer than 3. */
 export const T518 = { on: true };
 const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? 0) > 0;
 const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T518.on && isCrit(out[i]!) && !isCrit(it) && out.filter(isCrit).length === 3;
+/** T525: items nobody finishes on this champion or with a held card (Draw Your Sword makes him melee, so no Runaan's Hurricane). Set by shownBuild;
+ *  no step brings one in, and one standing in the line gives its place. A card's own item and a bought item stay. */
+let unused: ReadonlySet<string> = new Set();
+const unusedFor = (champion: number | undefined, held: readonly number[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? [])]);
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (unused.has(it)) return true;
   if (breaksCrit(out, i, it)) return true;
   if (MERGED_ITEMS.has(it)) return true;
   if (!swapRoute) return false;
@@ -979,11 +992,11 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   // A held card's own item comes first: it is the card's point (an upgrade, a quest).
   const pinned = new Set(need.flatMap((n) => n.items));
   for (const n of need) {
-    const add = n.all ? n.items.filter((i) => !out.includes(i)) : n.items.some((i) => out.includes(i)) ? [] : [n.items[0]];
+    const add = n.all ? n.items.filter((i) => !out.includes(i)) : n.items.some((i) => out.includes(i)) ? [] : [buyable(n.items)[0]];
     for (const item of add) {
       while (slot >= 1 && (BOOTS.test(out[slot]) || pinned.has(out[slot]))) slot--;
       if (slot < 1) break;
-      swaps.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${n.items.join(n.all ? ' و' : ' أو ')}.` });
+      swaps.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${(n.all ? n.items : buyable(n.items)).join(n.all ? ' و' : ' أو ')}.` });
       out[slot] = item;
       slot--;
     }
@@ -1108,7 +1121,8 @@ const SWITCHED = new WeakMap<string[], string>();
 export const routeOfItems = (items: string[]) => SWITCHED.get(items) ?? strictRoute(items);
 function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
-  try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; }
+  unused = unusedFor(win?.champion, win?.held ?? []);
+  try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; unused = new Set(); }
 }
 function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   const need = needAll.filter((n) => !n.soft);
@@ -1118,11 +1132,11 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   let slot = out.length - 1;
   for (const n of need) {
     for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
-    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [pickNeed(n.items, out, win?.champion)];
+    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items.find((i) => hasItem([...owned], i)) ?? pickNeed(buyable(n.items), out, win?.champion)] /* T529: one he already bought answers the card */;
     for (const item of add) {
       while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
       if (slot < 1) break;
-      applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${n.items.join(n.all ? ' و' : ' أو ')}.` });
+      applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${(n.all ? n.items : buyable(n.items)).join(n.all ? ' و' : ' أو ')}.` });
       if (n.all) pushed.set(n.card, [...(pushed.get(n.card) ?? []), out[slot]]); // T481: what a quest pushed out
       out[slot] = item; hard.add(item); slot--;
     }
@@ -1130,9 +1144,29 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   const fill0 = FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical'];
   const fRow = win?.champion === undefined ? undefined : ITEM_WIN[String(win.champion)];
   const fill = T480.fillRank && fRow ? [...fill0].sort((a, b) => (winAt(fRow.b, b) ?? 0) - (winAt(fRow.b, a) ?? 0)) : fill0;
+  // T525: the place of an item he cannot use goes to the strongest item of the same kind and the same build (a crit line stays crit), then of
+  // the same kind, then of the kind most of the build has.
+  const standIn = (x: string, k: number): string | undefined => {
+    swapRoute = strictRoute(out);
+    const kinds = out.filter((y) => !BOOTS.test(y)).map((y) => ITEM_KIND[y] ?? '-'), lean = [...kinds].sort((a, b) => kinds.filter((y) => y === b).length - kinds.filter((y) => y === a).length)[0];
+    const others = out.filter((_, j) => j !== k), same = (it: string) => badSwap(out, k, it) || mixesSupport(it);
+    const pick = (kind: string, bad?: (it: string) => boolean) => bestWinItem(win?.champion, win?.held ?? [], others, kind, quest, (it) => it === x || !!bad?.(it));
+    const found = pick(ITEM_KIND[x] ?? '-', same) ?? pick(lean, same) ?? pick(ITEM_KIND[x] ?? '-') ?? pick(lean);
+    if (found) return found;
+    // the line's own route has no item left (Ashe on-hit holds them all): any item he buys of the build's kind, then of his damage
+    const keep = routeKeep; routeKeep = undefined;
+    try { return pick(lean) ?? pick(me.damage === 'magic' ? 'ap' : 'ad'); } finally { routeKeep = keep; }
+  };
+  out.forEach((x, k) => {
+    if (hard.has(x) || BOOTS.test(x) || !unused.has(x)) return;
+    const f = standIn(x, k); if (!f) return;
+    applied.push({ out: x, in: f, why: `${x} لا يُشترى مع بطاقاتك:` }); out[k] = f;
+  });
   out.forEach((x, k) => {
     if (hard.has(x) || BOOTS.test(x) || !out.some((y, j) => j !== k && (hard.has(y) || j < k) && clashes(y, x, quest))) return;
-    const f = fill.find((c) => !out.some((y, j) => j !== k && clashes(y, c, quest))); if (!f) return;
+    const free = (c: string) => !unused.has(c) && !out.some((y, j) => j !== k && clashes(y, c, quest));
+    // T525: a filler his players buy; else the best item they buy (the fixed list gave Ezreal Sterak's Gage, a melee item)
+    const f = fill.find((c) => free(c) && (!fRow || fRow.in.includes(c))) ?? standIn(x, k) ?? fill.find(free); if (!f) return;
     applied.push({ out: x, in: f, why: `${x} لا يُجمع مع ما في البلد: ميزة واحدة لا تتكرر.` }); out[k] = f;
   });
   // T515: what he already bought is in the build before any swap, and no later step replaces it.
@@ -1152,7 +1186,7 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   questItems = quest;
   const opt: ItemSwap[] = [];
   for (const s of all.swaps) {
-    if (hasItem(final, s.in) || !final.includes(s.out) || hard.has(s.out) || opt.some((o) => o.in === s.in || o.out === s.out)) continue;
+    if (unused.has(s.in) || hasItem(final, s.in) || !final.includes(s.out) || hard.has(s.out) || opt.some((o) => o.in === s.in || o.out === s.out)) continue;
     if (final.some((x) => x !== s.out && clashes(x, s.in, quest))) continue;
     if (applied.some((a) => a.in === s.out)) continue; // never suggest undoing a measured or card change
     opt.push({ ...s, opt: true });

@@ -60,7 +60,7 @@ export async function cardsView(root: HTMLElement, alive: () => boolean) {
   const inGame = !!round || (data.mode === 'mayhem' && data.live !== undefined && game !== undefined);
   if (!inGame || game === undefined) return empty(root, SCAN_HINT);
   const tree = AUGMENT_TREES[String(championId)];
-  if (!tree) return empty(root, 'لا توجد شجرة لهذا البطل بعد.');
+  if (!tree) return empty(root, 'لا توجد بيانات لهذا البطل بعد.');
   const [snap, teams] = await Promise.all([
     window.lolh.pickLog(game, championId).catch(() => null),
     window.lolh.gameTeams().catch(() => null),
@@ -207,7 +207,7 @@ function transmuteBox(game: number, championId: number, from: number, all: Card[
     const r = await window.lolh.transmuteResult(game, championId, from, a.id).catch(() => ({ error: 'تعذّر الاتصال بالبرنامج' }));
     toast([isError(r) ? `✗ لم تُسجَّل النتيجة: ${r.error}` : `✓ صارت ${a.enName || a.name} بدل ${enName(from)}، وحُفظت للدراسة.`]);
   });
-  box.append(el('small', 'hint', 'تحلّ مكان بطاقة التحويل في بطاقاتك وفي الشجرة.'));
+  box.append(el('small', 'hint', 'تحلّ مكان بطاقة التحويل في بطاقاتك وفي النسب.'));
   return box;
 }
 

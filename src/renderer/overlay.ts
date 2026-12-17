@@ -12,7 +12,7 @@ import { RANGE_SCENARIO, rangeAccess } from '../ai/rangeAccess.js';
 import { lowHealthText } from './lowHealthView.js';
 import { linksWith, type Link, type Mechanic } from '../ai/mechanics.js';
 import { AUGMENT_MECHANICS } from '../ai/mechanicsData.js';
-import { FIT_POINTS, fitOf, gradesFor, healthChain, nextToPicked, outsidePoints, playedOnly, trialScoring } from './fit.js';
+import { FIT_POINTS, fitOf, gradesFor, healthChain, nextToPicked, offeredTo, outsidePoints, playedOnly, trialScoring } from './fit.js';
 import type { ChampionPage, ItemChoice } from '../app/championPage.js';
 import type { ItemEntry } from '../app/itemList.js';
 import { placeFlash } from '../lcu/apply.js';
@@ -400,7 +400,9 @@ function render() {
   const treeFit = (a: OverlayData['augments'][number]) => (tree ? fitPercent(tree, a.id, held, foes) : 0);
   // T340: the order uses the unclamped fit, so cards past 100 keep their order; the bar stays 0-100.
   const fits = (a: OverlayData['augments'][number]) => (picked.has(a.id) ? Infinity : tree ? fitRaw(tree, a.id, held, foes) : score(a));
-  const pool = data.mode === 'mayhem' ? playedOnly(data.augments, effects, picked) : data.augments;
+  // T524: a typed name searches every card; the plain list leaves out those the game never gives this champion
+  const played = data.mode === 'mayhem' ? playedOnly(data.augments, effects, picked) : data.augments;
+  const pool = data.mode === 'mayhem' && !search.value.trim() ? offeredTo(played, data.champion?.id, picked) : played;
   const grades = gradesFor(pool, score);
   const places = mathPlaces(pool);
   const all = filterAugments(pool, search.value, 'all', 'all');
@@ -464,7 +466,7 @@ function render() {
         // T503: the faint shade shows where this card's fit stood before his cards (no cards held: nothing to compare)
         const bar = fitBar(treeFit(a), held.length ? fitPercent(tree, a.id, [], foes) : undefined);
         // Owner 2026-11-27 «فقط يظهر لي الشجرة المرنه»: the tree's reason alone; the engine's letter, reasons and badges are not shown.
-        bar.title = tree.a[a.id]?.[1] ?? 'ليست في شجرة بطلك: درجة الشجرة محايدة 50.';
+        bar.title = tree.a[a.id]?.[1] ?? 'بلا ملاحظة خاصة ببطلك: تبدأ من 50 وتعدّلها نتائج المباريات.';
         tags.append(...winTag(a), bar);
       } else {
         // The letter comes last, against the row's end, so the letters of all rows line up.
@@ -736,7 +738,7 @@ function renderReaderSection(): HTMLElement {
     box.append(card);
   }
   if (!scores) box.append(cardFitUnavailable());
-  if (scores?.length) box.append(el('p', 'hint', 'النسبة: فرصة فوز تقديرية مقارنة بالبطاقات المعروضة معها (50% = متوسطها). النقاط تحتها تشرح الترتيب: أساس الشجرة لبطلك، ثم نقاط تزيده وعقوبات تنقصه.'));
+  if (scores?.length) box.append(el('p', 'hint', 'النسبة: فرصة فوز تقديرية مقارنة بالبطاقات المعروضة معها (50% = متوسطها). النقاط تحتها تشرح الترتيب: أساس البطاقة لبطلك، ثم نقاط تزيده وعقوبات تنقصه.'));
   return box;
 }
 /** The cards on offer this round, typed in only when he wants them compared; nothing else on the page waits for it (T036). */
@@ -888,16 +890,17 @@ function renderOfferSection(): HTMLElement {
           }
           txt.append(row);
         }
-        txt.append(el('small', f.why ? '' : 'missing', f.why ?? 'ليست في شجرة بطلك: درجتها محايدة 50.'));
+        // T522: a tree card with no written reason leaves no blank line; a card outside the tree starts at 50 and our games still move it
+        const why = f.why ?? 'بلا ملاحظة خاصة ببطلك: تبدأ من 50 وتعدّلها نتائج المباريات.';
+        if (why) txt.append(el('small', f.why ? '' : 'missing', why));
         // T398 (owner 2026-12-04): the augment family this card completes with his picks, its reason and the item it leans on.
         const fam = familyNote(f.id, held);
         if (fam) { const s = el('small', 'ov-family', ''); s.append(el('b', '', `${fam.family}: `), fam.text); txt.append(s); }
         if (f.because.length) txt.append(el('small', '', `مع ما اخترته: ${f.because.join(' · ')}`));
-        if (f.lines.length) txt.append(el('small', '', `الخط: ${f.lines.join('، ')}`));
         r.append(ic(a), txt, pill('اخترته', () => choose(a)), pill('✕', () => drop(a), 'pill ghost'));
         box.append(r);
       }
-      lead.push(box, el('p', 'hint', 'الشريط رقم واحد من 100 يجمع الشجرة ونتائج مبارياتنا واختيارات صنّاع المحتوى، لبطلك ولما اخترته. ليس احتمال فوز.'));
+      lead.push(box, el('p', 'hint', 'الشريط رقم واحد من 100 يجمع ملاءمة البطاقة لبطلك ونتائج مبارياتنا واختيارات صنّاع المحتوى، لبطلك ولما اخترته. ليس احتمال فوز.'));
       if (anyStrong) lead.push(el('p', 'hint', '«أرقام قوية» = ضرر أو تحمّل أو هيل أعلى من المعتاد بنفس الذهب في بلدك. لا تعني فوزاً أكثر.'));
     }
   }
@@ -1225,62 +1228,6 @@ function treeBuildSection(): HTMLElement | null {
   return section(`${lineTitle(tree, [...picked])}: ${buildName(line.name, items)}`, el('p', 'hint', buildWhy(line, items, tree, [...picked])), row, ...notes, ...altPart);
 }
 
-/** Owner 2026-12-02 «اعتمد» (T373): the tree's cards in the build tab, as on the tree page. «خذ» marks the card with the same mark as the
- *  augments tab (kept in the match's log), then the list and the line above re-rank; the small number is how far the last pick moved a card.
- *  Mayhem only (treeFor): the tree is not measured for other modes. */
-let treeLast = new Map<number, number>();
-let treeQuery = '';
-const TREE_SHOWN = 15;
-function treeCardsSection(): HTMLElement | null {
-  const d = data!;
-  const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
-  if (!tree) return null;
-  const held = [...picked];
-  const cards = d.augments.filter((a) => [a.id, ...(a.ids ?? [])].some((i) => tree.a[i]));
-  // T377 (owner 2026-12-02 «اعتمد» on a mockup): a chosen-ability card shows Q/W/E with each key's fit; the key he picks sets its number.
-  const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
-  const ability = { champion: d.champion?.id, keys };
-  const rows = cards.filter((a) => !picked.has(a.id)).map((a) => ({ a, fit: fitRaw(tree, a.id, held, foes, ability) })).sort((x, y) => y.fit - x.fit);
-  const take = (id: number) => { treeLast = new Map(rows.map((r) => [r.a.id, r.fit])); void toggleMark(id); };
-  const chips = el('div', 'ov-tree-held');
-  chips.append(el('span', 'hint', held.length ? 'أخذت:' : 'لم تأخذ بطاقة بعد'));
-  for (const a of d.augments.filter((x) => picked.has(x.id))) chips.append(pill(`${shownName(a)} ×`, () => { treeLast = new Map(rows.map((r) => [r.a.id, r.fit])); void toggleMark(a.id); }, `pill ov-tree-chip r-${a.rarity}`));
-  if (held.length) chips.append(pill('ابدأ من جديد', () => { treeLast = new Map(); void clearMarks(); }, 'pill ghost'));
-  const search = el('input', 'ov-tree-q') as HTMLInputElement;
-  search.id = 'ov-tree-q'; search.type = 'search'; search.placeholder = 'ابحث باسم البطاقة'; search.value = treeQuery;
-  search.addEventListener('input', () => { treeQuery = search.value; redrawBuild(); });
-  const q = treeQuery.trim().toLowerCase();
-  const shown = q ? rows.filter((r) => shownName(r.a).toLowerCase().includes(q)) : rows.slice(0, TREE_SHOWN);
-  const list = el('div', 'ov-tree-cards');
-  for (const r of shown) {
-    const prev = treeLast.get(r.a.id), delta = prev === undefined ? 0 : r.fit - prev;
-    const line = el('div', `ov-tree-card r-${r.a.rarity}`);
-    line.append(el('span', 'ov-tree-num', String(Math.max(0, Math.min(100, r.fit)))), el('span', 'ov-tree-name', shownName(r.a)),
-      el('span', `ov-tree-delta${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}`, delta ? `${delta > 0 ? '+' : ''}${delta}` : ''));
-    line.append(picked.size >= MAX_PICKS ? el('span', 'hint', '') : pill('خذ', () => take(r.a.id), 'pill ov-tree-take'));
-    if (isChosenAbility(r.a.id)) {
-      const keyRow = el('div', 'ov-ability-fit ov-tree-keys');
-      keyRow.append(el('small', '', 'المهارة على البطاقة:'));
-      for (const { key, pct } of abilityFits(tree, d.champion?.id, r.a.id, held, foes)) {
-        keyRow.append(pill(`${key} ${pct}`, () => { treeLast = new Map(rows.map((x) => [x.a.id, x.fit])); if (abilityTargets[r.a.id] === key) delete abilityTargets[r.a.id]; else abilityTargets[r.a.id] = key; redrawBuild(); }, abilityTargets[r.a.id] === key ? 'pill on' : 'pill ghost'));
-      }
-      line.append(keyRow);
-    }
-    list.append(line);
-  }
-  if (!shown.length) list.append(el('p', 'missing', 'لا توجد بطاقة بهذا الاسم.'));
-  const more = !q && rows.length > TREE_SHOWN ? [el('p', 'hint', `أعلى ${TREE_SHOWN} من ${rows.length} بطاقة؛ ابحث لترى غيرها.`)] : [];
-  return section('بطاقات الشجرة لبطلك', chips, search, list, ...more);
-}
-/** «ابدأ من جديد»: every mark removed, one by one through the same log as a single mark. */
-function clearMarks(): Promise<void> {
-  markChain = markChain.then(async () => {
-    try { for (const id of [...picked]) if (!(await markNow(id))) break; }
-    finally { afterMarks(); }
-  }).catch(() => undefined);
-  return markChain;
-}
-
 function adaptedSection(): HTMLElement[] {
   const d = data!;
   const chosen = d.augments.filter((a) => picked.has(a.id));
@@ -1479,7 +1426,7 @@ function renderBuild(p?: ChampionPage) {
   const mayhem = data?.mode === 'mayhem';
   const treeBuild = mayhem && data?.champion ? treeBuildSection() : null;
   // Owner 2026-11-27 «مابي تشتت»: with a tree, its one build is the only build shown (no AI or site build beside it).
-  if (mayhem && data?.champion) out.push(readerSection(), ...(treeBuild ? [treeBuild, treeCardsSection()].filter((x): x is HTMLElement => !!x) : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
+  if (mayhem && data?.champion) out.push(readerSection(), ...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
   if (p?.buildError) out.push(el('p', mayhem ? 'hint' : 'missing', mayhem ? `بناء الموقع غير متاح: ${p.buildError}` : p.buildError));
   else if (p) {
     const stats = p.stats && el('p', 'en', `نسبة الفوز ${pct(p.stats.winRate)} · ${p.stats.games.toLocaleString('en')} مباراة`);

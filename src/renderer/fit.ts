@@ -5,6 +5,7 @@
 import { championFit } from '../ai/mechanics.js';
 import { CHAMPION_KITS } from '../ai/championKits.js';
 import { AUGMENT_MECHANICS } from '../ai/mechanicsData.js';
+import { NEVER_OFFERED } from '../ai/champCardsData.js';
 
 /** What one point of fit is worth next to an augment's effect (win-chance points): enough to settle a near tie. */
 export const FIT_POINTS = 0.3;
@@ -102,4 +103,14 @@ const ENOUGH_EFFECTS = 150;
 /** Without the augments no stored game of this patch took: the game's files still list many that aren't in the mode. */
 export function playedOnly<T extends { id: number }>(augments: T[], effects: Map<number, unknown>, keep: Set<number> = new Set()): T[] {
   return effects.size < ENOUGH_EFFECTS ? augments : augments.filter((a) => effects.has(a.id) || keep.has(a.id));
+}
+
+const neverSets = new Map<number, Set<number>>();
+/** T524: without the cards the game practically never gives this champion (Ultra Hydra on Ahri stood at 70): nobody can pick them, so they
+ *  only pushed real cards down the list. keep: cards he holds. Counted on our games' picks (src/ai/champCardsData.ts). */
+export function offeredTo<T extends { id: number; ids?: number[] }>(augments: T[], champion: number | undefined, keep: ReadonlySet<number> = new Set()): T[] {
+  if (champion === undefined) return augments;
+  let never = neverSets.get(champion);
+  if (!never) neverSets.set(champion, never = new Set(NEVER_OFFERED[String(champion)] ?? []));
+  return never.size ? augments.filter((a) => keep.has(a.id) || ![a.id, ...(a.ids ?? [])].some((id) => never.has(id))) : augments;
 }

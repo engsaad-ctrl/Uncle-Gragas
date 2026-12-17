@@ -8,7 +8,7 @@ import type { NamedText } from '../texts/champions.js';
 import { AUGMENT_MISSING, augmentChip, augmentTags } from './augmentsView.js';
 import type { LcuState } from '../lcu/state.js';
 import { applyLines, fitBar, pills, champLink, detailPanel, el, getFlashKey, icon, pageSignal, isError, lcuNow, nameEl, pct, searchBox, shownName, stackInput, stagger, withTooltip, type Describable } from './dom.js';
-import { FIT_POINTS, fitOf, gradesFor, outsidePoints, playedOnly } from './fit.js';
+import { FIT_POINTS, fitOf, gradesFor, offeredTo, outsidePoints, playedOnly } from './fit.js';
 import { filterAugments } from './search.js';
 import { placeFlash } from '../lcu/apply.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -89,14 +89,14 @@ async function rankAugments(championId: number, site: RatedAugment[]): Promise<{
   // The owner's rule 1 (2026-11-05): the best augment for the champion by its win rate with him (2,425+ games each on the Chinese server);
   // augments it has no rate for come after, in F7's order.
   const rank = (a: AugmentText) => { const w = wins.get(a.id); return w === undefined ? score(a) : 1e6 + w; };
-  const list = playedOnly(r.augments.filter((a) => a.modes.includes('mayhem')), effects).sort((x, y) => rank(y) - rank(x));
+  const list = offeredTo(playedOnly(r.augments.filter((a) => a.modes.includes('mayhem')), effects), championId).sort((x, y) => rank(y) - rank(x));
   return { list, grades: gradesFor(list, rank), wins };
 }
 
 /** Mayhem without a game: pick any augments and see the engine's build at once; Gemini's opinion on demand. */
 function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranking: ReturnType<typeof rankAugments>): HTMLElement {
   const s = el('section', 'panel');
-  s.append(el('h2', '', 'جرّب الشجرة'), el('p', 'hint', `اختر حتى ${MAX_PICKS} تعزيزات كأنك أخذتها في المباراة: يتغير رقم التوافق لكل تعزيز والبناء فوراً، بلا دخول للعبة.`));
+  s.append(el('h2', '', 'جرّب بطاقاتك'), el('p', 'hint', `اختر حتى ${MAX_PICKS} تعزيزات كأنك أخذتها في المباراة: يتغير رقم التوافق لكل تعزيز والبناء فوراً، بلا دخول للعبة.`));
   const search = searchBox('ابحث عن تعزيز');
   // Owner 2026-11-27: a simulator like lol.ps: filter by rarity and by kind, every card with its fit to what is picked, best first.
   let rarity = 'all', kind = 'all', limit = 30;
@@ -313,7 +313,9 @@ function renderPage(p: ChampionPage): HTMLElement[] {
     showAll.type = 'button';
     const groups = el('div');
     const tree = AUGMENT_TREES[String(c.id)];
-    const treeBase = (a: AugmentText) => tree?.a[a.id]?.[0] ?? 50;
+    // T524: the same number F7 shows with no card held (it read the written score alone: Hand of Baron 60 here, 80 in F7)
+    const fitMemo = new Map<number, number>();
+    const treeBase = (a: AugmentText) => { let v = fitMemo.get(a.id); if (v === undefined) fitMemo.set(a.id, v = tree ? fitRaw(tree, a.id, []) : 50); return v; };
     // The site's ranking until ours loads, or if it can't: then the label says whose it is.
     let ours: Awaited<ReturnType<typeof rankAugments>> = null;
     const renderGroups = (limit: number) =>
@@ -326,11 +328,11 @@ function renderPage(p: ChampionPage): HTMLElement[] {
           const grid = el('div', 'grid');
           grid.append(...list.map((a, i) => {
             if (tree) {
-              const why = tree.a[a.id] ? tree.a[a.id][1] : 'ليست في شجرة هذا البطل: درجتها محايدة 50.';
+              const why = tree.a[a.id] ? tree.a[a.id][1] : 'بلا ملاحظة خاصة بهذا البطل: تبدأ من 50.';
               const tags = () => [el('span', '', why), ...augmentTags(a)];
               const chip = augmentChip(a, false, () => detail.show(a, { tags: tags(), className: `r-${a.rarity}`, missing: AUGMENT_MISSING }));
               chip.querySelector('small.mode')?.remove();
-              chip.append(fitBar(treeBase(a)));
+              chip.append(fitBar(Math.max(0, Math.min(100, treeBase(a)))));
               // Owner 2026-11-27 «نسبة الفوز للتعزيز بشكل عام»: the augment's win rate over every champion in our games, beside the fit bar.
               const gw = [a.id, ...((a as { ids?: number[] }).ids ?? [])].map((i) => AUGMENT_WINS[i]).find(Boolean);
               if (gw) chip.append(el('small', 'fit-win', `${gw[0]}% فوز`));
@@ -370,7 +372,7 @@ function renderPage(p: ChampionPage): HTMLElement[] {
     section.append(groups);
     // Each group shows 6 at first: offer the rest whenever any group has more.
     if (AUGMENT_GROUPS.some(([r]) => p.augments.filter((a) => a.rarity === r).length > 6)) section.append(showAll);
-    if (tree) section.append(el('p', 'hint', 'الشريط رقم واحد من 100 لكل تعزيز يجمع شجرة البطل ونتائج مبارياتنا واختيارات صنّاع المحتوى، قبل أي اختيار، ويتغير في نافذة اللعب مع كل تعزيز تأخذه. اضغط التعزيز ليظهر السبب.'));
+    if (tree) section.append(el('p', 'hint', 'الشريط رقم واحد من 100 لكل تعزيز يجمع ملاءمته للبطل ونتائج مبارياتنا واختيارات صنّاع المحتوى، قبل أي اختيار، ويتغير في نافذة اللعب مع كل تعزيز تأخذه. اضغط التعزيز ليظهر السبب.'));
     else section.append(el('p', 'hint', 'الحرف كما في F7، من مبارياتنا (20%) ونِسب هذا البطل في AramHex وARAMKit (80%): S الأفضل و C الأضعف بين تعزيزات الندرة نفسها.'));
     body.push(section, aiPanel(p, iconButton, ranking)); // our games feed the calculator; they are not shown as a list
   }

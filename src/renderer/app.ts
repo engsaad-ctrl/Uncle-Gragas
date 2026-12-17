@@ -11,7 +11,6 @@ import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, 
 import { itemsView } from './itemsView.js';
 import { profileView } from './profileView.js';
 import { tierListView } from './tierListView.js';
-import { hasTree, treeView } from './treeView.js';
 
 const PAGE_MODES = ['ranked', 'flex', 'aram', 'mayhem', 'arena', 'urf', 'nexus'];
 const POSITIONS = ['top', 'jungle', 'mid', 'adc', 'support'];
@@ -38,7 +37,6 @@ function route() {
   else if (view === 'tierlist') void tierListView(root, alive, (POSITIONS.includes(id) ? id : 'all') as LanePosition | 'all');
   else if (view === 'profile') void profileView(root, alive, id || undefined);
   else if (view === 'cards') void cardsView(root, alive);
-  else if (view === 'tree') void treeView(root, alive, Number(id) > 0 ? Number(id) : undefined);
   else if (view === 'champion' && Number(id) > 0) {
     void championView(root, alive, Number(id), (PAGE_MODES.includes(mode) ? mode : PAGE_MODE[app]) as PageMode, (POSITIONS.includes(position) ? position : 'auto') as Position | 'auto');
   } else void championsView(root, alive);
@@ -478,12 +476,6 @@ async function onLcu(state: LcuState) {
     }
   }
 
-  // T332 (owner 2026-11-30 «خل الشجرة تختار اوتوماتيك اذا اخترت شخصيه باللعبه»): on the tree page, the champion he picks in the
-  // client becomes the tree's champion; the page stays the tree page instead of jumping to the champion page.
-  if (location.hash.startsWith('#/tree')) {
-    if (state.championId && hasTree(state.championId) && location.hash !== `#/tree/${state.championId}`) location.hash = `#/tree/${state.championId}`;
-    return;
-  }
   // Open the page once per (champion, mode, lane) so the user can still browse elsewhere.
   if (state.phase !== 'ChampSelect' || !state.championId || !autoOpen) return;
   const key = `${state.championId}/${state.mode}/${state.position}`;
