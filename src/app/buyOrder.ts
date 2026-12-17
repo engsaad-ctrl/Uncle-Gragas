@@ -1,6 +1,7 @@
 import { ITEM_BASE, ITEM_TAGS } from '../ai/cardStatData.js';
 import { ITEM_KIND } from '../ai/augmentTreesData.js';
 import { FIRST_BUY } from '../ai/firstBuyData.js';
+import { SECOND_BUY } from '../ai/secondBuyData.js';
 
 /** T429 (owner 2026-12-07 «نعم، طبّقه»): the owner's buy order on the SHOWN items only, after the line was adapted.
  *  Owner rules (knowledge/قرارات-المالك.md): «Heartsteel والأغراض التي تكبر بالتراكمات تُشترى أولاً. Hubris أول غرض عادة»;
@@ -61,6 +62,12 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
   }
   const out = [...items];
   const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
+  // T534: the second place goes to the item his players have next to this first one, under the same two limits
+  const rows = SECOND_BUY[String(champion)], next = rows?.[order[0]!] ?? rows?.['-'], part = (n: string) => next?.[n] ?? 0;
+  if (next && order.length > 2) {
+    const best = order.reduce((b, n, i) => (i >= 1 && part(n) > part(order[b]!) ? i : b), 1);
+    if (best > 1 && part(order[best]!) >= FIRST_MIN && part(order[best]!) >= FIRST_LEAD * part(order[1]!)) order.splice(1, 0, ...order.splice(best, 1));
+  }
   // Weapon of Destiny as the 2nd or 3rd card: the first item stays; the first DESTINY_SECOND item shown after it moves to the 2nd place.
   if (held[1] === WEAPON_OF_DESTINY || held[2] === WEAPON_OF_DESTINY) {
     const own = firstOwned !== undefined ? order.indexOf(firstOwned) : -1;

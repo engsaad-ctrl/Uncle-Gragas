@@ -9,21 +9,21 @@ const bootPlaces = (l: readonly string[]) => l.map((n, i) => (BOOTS.test(n) ? `$
 const apLean = (core: string[]) => { const k = core.map((n) => ITEM_KIND[n]); return k.filter((x) => x === 'ap' || x === 'both').length > k.filter((x) => x === 'ad' || x === 'both').length; };
 
 describe('the owner\'s buy order on the shown items (T429, 2026-12-07)', () => {
-  it('Heartsteel goes to the first item place; boots stay; the rest keep their order', () => {
-    expect(buyOrder(['Plated Steelcaps', 'Spirit Visage', 'Trinity Force', 'Heartsteel', 'Thornmail'], 75))
-      .toEqual(['Plated Steelcaps', 'Heartsteel', 'Spirit Visage', 'Trinity Force', 'Thornmail']);
+  it('Heartsteel goes to the first item place; boots stay (the second place: T534)', () => {
+    expect(buyOrder(['Plated Steelcaps', 'Spirit Visage', 'Trinity Force', 'Heartsteel', 'Thornmail'], 75).slice(0, 2))
+      .toEqual(['Plated Steelcaps', 'Heartsteel']);
   });
   it('boots keep their place wherever they sit (Codex review 2)', () => {
     expect(buyOrder(['Spirit Visage', 'Plated Steelcaps', 'Heartsteel'], 75)).toEqual(['Heartsteel', 'Plated Steelcaps', 'Spirit Visage']);
   });
   it('Heartsteel leads over another stacking item; else the first stacking item leads', () => {
-    expect(buyOrder(["Mercury's Treads", 'Spirit Visage', 'Rod of Ages', 'Heartsteel'], 50)).toEqual(["Mercury's Treads", 'Heartsteel', 'Spirit Visage', 'Rod of Ages']);
-    expect(buyOrder(["Sorcerer's Shoes", 'Blackfire Torch', "Liandry's Torment", 'Rod of Ages'], 136)).toEqual(["Sorcerer's Shoes", 'Rod of Ages', 'Blackfire Torch', "Liandry's Torment"]);
+    expect(buyOrder(["Mercury's Treads", 'Spirit Visage', 'Rod of Ages', 'Heartsteel'], 50).slice(0, 2)).toEqual(["Mercury's Treads", 'Heartsteel']);
+    expect(buyOrder(["Sorcerer's Shoes", 'Blackfire Torch', "Liandry's Torment", 'Rod of Ages'], 136).slice(0, 2)).toEqual(["Sorcerer's Shoes", 'Rod of Ages']);
   });
   it('a mana mage on an AP line starts with its first mana item', () => {
     expect(MANA_MAGES.has(1)).toBe(true);
-    expect(buyOrder(["Sorcerer's Shoes", "Rabadon's Deathcap", "Zhonya's Hourglass", 'Malignance', 'Shadowflame'], 1))
-      .toEqual(["Sorcerer's Shoes", 'Malignance', "Rabadon's Deathcap", "Zhonya's Hourglass", 'Shadowflame']);
+    expect(buyOrder(["Sorcerer's Shoes", "Rabadon's Deathcap", "Zhonya's Hourglass", 'Malignance', 'Shadowflame'], 1).slice(0, 2))
+      .toEqual(["Sorcerer's Shoes", 'Malignance']);
   });
   it('no change for a champion who is not a mana mage, or a line that already starts right', () => {
     const l = ["Sorcerer's Shoes", "Rabadon's Deathcap", "Zhonya's Hourglass", 'Malignance', 'Shadowflame'];
@@ -53,7 +53,7 @@ describe('the owner\'s buy order on the shown items (T429, 2026-12-07)', () => {
     const core = buyOrder(line![2], 43).filter((n) => !BOOTS.test(n)); expect(mana(core[0])).toBe(true);
   });
   it('a timer item completes before a Tear item; a Tear item counts under its finished name (Codex review 3)', () => {
-    expect(buyOrder(["Sorcerer's Shoes", "Liandry's Torment", "Archangel's Staff", 'Rod of Ages'], 34)).toEqual(["Sorcerer's Shoes", 'Rod of Ages', "Liandry's Torment", "Archangel's Staff"]);
+    expect(buyOrder(["Sorcerer's Shoes", "Liandry's Torment", "Archangel's Staff", 'Rod of Ages'], 34).slice(0, 2)).toEqual(["Sorcerer's Shoes", 'Rod of Ages']);
     expect(buyOrder(['Ionian Boots of Lucidity', 'Moonstone Renewer', 'Diadem of Songs'], 37)).toEqual(['Ionian Boots of Lucidity', 'Diadem of Songs', 'Moonstone Renewer']);
   });
 });
@@ -61,7 +61,8 @@ describe('the owner\'s buy order on the shown items (T429, 2026-12-07)', () => {
 describe('Weapon of Destiny first item (T436, 2026-12-09)', () => {
   const line = ["Berserker's Greaves", 'Infinity Edge', 'The Collector', 'Blade of The Ruined King', "Lord Dominik's Regards"];
   it('as the first card, the best-measured item goes first; boots and the item set stay', () => {
-    expect(buyOrder(line, 11, [3081])).toEqual(["Berserker's Greaves", "Lord Dominik's Regards", 'Infinity Edge', 'The Collector', 'Blade of The Ruined King']);
+    expect(buyOrder(line, 11, [3081]).slice(0, 2)).toEqual(["Berserker's Greaves", "Lord Dominik's Regards"]);
+    expect([...buyOrder(line, 11, [3081])].sort()).toEqual([...line].sort());
     expect(buyOrder(['Infinity Edge', 'Blade of The Ruined King'], 11, [3081, 9999])).toEqual(['Blade of The Ruined King', 'Infinity Edge']);
   });
   it('taken later, without it, or with a stacking item, the old order stands', () => {
@@ -102,5 +103,14 @@ describe('T533: the item his players start with', () => {
   });
   it('Weapon of Destiny as the first card keeps its own first item', () => {
     expect(buyOrder(['Infinity Edge', 'The Collector', "Lord Dominik's Regards"], 21, [3081])[0]).toBe("Lord Dominik's Regards");
+  });
+});
+describe('T534: the second item is the one his players have next to the first', () => {
+  it('Jinx after Yun Tal Wildarrows; boots and the item set stay', () => {
+    expect(buyOrder(["Berserker's Greaves", 'Yun Tal Wildarrows', 'Infinity Edge', "Lord Dominik's Regards", "Runaan's Hurricane"], 222))
+      .toEqual(["Berserker's Greaves", 'Yun Tal Wildarrows', "Runaan's Hurricane", 'Infinity Edge', "Lord Dominik's Regards"]);
+  });
+  it('Weapon of Destiny as the 2nd card still sets the second place', () => {
+    expect(buyOrder(['Hubris', 'The Collector', 'Infinity Edge'], 202, [9999, 3081])).toEqual(['Hubris', 'Infinity Edge', 'The Collector']);
   });
 });
