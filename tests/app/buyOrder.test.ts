@@ -69,22 +69,38 @@ describe('Weapon of Destiny first item (T436, 2026-12-09)', () => {
     expect(buyOrder(['Infinity Edge', "Lord Dominik's Regards", 'Heartsteel'], 11, [3081])).toEqual(['Heartsteel', 'Infinity Edge', "Lord Dominik's Regards"]);
   });
 });
+// champion 0 has no first-item counts (T533), so only the Weapon of Destiny rule is at work here
 describe('Weapon of Destiny as the 2nd or 3rd card (T436, 2026-12-09)', () => {
   const line = ["Berserker's Greaves", 'Kraken Slayer', 'The Collector', 'Infinity Edge', "Runaan's Hurricane"];
   it('the first item stays; Runaan\'s Hurricane, else Infinity Edge, takes the 2nd place', () => {
-    expect(buyOrder(line, 222, [9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', "Runaan's Hurricane", 'The Collector', 'Infinity Edge']);
-    expect(buyOrder(line.slice(0, 4), 222, [9998, 9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', 'Infinity Edge', 'The Collector']);
+    expect(buyOrder(line, 0, [9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', "Runaan's Hurricane", 'The Collector', 'Infinity Edge']);
+    expect(buyOrder(line.slice(0, 4), 0, [9998, 9999, 3081])).toEqual(["Berserker's Greaves", 'Kraken Slayer', 'Infinity Edge', 'The Collector']);
   });
   it('as the first card, or not held, this rule does nothing; an item already 2nd stays', () => {
-    expect(buyOrder(line, 222, [9999])).toEqual(line);
-    expect(buyOrder(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge'], 222, [9999, 3081])).toEqual(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge']);
+    expect(buyOrder(line, 0, [9999])).toEqual(line);
+    expect(buyOrder(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge'], 0, [9999, 3081])).toEqual(['Kraken Slayer', "Runaan's Hurricane", 'Infinity Edge']);
   });
 });
 describe('Weapon of Destiny late with a legendary already bought (T441, Codex A4)', () => {
   it('the bought legendary keeps the 1st place; the DESTINY_SECOND item goes after it', () => {
     const senna = ["Berserker's Greaves", 'Infinity Edge', 'Rapid Firecannon', 'The Collector', 'Statikk Shiv', 'Blade of The Ruined King'];
-    expect(buyOrder(senna, 235, [9999, 3081], 'Statikk Shiv')).toEqual(["Berserker's Greaves", 'Statikk Shiv', 'Infinity Edge', 'Rapid Firecannon', 'The Collector', 'Blade of The Ruined King']);
-    expect(buyOrder(senna, 235, [9999, 3081], 'Kraken Slayer')).toEqual(buyOrder(senna, 235, [9999, 3081]));
-    expect(buyOrder(senna, 235, [9999], 'Statikk Shiv')).toEqual(senna);
+    expect(buyOrder(senna, 0, [9999, 3081], 'Statikk Shiv')).toEqual(["Berserker's Greaves", 'Statikk Shiv', 'Infinity Edge', 'Rapid Firecannon', 'The Collector', 'Blade of The Ruined King']);
+    expect(buyOrder(senna, 0, [9999, 3081], 'Kraken Slayer')).toEqual(buyOrder(senna, 0, [9999, 3081]));
+    expect(buyOrder(senna, 0, [9999], 'Statikk Shiv')).toEqual(senna);
+  });
+});
+describe('T533: the item his players start with', () => {
+  it('leads when it is clearly more common than ours; the items stay the same', () => {
+    expect(buyOrder(["Sorcerer's Shoes", 'Shadowflame', 'Lich Bane', 'Void Staff'], 805)).toEqual(["Sorcerer's Shoes", 'Lich Bane', 'Shadowflame', 'Void Staff']);
+  });
+  it('a stacking item keeps the first place', () => {
+    expect(buyOrder(['The Collector', 'Infinity Edge', 'Hubris'], 202)[0]).toBe('Hubris');
+    expect(buyOrder(['Moonstone Renewer', 'Whispering Circlet'], 16)[0]).toBe('Whispering Circlet');
+  });
+  it('a mage still starts with mana', () => {
+    expect(buyOrder(['Shadowflame', 'Blackfire Torch', "Luden's Echo"], 161)[0]).toBe("Luden's Echo");
+  });
+  it('Weapon of Destiny as the first card keeps its own first item', () => {
+    expect(buyOrder(['Infinity Edge', 'The Collector', "Lord Dominik's Regards"], 21, [3081])[0]).toBe("Lord Dominik's Regards");
   });
 });

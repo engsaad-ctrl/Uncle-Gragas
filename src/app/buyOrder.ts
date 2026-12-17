@@ -1,5 +1,6 @@
 import { ITEM_BASE, ITEM_TAGS } from '../ai/cardStatData.js';
 import { ITEM_KIND } from '../ai/augmentTreesData.js';
+import { FIRST_BUY } from '../ai/firstBuyData.js';
 
 /** T429 (owner 2026-12-07 «نعم، طبّقه»): the owner's buy order on the SHOWN items only, after the line was adapted.
  *  Owner rules (knowledge/قرارات-المالك.md): «Heartsteel والأغراض التي تكبر بالتراكمات تُشترى أولاً. Hubris أول غرض عادة»;
@@ -33,6 +34,9 @@ export const DESTINY_FIRST: readonly string[] = ["Lord Dominik's Regards", 'Blad
  *  with it on all three halves. Runaan's bolts hit up to 3 champions, so more deaths count for the weapon. */
 export const DESTINY_SECOND: readonly string[] = ["Runaan's Hurricane", 'Infinity Edge'];
 
+/** T533: the item his players start with leads when at least FIRST_MIN per cent start with it and FIRST_LEAD times as many as with ours. */
+export const FIRST_MIN = 10, FIRST_LEAD = 1.5;
+
 /** Moves one item to the first non-boot place: a stacking item (by STACKING's priority); else, with Weapon of Destiny as the first card, the first
  *  DESTINY_FIRST item shown (in its order); else, for a mana mage whose line leans to ability power, the first item that gives mana. With Weapon of Destiny as the 2nd or 3rd card, a DESTINY_SECOND item then takes the 2nd place. Boots keep their places; every other item keeps its relative order; the item set never changes. */
 /** T441 (Codex A4, Senna): with Weapon of Destiny as the 2nd or 3rd card, the legendary already bought (firstOwned) keeps the first place
@@ -47,6 +51,13 @@ export function buyOrder(items: readonly string[], champion?: number, held: read
     const kinds = core.map((n) => ITEM_KIND[n]);
     const ap = kinds.filter((k) => k === 'ap' || k === 'both').length, ad = kinds.filter((k) => k === 'ad' || k === 'both').length;
     if (ap > ad && !givesMana(core[0])) move = core.findIndex(givesMana);
+  }
+  // T533: after the owner's rules, the item his players finish first. A stacking item and a Weapon of Destiny item keep the first place; a
+  // mage still starts with mana, with the mana item his players start with. It must lead clearly, else the line's order stays.
+  if (move < 0 || (stackingFirst(core) < 0 && held[0] !== WEAPON_OF_DESTINY)) {
+    const row = FIRST_BUY[String(champion)], share = (n: string) => row?.[n] ?? 0, from = Math.max(move, 0), mana = MANA_MAGES.has(champion ?? -1) && givesMana(core[from]!);
+    const best = core.reduce((b, n, i) => ((!mana || givesMana(n)) && share(n) > share(core[b]!) ? i : b), from);
+    if (share(core[best]!) >= FIRST_MIN && share(core[best]!) >= FIRST_LEAD * share(core[from]!)) move = best;
   }
   const out = [...items];
   const order = move > 0 ? [core[move], ...core.slice(0, move), ...core.slice(move + 1)] : [...core];
