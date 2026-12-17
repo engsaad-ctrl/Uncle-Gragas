@@ -12,6 +12,8 @@ import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
 import { NEED_BUY } from '../ai/needBuyData.js';
+import { COUNTER_BUY } from '../ai/counterBuyData.js';
+import { PAIR_BUY } from '../ai/pairBuyData.js';
 import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
 import { CARD_PULL, PULL_GROUP } from '../ai/cardPullData.js';
 import { ROUTE_SWITCH } from '../ai/routeSwitchData.js';
@@ -1010,7 +1012,17 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
       [enemy.tanks >= 3, magic ? 'Void Staff' : me.frontline ? 'Black Cleaver' : crit ? "Lord Dominik's Regards" : "Serylda's Grudge", 'ضد المدرّعين:'],
       [(enemy.magic ?? 0) >= 3, me.frontline ? 'Force of Nature' : magic ? "Banshee's Veil" : 'Maw of Malmortius', 'ضد السحر:'],
     ];
-    for (const [need, item, why] of needs) {
+    // T531: where his players were counted, the counter is the item they buy more against such a team and that fits the build's damage; when
+    // they add none there is no suggestion (Maw of Malmortius was told to Miss Fortune, 1% of whose players buy it against 3+ magic foes).
+    const buys = win?.champion === undefined ? undefined : COUNTER_BUY[String(win.champion)];
+    const kindOf = out.map((n) => ITEM_KIND[n]), nAp = kindOf.filter((k) => k === 'ap').length, nAd = kindOf.filter((k) => k === 'ad').length;
+    const suits = (i: string) => { const k = ITEM_KIND[i]; return k === 'ap' ? nAp >= nAd : k === 'ad' ? nAd >= nAp : true; };
+    const rows = needs.map(([need, item, why], k): [boolean, string | undefined, string] => {
+      const list = buys?.[(['h', 't', 'm'] as const)[k]!];
+      return [need, list ? list.find((i) => out.includes(i)) ?? list.find((i) => suits(i) && !out.some((x) => clashes(x, i, questItems))) : item, why];
+    });
+    for (const [need, item, why] of rows) {
+      if (!item) continue;
       if (need) counters.add(item);
       if (!need || out.includes(item)) continue;
       // Codex review (T312): a card's own item stays too.
@@ -1032,7 +1044,9 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   for (const n of soft) { const have = n.items.find((i) => out.includes(i)); if (have) kept.add(have); }
   for (const n of soft) {
     if (n.items.some((i) => out.includes(i))) continue;
-    const item = n.items.find((i) => fits(i) && !out.some((x) => groupOf(i)?.includes(x)));
+    // T532: only an item his players finish with the card, the most bought first
+    const row = win?.champion === undefined ? undefined : PAIR_BUY[n.card], list = row ? row[String(win!.champion)] ?? [] : n.items;
+    const item = list.find((i) => fits(i) && !out.some((x) => groupOf(i)?.includes(x)));
     if (!item) continue;
     while (slot >= 1 && (BOOTS.test(out[slot]) || pinned.has(out[slot]) || kept.has(out[slot]) || swaps.some((s) => s.in === out[slot]))) slot--;
     if (slot < 1) break;
@@ -1131,6 +1145,9 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>(), pushed = new Map<string, string[]>();
   let slot = out.length - 1;
   for (const n of need) {
+    // T530: the line answers the card with one item and he bought another that answers it: his takes its place
+    const own = n.all ? undefined : n.items.find((i) => hasItem([...owned], i)), other = out.findIndex((x) => n.items.some((i) => canonItem(i) === canonItem(x)));
+    if (own && other >= 0 && !hasItem(out, own) && !hard.has(out[other])) out[other] = own;
     for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
     const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items.find((i) => hasItem([...owned], i)) ?? pickNeed(buyable(n.items), out, win?.champion)] /* T529: one he already bought answers the card */;
     for (const item of add) {

@@ -16,4 +16,10 @@ describe("T528: Upgrade Sheen brings the Sheen item the champion's players buy",
     expect(b.items).toContain('Dusk and Dawn');
     expect(b.items).not.toContain('Lich Bane');
   });
+  it('T530: the Sheen item he bought takes the place of the one in the line', () => {
+    const need = neededItems([{ ids: ALL_AUGMENT_IDS, name: 'Upgrade Sheen' }]);
+    const b = adaptItems(["Mercury's Treads", 'Trinity Force', 'Sundered Sky', 'Frozen Heart', "Death's Dance", 'Spirit Visage'], { damage: 'physical', frontline: true }, undefined, need, { champion: 75, held: [ALL_AUGMENT_IDS[0]!] }, ADAPT_FLEX.slots, ['Iceborn Gauntlet']);
+    expect(b.items).toContain('Iceborn Gauntlet');
+    expect(b.items).not.toContain('Trinity Force');
+  });
 });
