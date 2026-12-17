@@ -1029,6 +1029,14 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
 }
 
 /** T515: a Tear item that finished charging has a new name in the game; the builds and the win tables know it by the name it is bought under. */
+/** T517: a build named after its items («بلد X وY») is named after the items it shows: a swapped or replaced item leaves the name, the next shown item takes its place. */
+export function buildName(name: string, shown: readonly string[]): string {
+  const parts = name.startsWith('بلد ') ? name.slice(4).split(' و') : [];
+  if (!parts.length || !parts.every((p) => /^[A-Za-z]/.test(p))) return name;
+  const items = shown.map(shopName), kept = parts.map(shopName).filter((p) => items.includes(p));
+  const rest = items.filter((x) => !kept.includes(x) && !BOOTS.test(x));
+  return `بلد ${[...kept, ...rest].slice(0, parts.length).join(' و')}`;
+}
 export const shopName = (n: string): string => (n === 'Diadem of Songs' ? 'Whispering Circlet' : n === 'Rite Of Ruin' ? 'Rite of Ruin' : canonItem(n));
 /** T515: the name the builds and the win tables use for a bought item (they hold Diadem of Songs, never its shop name). */
 const tableName = (n: string): string => (n === 'Whispering Circlet' ? 'Diadem of Songs' : canonItem(n));

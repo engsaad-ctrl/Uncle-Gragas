@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
-import { abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
+import { abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -854,7 +854,7 @@ function renderOfferSection(): HTMLElement {
     const held = [...picked];
     // T349 (owner 2026-12-01 «نعم، طبّقه»): the strongest line with his cards, then the line most players build when it differs.
     const line = held.length ? buildLine(tree, held) : undefined, popular = held.length ? popularOther(tree, held, line) : undefined;
-    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${line.name}. ${line.why} الأغراض: ${buyOrder(shownTreeBuild(line).items, d.champion?.id, destinyHeld(held), destinyOwned()).join(' › ')}`));
+    if (line) lead.push(el('p', 'hint ov-tree-line', `${lineTitle(tree, held)}: ${buildName(line.name, shownTreeBuild(line).items)}. ${line.why} الأغراض: ${buyOrder(shownTreeBuild(line).items, d.champion?.id, destinyHeld(held), destinyOwned()).join(' › ')}`));
     // T420 (Codex review P2): the win-point gap only when the shown line is the measured strongest one
     if (line && popular && popular.name !== line.name) lead.push(el('p', 'hint ov-tree-line', `ما يبنيه أغلب اللاعبين: ${popular.name}${strongShown(tree, held) ? ` (أقل فوزاً بنحو ${strongEdge(tree, held).toFixed(1)} نقطة)` : ''}.`));
     if (cards.length) {
@@ -1221,8 +1221,8 @@ function treeBuildSection(): HTMLElement | null {
   const alt = ralt ?? (usePopular ? popular : altLine(tree, [...picked]));
   const altRow = el('div', 'ov-tree-items ov-tree-alt');
   if (alt) buildRow(altRow, shownTreeBuild(alt, bought), order, iconFor);
-  const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}.` : `بلد بديل: ${alt.name}. ${alt.why}`), altRow] : [];
-  return section(`${lineTitle(tree, [...picked])}: ${line.name}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
+  const altPart = alt ? [el('p', 'hint', usePopular ? `ما يبنيه أغلب اللاعبين: ${buildName(alt.name, shownTreeBuild(alt, bought).items)}.` : `بلد بديل: ${buildName(alt.name, shownTreeBuild(alt, bought).items)}. ${alt.why}`), altRow] : [];
+  return section(`${lineTitle(tree, [...picked])}: ${buildName(line.name, items)}`, el('p', 'hint', line.why), row, ...notes, ...altPart);
 }
 
 /** Owner 2026-12-02 «اعتمد» (T373): the tree's cards in the build tab, as on the tree page. «خذ» marks the card with the same mark as the

@@ -12,7 +12,7 @@ import { FIT_POINTS, fitOf, gradesFor, outsidePoints, playedOnly } from './fit.j
 import { filterAugments } from './search.js';
 import { placeFlash } from '../lcu/apply.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { adaptItems, altLine, routeAlt, buildLine, fitRaw, lineTitle, neededItems, popularOther, ADAPT_FLEX } from '../app/augmentTree.js';
+import { adaptItems, altLine, routeAlt, buildLine, buildName, fitRaw, lineTitle, neededItems, popularOther, ADAPT_FLEX } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder } from '../app/buyOrder.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
@@ -153,9 +153,10 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     const popular = popularOther(tree, [...picked.keys()], line), usePopular = !ralt && !!popular; // T420: only when it really differs
     const alt = ralt ?? (usePopular ? popular : altLine(tree, [...picked.keys()]));
     const altRow = el('div', 'icons');
-    if (alt) buildRow(altRow, adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }, ADAPT_FLEX.slots), order, iconFor);
-    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${line.name}`), el('p', 'hint', line.why), row, ...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`)),
-      ...(alt ? [el('h3', 'sub-title', usePopular ? `ما يبنيه أغلب اللاعبين: ${alt.name}` : `بلد بديل: ${alt.name}`), el('p', 'hint', alt.why), altRow] : []));
+    const altBuilt = alt && adaptItems(alt.items, { damage: kit?.damage ?? 'mixed', frontline: !!kit?.traits.includes('frontline') }, undefined, need, { champion: p.champion.id, held: [...picked.keys()] }, ADAPT_FLEX.slots);
+    if (altBuilt) buildRow(altRow, altBuilt, order, iconFor);
+    treeEl.replaceChildren(el('h3', 'sub-title', `${lineTitle(tree, [...picked.keys()])}: ${buildName(line.name, built.items)}`), el('p', 'hint', line.why), row, ...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`)),
+      ...(alt ? [el('h3', 'sub-title', `${usePopular ? 'ما يبنيه أغلب اللاعبين' : 'بلد بديل'}: ${buildName(alt.name, altBuilt!.items)}`), el('p', 'hint', alt.why), altRow] : []));
   }
 
   const toggle = (a: AugmentText) => {
