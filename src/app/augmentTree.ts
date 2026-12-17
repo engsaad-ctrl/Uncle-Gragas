@@ -1043,6 +1043,12 @@ export function buildName(name: string, shown: readonly string[]): string {
   const rest = items.filter((x) => !kept.includes(x) && !BOOTS.test(x));
   return `بلد ${[...kept, ...rest].slice(0, parts.length).join(' و')}`;
 }
+/** T519: «يبنيه 9% … (4 من 5 قطع) ويفوزون 53%» speaks of players who built 4 of the line's 5 items. When the shown build keeps fewer, the sentence says the share belongs to the original build and how many items changed. */
+export function buildWhy(line: { why: string; items: readonly string[] }, shown: readonly string[]): string {
+  if (!/^يبنيه \d/.test(line.why)) return line.why;
+  const items = shown.map(shopName), core = line.items.map(shopName).filter((x) => !BOOTS.test(x)), kept = core.filter((x) => items.includes(x)).length;
+  return kept >= 4 ? line.why : `أصله بلد ${line.why.replace(/\.$/, '')}، وتغيّر منه هنا ${core.length - kept} أغراض.`.replace('تغيّر منه هنا 2 أغراض', 'تغيّر منه هنا غرضان').replace('تغيّر منه هنا 1 أغراض', 'تغيّر منه هنا غرض');
+}
 export const shopName = (n: string): string => (n === 'Diadem of Songs' ? 'Whispering Circlet' : n === 'Rite Of Ruin' ? 'Rite of Ruin' : canonItem(n));
 /** T515: the name the builds and the win tables use for a bought item (they hold Diadem of Songs, never its shop name). */
 const tableName = (n: string): string => (n === 'Whispering Circlet' ? 'Diadem of Songs' : canonItem(n));
