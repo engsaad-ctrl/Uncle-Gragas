@@ -145,6 +145,20 @@ export function createPickDesk(deps: PickDeskDeps) {
       l.version++;
       return snapshot(l);
     },
+    /** T537 (owner 2026-12-18: the app opened in the middle of a match showed none of the cards he took): the cards the offer log holds for
+     *  this match come back as marks, in its order, with no level (so the log never counts as complete). Only into a log with nothing in it. */
+    async restore(at: PickIdentity, ids: number[]): Promise<boolean> {
+      if (!same(now(), at)) return false;
+      const known: number[] = [];
+      for (const id of [...new Set(ids)].filter(isId).slice(0, MAX_HELD)) if (await deps.knownAugment(id)) known.push(id);
+      if (!known.length || !same(now(), at)) return false;
+      const l = open(at, undefined);
+      if (l.events.length || l.pending.length) return false;
+      for (const id of known) l.events.push({ seq: l.nextSeq++, id, kind: 'pick' });
+      l.startedBeforeOffers = false;
+      l.version++;
+      return true;
+    },
     declare(expectedGame: unknown, championId: unknown): PickSnapshot {
       const l = current(check(expectedGame, championId));
       if (!l) throw unavailable('no pick log');

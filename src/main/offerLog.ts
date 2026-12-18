@@ -51,6 +51,19 @@ const ids = (v: unknown, max: number): number[] | undefined => {
   return new Set(v).size === v.length ? [...v] : undefined;
 };
 
+/** T537: the cards he held after the last round the log has for this match and champion (that round's held cards, then the one he took). */
+export function heldInLog(text: string, gameId: number, championId: number): number[] {
+  let last: number[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let e: { gameId?: unknown; championId?: unknown; held?: unknown; picked?: unknown };
+    try { e = JSON.parse(line) as typeof e; } catch { continue; }
+    if (e?.gameId !== gameId || e.championId !== championId || !Array.isArray(e.held) || !isId(e.picked)) continue;
+    last = [...new Set([...e.held.filter(isId), e.picked])];
+  }
+  return last;
+}
+
 /** Checks the page's entry against the match main sees; throws offer-rejected with the reason, never writes a partial line. */
 export function parseOffer(raw: unknown, deps: Pick<OfferLogDeps, 'gameId' | 'champion' | 'active' | 'epoch'>, at: Date): OfferEntry {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;

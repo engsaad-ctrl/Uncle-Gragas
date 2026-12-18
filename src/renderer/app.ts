@@ -439,8 +439,10 @@ function showAccount(connected: boolean) {
 async function onLcu(state: LcuState) {
   setLcu(state);
   showAccount(state.phase !== 'Disconnected');
-  // A new champ select starts fresh: the same champion next game must open and apply again.
-  if (state.phase !== 'ChampSelect') lastAutoKey = lastApplyKey = '';
+  // A new champ select starts fresh: the same champion next game must open and apply again. Not during the game itself: the page opened
+  // in champ select stays his, and one opened in the middle of a match (the app started late) opens once.
+  const inGame = state.phase === 'GameStart' || state.phase === 'InProgress' || state.phase === 'Reconnect';
+  if (state.phase !== 'ChampSelect') { lastApplyKey = ''; if (!inGame) lastAutoKey = ''; }
   // Entering champ select with nothing hovered yet: show the champions page, where the pick suggestions are.
   const entering = state.phase === 'ChampSelect' && lastPhase !== 'ChampSelect';
   lastPhase = state.phase;
@@ -477,7 +479,7 @@ async function onLcu(state: LcuState) {
   }
 
   // Open the page once per (champion, mode, lane) so the user can still browse elsewhere.
-  if (state.phase !== 'ChampSelect' || !state.championId || !autoOpen) return;
+  if ((state.phase !== 'ChampSelect' && !inGame) || !state.championId || !autoOpen) return;
   const key = `${state.championId}/${state.mode}/${state.position}`;
   if (key === lastAutoKey) return;
   lastAutoKey = key;

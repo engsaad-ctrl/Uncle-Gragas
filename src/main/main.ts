@@ -17,7 +17,7 @@ import { enemiesInGame, type LcuState } from '../lcu/state.js';
 import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
-import { createOfferLog, type OfferEntry } from './offerLog.js';
+import { createOfferLog, heldInLog, type OfferEntry } from './offerLog.js';
 import { markableInMayhem } from '../texts/augments.js';
 import type { Position } from '../stats/opgg.js';
 import { errorLog } from './errorLog.js';
@@ -127,6 +127,11 @@ async function followGame() {
 let myPuuid: string | null = null;
 let puuidAsk: Promise<void> | undefined;
 const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
+/** What the main window is told (owner 2026-12-18 «اجعله مربوط باللعبة»): in a running game the client's state names no champion, so the
+ *  window opened in the middle of a match showed none. His champion (seen picked, or read from the game's teams) is added. */
+const stateForWindow = (state: LcuState): LcuState =>
+  IN_GAME.has(state.phase) && !state.championId && lastPick ? { ...state, championId: lastPick.championId, mode: state.mode ?? lastPick.mode, position: state.position ?? lastPick.position } : state;
+const tellWindow = () => mainWindow?.webContents.send('lcu:state', stateForWindow(watcher.state));
 /** In a game with no champ-select pick seen (the app or the client restarted mid-game), or a pick from an earlier game: take his
  *  champion from the game's own teams. Returns true when the remembered pick changed. */
 function adoptGameChampion(state: LcuState): boolean {
@@ -144,7 +149,7 @@ function adoptGameChampion(state: LcuState): boolean {
         if (typeof p !== 'string' || !p) return;
         myPuuid = p;
         // The watcher calls back only on a change: apply the champion now, as a state change would.
-        if (adoptGameChampion(watcher.state)) { if (watcher.state.phase === 'InProgress' && overlayOn && lastPick?.mode === 'mayhem') cards.warm(); followIdentity(); }
+        if (adoptGameChampion(watcher.state)) { if (watcher.state.phase === 'InProgress' && overlayOn && lastPick?.mode === 'mayhem') cards.warm(); followIdentity(); tellWindow(); }
       })
       .catch(() => undefined)
       .finally(() => { puuidAsk = undefined; });
@@ -163,6 +168,7 @@ function retryGameChampion() {
   if (adoptGameChampion(state)) {
     if (state.phase === 'InProgress' && overlayOn && lastPick?.mode === 'mayhem') cards.warm();
     followIdentity();
+    tellWindow();
     return;
   }
   if (myChampionInGame(watcher.session, myPuuid) !== null || Date.now() - inGameSince < 30_000 || identityNoted === matchEpoch.value) return;
@@ -238,11 +244,11 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
     void followGame();
   }
   else if (state.phase !== 'InProgress') overlay.setGame(null);
-  mainWindow?.webContents.send('lcu:state', state);
+  mainWindow?.webContents.send('lcu:state', stateForWindow(state));
   // The open F7 page follows a new champion, mode or match without a reload (T037); level and items keep their own 10 s read.
   followIdentity();
 });
-handle('lcu:state', () => watcher.state);
+handle('lcu:state', () => stateForWindow(watcher.state));
 // Owner 2026-12-05 «بعد كل قيم تقييم للاداءي الشخصي يطلع بواجهة البرنامج كم من 100» (preview «اعتمد»): after a Mayhem match, his
 // number from the client's own match history (src/app/performance.ts), shown on the app's main page. Kept in memory only.
 let lastPerf: LastPerformance | null = null;
@@ -603,7 +609,18 @@ handle('picks:mark', (_e, game: unknown, championId: unknown, id: unknown, on: u
   return marked;
 }));
 handle('picks:declare', (_e, game: unknown, championId: unknown) => reply(async () => picks.declare(game, championId)));
-handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => reply(async () => (wait === true ? picks.whenRecorded(game, championId) : picks.get(game, championId))));
+// T537: opened in the middle of a match, the pick log is empty: the cards of this match's rounds in offer-log.jsonl come back, once per match.
+let restoredFor = '';
+const restorePicks = async () => {
+  const game = matchEpoch.value, championId = lastPick?.championId, gameId = matchEpoch.gameId ?? sessionGameId();
+  if (!activeMayhem() || championId === undefined || !gameId) return;
+  const key = `${game}/${championId}/${gameId}`;
+  if (restoredFor === key) return;
+  restoredFor = key;
+  const ids = heldInLog(await readFile(offerLogFile, 'utf8').catch(() => ''), gameId, championId);
+  if (ids.length && await picks.restore({ game, championId }, ids)) mainWindow?.webContents.send('cards:held');
+};
+handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => reply(async () => (await restorePicks().catch(() => undefined), wait === true ? picks.whenRecorded(game, championId) : picks.get(game, championId))));
 // T308: the offer he typed into F7 and the card he took, one line per round in offer-log.jsonl beside the collected games (no names).
 // The game id: the epoch's, or read from the session now (the epoch only sees polls that changed the state, Codex review).
 const sessionGameId = () => { const id = (watcher.session as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId; return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined; };
