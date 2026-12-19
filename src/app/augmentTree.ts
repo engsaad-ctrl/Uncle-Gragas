@@ -11,7 +11,7 @@ import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
 import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { altBuild, altFit, altTeam } from './altTree.js';
+import { altBuild, altFit, altTeam, type AltTeams } from './altTree.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
@@ -199,6 +199,9 @@ export const AUG_WEIGHTS = { strength: 13, link: 6 };
  *  build (buildLine) come whole from src/app/altTree.ts, and nothing made from games is added. Off by default. */
 let altTree = false;
 export const setAltTree = (on: boolean): void => { altTree = on; };
+/** The two teams of the current match, for the alternate build (rule 8: the enemy changes defence and penetration only). */
+let altFoes: AltTeams | undefined;
+export const setAltFoes = (teams: AltTeams | undefined): void => { altFoes = teams; };
 export const altTreeOn = (): boolean => altTree;
 let altChampByTree: Map<CompactTree, number> | undefined;
 /** The champion a tree belongs to (the alternate tree reads the champion's kit, not the tree's rows). */
@@ -221,7 +224,7 @@ function altOffer(tree: CompactTree, offered: number[], held: number[], enemy?: 
 }
 /** The alternate tree's items as a line. */
 function altLineView(tree: CompactTree, held: number[]): LineView | undefined {
-  const b = altBuild(championOf(tree), held);
+  const b = altBuild(championOf(tree), held, altFoes);
   if (!b) return undefined;
   const name = (b.tank ? 'بلد تانك' : b.side === 'AP' ? 'بلد سحر' : 'بلد هجوم') + (held.length ? ' مع تعزيزاتك' : '');
   return { name, why: b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.', items: b.items };

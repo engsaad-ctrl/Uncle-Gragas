@@ -3,7 +3,7 @@
 // «اخترتها» marks the card in the match's pick log and saves the round (offered, held, taken, each read) for later study.
 import { CHAMPION_KITS } from '../ai/championKits.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
-import { enemyCounts, type EnemyCounts } from '../app/augmentTree.js';
+import { enemyCounts, setAltFoes, type EnemyCounts } from '../app/augmentTree.js';
 import { cardRows } from '../app/cardRows.js';
 import type { CardRound } from '../app/cardRound.js';
 import { el, icon, isError, toast } from './dom.js';
@@ -72,6 +72,7 @@ export async function cardsView(root: HTMLElement, alive: () => boolean) {
   const foes: EnemyCounts | undefined = teams && !isError(teams)
     ? { ...enemyCounts(CHAMPION_KITS, teams.enemy.map((p) => p.championId)), allies: enemyCounts(CHAMPION_KITS, teams.mine.map((p) => p.championId).filter((c) => c !== championId)) }
     : undefined;
+  setAltFoes(foes);   // the alternate build moves its defence to the enemy's damage type
   // A card of this round already taken (in F7): the offer is over; its cards are not shown, and a hand-added card starts the next round.
   const offer = round && !round.ids.some((id) => held.includes(id)) ? round : null;
   const ids = offer?.ids ?? [];

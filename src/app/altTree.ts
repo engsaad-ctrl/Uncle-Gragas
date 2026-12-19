@@ -3,7 +3,7 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -140,7 +140,8 @@ export function altFit(champion: number | undefined, id: number, held: readonly 
 
 /** One card leans a little, two cards turn the build (T546: with ONE odd card the best players kept their own build). */
 const lean = (n: number): number => n >= 2 ? 1 : 0.25 * n;
-export function altBuild(champion: number | undefined, held: readonly number[] = []): AltBuild | undefined {
+export function altBuild(champion: number | undefined, held: readonly number[] = [], teams?: AltTeams): AltBuild | undefined {
+  held = held.filter((h) => !altFitCore(champion, h, []).dead);   // a card that cannot work on this champion does not steer his items
   const ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
   if (!ch) return undefined;
   const H = heldCards(held).map((h) => h.c), D: Record<string, number> = {}, src: Record<string, Set<string>> = {}, has = new Set(ch.has.filter((x) => !(ch.ro?.includes(x) && heldCards(held).some((h) => h.c.e.includes('ult'))))), R = new Set(ch.roles), magic = ch.magic;
@@ -212,6 +213,12 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   type Pick = { n: string; s: number; used: boolean; card: boolean; quest?: boolean; merge?: boolean };
   // a locked ultimate gives ultimate haste and ultimate-damage items nothing to work on
   const ultLocked = H.some((c) => c.e.includes('ult')); if (ultLocked) D.ult_haste = 0;
+  // rule 8: the enemy changes defence only, never how much: the defence the build wants moves to their damage type
+  if (teams && teams.magic !== undefined) {
+    const ar = D.armor || 0, mr = D.mr || 0;
+    if (teams.magic >= 3 && ar > 0) { add('mr', ar * 0.5, 'enemy magic damage'); D.armor = ar * 0.5; }
+    else if (teams.magic <= 1 && mr > 0) { add('armor', mr * 0.5, 'enemy physical damage'); D.mr = mr * 0.5; }
+  }
   const score = (n: string): Pick => {
     const t = ALT_ITEMS[n];
     let sc = 0, used = false, card = !H.length;
@@ -234,6 +241,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
       if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
     }
+    if (teams && teams.tanks >= 3 && sc > 0) { if (ALT_PEN_PCT.includes(n)) sc += 1.5; else if (ALT_PEN_FLAT.includes(n)) sc -= 1.5; }   // enemy tanks: percent penetration over flat
     return { n, s: sc, used, card };
   };
   const mergeItems = new Set(H.filter((c) => ALT_FREED[c.n]).flatMap((c) => ALT_QUEST[c.n] ?? []));

@@ -173,5 +173,12 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altFit(champ('Vayne'), idOf('Terror'), [], 'W').dead).toBe(true);   // her W is never cast
     expect(altFit(champ('Malphite'), idOf('Dashing'), [idOf('Back To Basics')]).dead).toBe(true);   // only his ultimate dashes
     expect(altFit(champ('Malphite'), idOf('Dashing'), []).dead).toBe(false);
+    // rule 8: the enemy moves the defence to their damage type and changes nothing else
+    const magic = altBuild(champ('Malphite'), [], { tanks: 1, cc: 2, magic: 5 })!.items, plain = altBuild(champ('Malphite'))!.items;
+    expect(plain).toContain('Thornmail'); expect(magic).not.toContain('Thornmail'); expect(magic).toContain("Mercury's Treads");
+    expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items).toEqual(altBuild(champ('Garen'))!.items);
+    // against tanks percent penetration replaces flat
+    expect(altBuild(champ('Jinx'))!.items).not.toContain("Lord Dominik's Regards");
+    expect(altBuild(champ('Jinx'), [], { tanks: 4, cc: 2, magic: 2 })!.items).toContain("Lord Dominik's Regards");
   });
 });

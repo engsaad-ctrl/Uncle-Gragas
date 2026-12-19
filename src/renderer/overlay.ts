@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
-import { abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
+import { setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -1541,9 +1541,9 @@ async function load() {
   // Restored marks no longer open the AI build on their own (T036): the engine is the page; AI is asked from its button only.
   void refreshCardMath();
   void refreshFit();
-  foes = undefined; // a new champion or match: the old enemy team no longer applies
+  foes = undefined; setAltFoes(undefined); // a new champion or match: the old enemy team no longer applies
   if (reply.mode === 'mayhem') {
-    void window.lolh.gameTeams().then((t) => { if (id !== loadId) return; foes = !isError(t) && t ? { ...enemyCounts(CHAMPION_KITS, t.enemy.map((p) => p.championId)), allies: enemyCounts(CHAMPION_KITS, t.mine.map((p) => p.championId).filter((c) => c !== reply.champion?.id)) } : undefined; render(); redrawBuild(); }, () => undefined);
+    void window.lolh.gameTeams().then((t) => { if (id !== loadId) return; foes = !isError(t) && t ? { ...enemyCounts(CHAMPION_KITS, t.enemy.map((p) => p.championId)), allies: enemyCounts(CHAMPION_KITS, t.mine.map((p) => p.championId).filter((c) => c !== reply.champion?.id)) } : undefined; setAltFoes(foes); render(); redrawBuild(); }, () => undefined);
     const [r, o] = await Promise.all([window.lolh.augmentEffects(), reply.champion ? window.lolh.openAugments(reply.champion.id) : []]);
     if (id !== loadId) return;
     if (!isError(r)) effects = new Map(r.map((x) => [x.id, x]));
