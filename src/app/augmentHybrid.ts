@@ -3,7 +3,7 @@
 // (zTree + zTable) / 2 with frozen per-pick constants. The tree still makes the builds, lines, items and reasons; only the offer order,
 // its numbers and one part line «تعديل من نتائج مبارياتنا» change.
 import { HYBRID_DATA as HD } from "../ai/augmentHybridData.js";
-import { FIT_T, WIN_BETA, type TreeFit } from "./augmentTree.js";
+import { altTreeOn, FIT_T, WIN_BETA, type TreeFit } from "./augmentTree.js";
 
 const fine = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 /** The shipped data is whole: 4 picks of finite constants with positive spreads, 101 rising quantiles and 4 win slopes. Else the tree alone. */
@@ -48,6 +48,7 @@ const HARD = new Set(["بطلك بلا مانا", "شرطها لا تحققه م
 /** The offer as fitOffer gave it, re-ordered by the hybrid score. fit becomes the hybrid on the tree fit scale (mean + sd x score), so the
  *  win bar (with hybridBeta), best mark and bar follow it; the change shows as its own part. Switched off or bad data: unchanged. */
 export function hybridOffer(champion: number | undefined, fits: readonly TreeFit[], held: readonly number[]): TreeFit[] {
+  if (altTreeOn()) return [...fits]; // T545: the alternate tree adds nothing made from games
   if (!active() || champion === undefined || !fits.length) return [...fits];
   const n = HD.norm[Math.min(3, heldIds(held).length)];
   const rows = fits.map((f) => {

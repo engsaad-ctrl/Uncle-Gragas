@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, fitOffer, fitRaw, popularOther, routeAlt, setAltTree } from '../../src/app/augmentTree.js';
+import { altBuild, altFit, altTeam, ALT_TEAM_STEP } from '../../src/app/altTree.js';
+import { ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_ITEM_DEEP, ALT_ITEMS } from '../../src/ai/altTreeData.js';
+import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
+import { ALT_LINKS } from '../../src/ai/altLinkData.js';
+
+const idOf = (name: string) => Number(Object.keys(ALT_CARD_AT).find((i) => ALT_CARDS[ALT_CARD_AT[i]].n === name));
+const champ = (name: string) => Number(Object.keys(ALT_CHAMPS).find((i) => ALT_CHAMPS[i].n === name));
+describe('the alternate tree chosen in the settings (T545)', () => {
+  afterEach(() => setAltTree(false));
+  it('is off unless chosen, and the main tree is untouched by it', () => {
+    expect(altTreeOn()).toBe(false);
+    const before = augmentPart(3004, [1026]);
+    setAltTree(true);
+    setAltTree(false);
+    expect(augmentPart(3004, [1026])).toEqual(before);
+  });
+  it('takes its links from its own table when chosen', () => {
+    setAltTree(true);
+    for (const [id, list] of Object.entries(ALT_LINKS).slice(0, 40)) for (const [ids, v] of list) expect(augmentPart(Number(id), [ids[0]]).link).toBeCloseTo(AUG_WEIGHTS.link * v, 6);
+  });
+  it('every link goes both ways with the same points and stays within 6', () => {
+    for (const [id, list] of Object.entries(ALT_LINKS)) for (const [ids, v] of list) {
+      expect(Math.abs(v)).toBeLessThanOrEqual(6);
+      for (const p of ids) expect((ALT_LINKS[String(p)] ?? []).some(([back, w]) => back.includes(Number(id)) && w === v)).toBe(true);
+    }
+  });
+  it('changes what a card shows after a held card, and only when chosen', () => {
+    const [champion, tree] = Object.entries(AUGMENT_TREES)[0];
+    expect(champion).toBeTruthy();
+    const pair = Object.entries(ALT_LINKS).flatMap(([id, list]) => list.filter(([, v]) => v <= -4).map(([ids]) => [Number(id), ids[0]] as const))[0];
+    const main = fitRaw(tree, pair[0], [pair[1]]);
+    setAltTree(true);
+    expect(fitRaw(tree, pair[0], [pair[1]])).toBeLessThan(fitRaw(tree, pair[0], []));
+    setAltTree(false);
+    expect(fitRaw(tree, pair[0], [pair[1]])).toBe(main);
+  });
+  it('gives the whole number and the items when chosen: the champion, the held cards, nothing from games', () => {
+    const tk = champ('Tahm Kench'), tree = AUGMENT_TREES[String(tk)], held = [idOf('Ethereal Weapon'), idOf('Mystic Punch')];
+    const mainLine = buildLine(tree, held).items;
+    setAltTree(true);
+    const row = fitOffer(tree, [idOf('Dual Wield')], held)[0];
+    expect(Math.max(0, Math.min(100, Math.round(row.fit)))).toBe(altFit(tk, idOf('Dual Wield'), held).fit);
+    expect(row.parts.reduce((s, p) => s + p.n, 0)).toBe(row.fit);
+    expect(buildLine(tree, held).items).toEqual(altBuild(tk, held)!.items);
+    expect(buildLine(tree, held).items.slice(0, 3)).toContain('Dusk and Dawn'); // the owner's ruling for this pair
+    expect(routeAlt(tree, held)).toBeUndefined();
+    expect(popularOther(tree, held, buildLine(tree, held))).toBeUndefined();
+    expect(altLine(tree, held)).toBeUndefined();
+    setAltTree(false);
+    expect(buildLine(tree, held).items).toEqual(mainLine);
+  });
+  it('a card whose condition nothing supplies is dead, and a held card can supply it', () => {
+    expect(altFit(champ('Garen'), idOf('Blue Barrier'), []).dead).toBe(true); // no mana
+    expect(altFit(champ('Ryze'), idOf('Blue Barrier'), []).dead).toBe(false);
+    expect(altFit(champ('Ryze'), idOf('Blue Barrier'), [idOf('Overflow')]).fit).toBeGreaterThan(altFit(champ('Ryze'), idOf('Blue Barrier'), []).fit);
+    expect(altFit(champ('Lux'), idOf('Final Form'), [idOf('Back To Basics')]).dead).toBe(true); // the ultimate is locked
+  });
+  it('every build has boots, known items, one Spellblade, crit within 100% with the cards, and merge pieces first', () => {
+    const cards = Object.keys(ALT_CARD_AT).map(Number);
+    let seed = 11;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (const c of Object.keys(ALT_CHAMPS).map(Number)) for (let k = 0; k < 4; k++) {
+      const held = Array.from({ length: k }, () => cards[Math.floor(rnd() * cards.length)]);
+      const b = altBuild(c, held)!;
+      expect(b.items.length).toBeGreaterThanOrEqual(3);
+      expect(b.items.length).toBeLessThanOrEqual(6 + b.freed);
+      expect(new Set(b.items).size).toBe(b.items.length);
+      for (const i of b.items) expect(ALT_ITEMS[i], i).toBeTruthy();
+      expect(b.items.filter((i) => ALT_ITEMS[i].includes('boots')).length).toBe(1);
+      expect(b.items.filter((i) => ALT_ITEMS[i].includes('spellblade')).length).toBeLessThanOrEqual(1);
+    }
+    const lux = altBuild(champ('Lux'), [idOf("Wooglet's Witchcap")])!;
+    expect(lux.items.slice(0, 2).sort()).toEqual(["Rabadon's Deathcap", "Zhonya's Hourglass"]);
+    expect(lux.items.length).toBe(7);
+    const jinx = altBuild(champ('Jinx'), [idOf("It's Critical"), idOf('Zealot'), idOf('Double Tap')])!;
+    expect(jinx.items.filter((i) => ALT_ITEMS[i].includes('crit')).length).toBe(0); // the cards already give 100%
+  });
+  it('reads the two teams: the enemy and his own side move a card, and only with a reason', () => {
+    const sum = (id: number, teams: Parameters<typeof altTeam>[1]) => altTeam(id, teams).reduce((s, r) => s + r.n, 0);
+    expect(altTeam(idOf('Firebrand'), undefined)).toEqual([]);
+    expect(sum(idOf('Firebrand'), { tanks: 3, cc: 0 })).toBe(ALT_TEAM_STEP); // a burn against tanks
+    expect(sum(idOf('Firebrand'), { tanks: 0, cc: 0 })).toBe(0);
+    expect(sum(idOf('Fortified'), { tanks: 0, cc: 0, magic: 4 })).toBeLessThan(0); // armor against magic damage
+    expect(sum(idOf('Fortified'), { tanks: 0, cc: 0, magic: 0 })).toBeGreaterThan(0);
+    expect(sum(idOf('Mystic Guard'), { tanks: 0, cc: 0, magic: 4 })).toBeGreaterThan(0);
+    expect(sum(idOf('Goliath'), { tanks: 0, cc: 0, magic: 2, allies: { tanks: 0, cc: 0 } })).toBe(ALT_TEAM_STEP); // no frontline on his team
+    expect(sum(idOf('Goliath'), { tanks: 0, cc: 0, magic: 2, allies: { tanks: 2, cc: 0 } })).toBe(0);
+    const tk = champ('Tahm Kench'), tree = AUGMENT_TREES[String(tk)];
+    setAltTree(true);
+    const calm = fitOffer(tree, [idOf('Goliath')], [])[0].fit, need = fitOffer(tree, [idOf('Goliath')], [], { tanks: 0, cc: 0, magic: 2, allies: { tanks: 0, cc: 0 } })[0];
+    expect(need.fit).toBe(calm + ALT_TEAM_STEP);
+    expect(need.parts.reduce((s, p) => s + p.n, 0)).toBe(need.fit);
+  });
+  it('a card on one chosen ability asks that ability itself: no projectile, no Spell Split', () => {
+    const lux = champ('Lux'), garen = champ('Garen'), split = idOf('Spell Split');
+    expect(altFit(garen, split).dead).toBe(true);
+    expect(altFit(lux, split).dead).toBe(false);
+    expect(altFit(champ('Anivia'), idOf("Terrain'd"), [], 'Q').dead).toBe(true); // her wall is W
+    expect(altFit(champ('Anivia'), idOf("Terrain'd"), [], 'W').dead).toBe(false);
+    expect(altFit(champ('Zed'), idOf('Bolstered')).dead).toBe(true);
+    setAltTree(true);
+    const tree = AUGMENT_TREES[String(champ('Anivia'))], t = idOf("Terrain'd");
+    expect(fitOffer(tree, [t], [], undefined, { champion: champ('Anivia'), keys: { [t]: 'Q' } })[0].fit).toBeLessThan(fitOffer(tree, [t], [], undefined, { champion: champ('Anivia'), keys: { [t]: 'W' } })[0].fit);
+  });
+  it('items follow the kit and their own text: no support item on a mage, crit never passes 100 points, one of a kind', () => {
+    const lux = altBuild(champ('Lux'))!.items;
+    for (const i of ['Dawncore', 'Staff of Flowing Water', 'Moonstone Renewer']) expect(lux).not.toContain(i);
+    expect(lux).toContain("Rabadon's Deathcap");
+    for (const c of Object.keys(ALT_CHAMPS).map(Number)) {
+      const b = altBuild(c)!.items;
+      expect(b.reduce((s, i) => s + (ALT_CRITPCT[i] ?? 0), 0)).toBeLessThanOrEqual(100);
+      const g = b.map((i) => ALT_ITEM_DEEP[i]?.g).filter(Boolean);
+      expect(new Set(g).size).toBe(g.length);
+      if (ALT_CHAMPS[String(c)].has.includes('melee')) for (const i of b) expect(ALT_ITEM_DEEP[i]?.nd ?? []).not.toContain('ranged');
+    }
+  });
+  it('the cards turn the build: two damage cards take a support out of support items', () => {
+    const nami = champ('Nami'), sup = ['Dawncore', 'Staff of Flowing Water', 'Moonstone Renewer', 'Redemption'];
+    expect(altBuild(nami)!.items.filter((i) => sup.includes(i)).length).toBeGreaterThanOrEqual(3);
+    const dmg = altBuild(nami, [idOf('Witchful Thinking'), idOf('Phenomenal Evil')])!.items;   // two plain AP cards (review 6: haste and true-damage cards are no AP vote)
+    for (const i of sup) expect(dmg).not.toContain(i);
+    expect(dmg).toContain("Rabadon's Deathcap");
+    // a support card held keeps the support build
+    expect(altBuild(nami, [idOf('Group Hug'), idOf('Magic Missile')])!.items.filter((i) => sup.includes(i)).length).toBeGreaterThanOrEqual(3);
+  });
+  it('full freedom: the cards turn any champion to tank or to the other damage side', () => {
+    const tank = altBuild(champ('Nami'), [idOf('Goliath'), idOf('Tank Engine')])!;
+    expect(tank.tank).toBe(true);
+    for (const i of ['Dawncore', 'Staff of Flowing Water', 'Moonstone Renewer']) expect(tank.items).not.toContain(i);
+    const garen = altBuild(champ('Garen'), [idOf('Phenomenal Evil'), idOf('Eureka')])!;
+    expect(garen.side).toBe('AP');
+    expect(garen.items).toContain("Rabadon's Deathcap");
+    expect(altBuild(champ('Garen'))!.side).toBe('AD');
+  });
+  it('move-speed cards are a direction too: a fast Nami buys move speed, not support items', () => {
+    const fast = altBuild(champ('Nami'), [idOf('Leg Day'), idOf('Kill Secured')])!.items;
+    expect(fast).toContain('Boots of Swiftness');
+    for (const i of ['Dawncore', 'Staff of Flowing Water', 'Moonstone Renewer']) expect(fast).not.toContain(i);
+  });
+  it('ultimate cards ask for the items that bring the ultimate back sooner', () => {
+    const t = altBuild(champ('Tristana'), [idOf('Ultimate Revolution'), idOf('Ultimate Recursion')])!.items;
+    expect(t).toContain('Experimental Hexplate');
+    expect(t).toContain('Axiom Arc');
+    expect(altBuild(champ('Tristana'))!.items).not.toContain('Axiom Arc');
+  });
+  it('reads the game numbers: AP cards need AP ratios, doubled crit needs half the crit items', () => {
+    expect(altFit(champ('Garen'), idOf('Phenomenal Evil'), []).fit).toBeLessThan(altFit(champ('Lux'), idOf('Phenomenal Evil'), []).fit);
+    const crit = (n: string) => altBuild(champ(n))!.items.filter((i) => ["Yun Tal Wildarrows", 'The Collector', 'Infinity Edge', 'Navori Flickerblade', 'Phantom Dancer', "Lord Dominik's Regards", 'Rapid Firecannon'].includes(i)).length;
+    expect(crit('Yasuo')).toBeLessThanOrEqual(2);
+  });
+  it('ultimate cards are worth what the ultimate is worth', () => {
+    expect(altFit(champ('Tristana'), idOf('Ultimate Revolution'), []).fit).toBeGreaterThan(altFit(champ('Jayce'), idOf('Ultimate Revolution'), []).fit);
+  });
+  it('flexible builds: the direction of two held cards lowers the cards that go against it, and partners still to come count', () => {
+    const tank = [idOf('Goliath'), idOf('Tank Engine')];
+    const pe = altFit(champ('Nami'), idOf('Phenomenal Evil'), tank);
+    expect(pe.fit).toBeLessThan(altFit(champ('Nami'), idOf('Phenomenal Evil'), []).fit);
+    expect(pe.aheadNote).toBe('تعاكس اتجاه بطاقاتك');
+    expect(altFit(champ('Garen'), idOf("It's Critical"), [idOf('Phenomenal Evil'), idOf('Eureka')]).aheadNote).toBe('تعاكس نوع ضرر بطاقاتك');
+    expect(altFit(champ('Nami'), idOf('Lich Brain'), []).ahead).toBeGreaterThan(0);
+  });
+  it('review 6 and the odd-builds study: what the texts and the games showed', () => {
+    const critItems = (b: string[]) => b.filter((i) => (ALT_CRITPCT[i] ?? 0) > 0).length;
+    expect(critItems(altBuild(champ('Yasuo'), [idOf("It's Critical")])!.items)).toBe(0);   // doubled, the card alone is 100
+    expect(altBuild(champ('Nami'), [idOf('Upgrade Sheen')])!.items.some((i) => ALT_ITEMS[i].includes('spellblade'))).toBe(true);
+    expect(altBuild(champ('Soraka'), [idOf('Critical Healing'), idOf('Tank It Or Leave It')])!.items).not.toContain('Infinity Edge');
+    expect(altFit(champ('Soraka'), idOf('Fey Magic'), []).dead).toBe(true);   // only ultimate damage triggers it
+    const dt = idOf('Double Tap');
+    expect(altFit(champ('Nami'), idOf('Critical Rhythm'), [dt, dt]).fit).toBe(altFit(champ('Nami'), idOf('Critical Rhythm'), [dt]).fit);
+    expect(altFit(champ('Thresh'), idOf('Echo Cast'), []).fit).toBeLessThan(altFit(champ('Soraka'), idOf('Group Hug'), []).fit);
+    expect(altFit(champ('Vayne'), idOf('Terror'), [], 'W').dead).toBe(true);   // her W is never cast
+    expect(altFit(champ('Malphite'), idOf('Dashing'), [idOf('Back To Basics')]).dead).toBe(true);   // only his ultimate dashes
+    expect(altFit(champ('Malphite'), idOf('Dashing'), []).dead).toBe(false);
+  });
+});

@@ -10,6 +10,8 @@ import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
 import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
+import { ALT_LINKS } from '../ai/altLinkData.js';
+import { altBuild, altFit, altTeam } from './altTree.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
@@ -191,11 +193,44 @@ export function buildKind(items: string[]): 'ap' | 'ad' | null {
  *  equals the champion tree's. On 19,648 unseen NA 16.23 games: fit-win r 0.0686 -> 0.0736 (gain over tree [0.0077, 0.0098] -> [0.0113,
  *  0.0162]); creator agreement 59.0% -> 52.6% (owner's rule: wins before matching creators). Tables rebuilt on 120,480 games. */
 export const AUG_WEIGHTS = { strength: 13, link: 6 };
+/** T545 (owner 2026-12-19 «حطها خيارين بالاعدادات الشجرة الاساسية والشجرة البديلة»): the settings' choice of tree. The alternate tree takes the
+ *  links between cards from the card texts alone (ALT_LINKS) in place of every link made from games: the three tables below and the champion's
+ *  own pair rows (tree.after). Owner the same day «ابي الشجرة شاملة الشخصية والاغراض»: when chosen, the card numbers (fitOffer) and the item
+ *  build (buildLine) come whole from src/app/altTree.ts, and nothing made from games is added. Off by default. */
+let altTree = false;
+export const setAltTree = (on: boolean): void => { altTree = on; };
+export const altTreeOn = (): boolean => altTree;
+let altChampByTree: Map<CompactTree, number> | undefined;
+/** The champion a tree belongs to (the alternate tree reads the champion's kit, not the tree's rows). */
+const championOf = (tree: CompactTree): number | undefined => (altChampByTree ??= new Map(Object.entries(AUGMENT_TREES).map(([id, t]) => [t, Number(id)]))).get(tree);
+/** The alternate tree's numbers for an offer, in fitOffer's shape. */
+function altOffer(tree: CompactTree, offered: number[], held: number[], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
+  const champion = championOf(tree);
+  const rows = offered.map((id): TreeFit => {
+    const a = altFit(champion, id, held, ability?.keys[id]), team = a.dead ? [] : altTeam(id, enemy);
+    const linkName = a.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
+    const parts: FitPart[] = [{ n: 50, t: 'أساس الشجرة لبطلك' }, { n: a.champion, t: a.dead ? 'شرطها لا تحققه مهارات بطلك' : a.champion < 0 ? 'لا تناسب مهارات بطلك' : 'تناسب مهارات بطلك' }, { n: a.crit, t: 'ضربة حرجة فوق 100% تضيع' }, { n: a.link, t: 'يرتبط بتعزيز عندك' }, { n: a.ahead ?? 0, t: a.aheadNote ?? 'اتجاه بلدك' }, { n: team.reduce((s, r) => s + r.n, 0), t: 'تشكيلة الفريقين' }].filter((x, i) => i === 0 || x.n !== 0);
+    return { id, base: 50, parts, fit: parts.reduce((s, p) => s + p.n, 0), pct: 0, because: [...(a.note ? [a.note + '.'] : []), ...(a.aheadNote ? [a.aheadNote + '.'] : []), ...team.map((r) => r.t + '.'), ...(a.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : [])], lines: [] };
+  });
+  if (!rows.length) return rows;
+  const top = Math.max(...rows.map((r) => r.fit));
+  const e = rows.map((r) => Math.exp((r.fit - top) / FIT_T));
+  const z = e.reduce((s, v) => s + v, 0);
+  rows.forEach((r, i) => { r.pct = Math.round((100 * e[i]) / z); });
+  return rows.sort((x, y) => y.fit - x.fit);
+}
+/** The alternate tree's items as a line. */
+function altLineView(tree: CompactTree, held: number[]): LineView | undefined {
+  const b = altBuild(championOf(tree), held);
+  if (!b) return undefined;
+  const name = (b.tank ? 'بلد تانك' : b.side === 'AP' ? 'بلد سحر' : 'بلد هجوم') + (held.length ? ' مع تعزيزاتك' : '');
+  return { name, why: b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.', items: b.items };
+}
 /** Points the champion-free part gives an offered card, and the held cards it links to. */
 export function augmentPart(id: number, held: number[]): { strength: number; link: number; linked: number[] } {
   const strength = AUG_WEIGHTS.strength * (CARD_STRENGTH[String(id)] ?? 0);
   // one entry per partner card with all its twin ids, so holding two twins of one partner counts it once
-  const linked = [...(AUG_LINKS[String(id)] ?? []), ...(REASONED_LINKS[String(id)] ?? []), ...(TOP_PLAYER_LINKS[String(id)] ?? [])].flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
+  const linked = (altTree ? ALT_LINKS[String(id)] ?? [] : [...(AUG_LINKS[String(id)] ?? []), ...(REASONED_LINKS[String(id)] ?? []), ...(TOP_PLAYER_LINKS[String(id)] ?? [])]).flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
   return { strength, link: AUG_WEIGHTS.link * linked.reduce((s, [, v]) => s + v, 0), linked: linked.map(([h]) => h) };
 }
 
@@ -239,6 +274,7 @@ export const ownPoints = (tree: CompactTree, id: number): number => {
 /** shown: the build the screen shows (after the held cards' items and swaps); Weapon of Destiny reads it (review 2026-12-14: the raw line
  *  named Death's Dance while Olaf's shown build had none). Without it the followed line's items are used. */
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick, shown?: string[]): TreeFit[] {
+  if (altTree) return altOffer(tree, offered, held, enemy, ability);
   // the tree's own line and the direction are found once (buildLine would find the tree's line again)
   const def = held.length ? defaultLine(tree, held) : undefined;
   const hid = held.length ? hiddenIndex(tree, held, def) : -1;
@@ -288,7 +324,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const treeLine = mine.reduce((s, l) => s + LINE_STEP * Math.min(3, heldPerLine.get(l) ?? 0), 0);
     const line = inHidden(id) ? Math.max(treeLine, LINE_STEP * Math.min(3, hiddenHeld)) : treeLine;
     const off = !inHidden(id) && committed && mine.length && !mine.some((l) => heldPerLine.has(l)) ? -OFF_LINE : 0;
-    const rules = tree.after.filter(([h, b]) => b === id && held.includes(h));
+    const rules = altTree ? [] : tree.after.filter(([h, b]) => b === id && held.includes(h));
     const after = AFTER_WEIGHT * rules.reduce((s, r) => s + r[2], 0);
     const heldStyles = new Set(held.flatMap(stylesOf));
     const lost = Math.min(critOf(id), Math.max(0, have + critOf(id) - 100));
@@ -370,7 +406,7 @@ export const abilityFits = (tree: CompactTree, champion: number | undefined, id:
 /** The line whose items the build page shows (owner 2026-11-27: the tree's build first). T349 (owner 2026-12-01 «نعم، طبّقه»): the main
  *  line (strongLine: the strongest when clearly stronger, else the popular one), else the tree's first line. It is also the followed line in
  *  fitOffer (kindNow, T340, T343, T346), so the penalties follow the line actually shown. */
-export const buildLine = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); const line = j >= 0 ? hiddenAt(tree, j) : def; return routeSwitch(tree, held, line) ?? line; };
+export const buildLine = (tree: CompactTree, held: number[]) => { if (altTree) { const alt = altLineView(tree, held); if (alt) return alt; } const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); const line = j >= 0 ? hiddenAt(tree, j) : def; return routeSwitch(tree, held, line) ?? line; };
 /** T459 (owner 2026-12-14 «جميع الشخصيات ... اي بلد ... تبدا من التعزيز الاول مسار البلد ويتبعها الايتمات والتعزيزات الاخرى»): the FIRST
  *  card sets the build route, the next cards add to it. Score of route R = the first card's win points for building R (pooled over
  *  champions, plus this champion's own shrunk deviation) + each later card's points for R (src/ai/routeSwitchData.ts, TRAIN, difference in
@@ -398,6 +434,7 @@ const ROUTE_AR: Record<string, string> = { crit: 'كريت', leth: 'فتك', ap:
 /** T459: a weaker route signal (alt..min points) is shown as the alternative build under the main one, not as the main build.
  *  T462 (Codex T460 P2-7): only while that route still leads the shown line's route with all the held cards. */
 export function routeAlt(tree: CompactTree, held: number[], shown?: LineView): LineView | undefined {
+  if (altTree) return undefined; // T545: the alternate tree shows its own build only
   if (!(ROUTE_SWITCH_STEP.alt < ROUTE_SWITCH_STEP.min) || isSwitched(shown)) return undefined;
   const r = routeSwitch(tree, held, shown, ROUTE_SWITCH_STEP.alt); if (!r) return undefined;
   const champ = champOf(tree), to = routeOfItems(r.items), from = shown ? routeOfItems(shown.items) : undefined;
@@ -597,6 +634,7 @@ export const strongShown = (tree: CompactTree, held: number[]) => hiddenIndex(tr
 /** T420 (Codex re-review P3): the line most players build, shown under the main line only when it differs from it by more than 3
  *  non-boot items (the same rule altLine uses), else undefined. */
 export function popularOther(tree: CompactTree, held: number[], shown: LineView | undefined): LineView | undefined {
+  if (altTree) return undefined; // T545
   const pop = popularLine(tree, held); if (!pop || !shown || pop.name === shown.name) return undefined;
   const core = (items: string[]) => items.filter((n) => !BOOTS.test(n)), mine = new Set(core(shown.items));
   return core(pop.items).filter((n) => mine.has(n)).length <= 3 ? pop : undefined;
@@ -667,6 +705,7 @@ export function heldLine(tree: CompactTree, held: number[], logicW = LINE_LOGIC)
 /** Owner 2026-11-27 «1، بلد بديل»: a second build under the shown one, the best-scored line that really differs from it (shares at most 3 of
  *  its non-boot items). Scores: the data table's Bayes with his cards (the champion's prior alone before any card), else the tree's order. */
 export function altLine(tree: CompactTree, held: number[]): { name: string; why: string; items: string[] } | undefined {
+  if (altTree) return undefined; // T545
   const shown = buildLine(tree, held); if (!shown) return undefined;
   const L = tree.lines.length, rows = ltRows(tree, held);
   const prior = new Array<number>(L).fill(0); for (const r of Object.values(tree.lt ?? {})) if (r.length === L) r.forEach((x, i) => (prior[i] += x));

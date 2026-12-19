@@ -11,6 +11,7 @@ import { applyLines, byId, el, icon, lcuNow, nextPage, getAppMode, getFlashKey, 
 import { itemsView } from './itemsView.js';
 import { profileView } from './profileView.js';
 import { tierListView } from './tierListView.js';
+import { chooseTree, treeChoice } from './fit.js';
 
 const PAGE_MODES = ['ranked', 'flex', 'aram', 'mayhem', 'arena', 'urf', 'nexus'];
 const POSITIONS = ['top', 'jungle', 'mid', 'adc', 'support'];
@@ -357,6 +358,11 @@ settings.append(
     overlayNote,
     modeNote,
     borderlessButton,
+  ),
+  section(
+    'النسب والأغراض',
+    pills('النسب والأغراض', [['main', 'الأساسية'], ['alt', 'البديلة']], treeChoice(), (v) => chooseTree(v === 'alt' ? 'alt' : 'main')),
+    el('p', 'hint', 'البديلة تحسب النسب والأغراض من نصوص البطاقات. تجريبية.'),
   ),
   section(
     'ترتيب تجريبي للبطاقات',

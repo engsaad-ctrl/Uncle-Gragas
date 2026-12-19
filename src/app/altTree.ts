@@ -1,0 +1,300 @@
+// T545 (owner 2026-12-19 «ابي الشجرة شاملة الشخصية والاغراض»): the alternate tree, whole. A card's number comes from what its text needs and
+// what the champion's kit and the held cards supply; the items come from what the held cards and the champion use. Nothing here is made from
+// games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
+// tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
+import { ALT_LINKS } from '../ai/altLinkData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+
+const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
+/** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
+const heldCards = (held: readonly number[]): { id: number; c: AltCard }[] => {
+  const out: { id: number; c: AltCard }[] = [];
+  for (const id of held) { const c = cardOf(id); if (c && !out.some((h) => h.c === c)) out.push({ id, c }); }
+  return out;
+};
+const ITEM_CAN = new Set(ALT_ITEM_CAN), ALWAYS = ['chosen', 'ult', 'flash', 'snowball'];
+export const altLinkPoints = (id: number, heldId: number): number => (ALT_LINKS[String(id)] ?? []).find(([ids]) => ids.includes(heldId))?.[1] ?? 0;
+
+export interface AltFit { fit: number; dead: boolean; /** 50, then what the champion moves, the crit cap, the held cards. */ champion: number; crit: number; link: number; linked: number[]; note?: string; /** what the direction of the held cards, chains and partners still to come add */ ahead?: number; aheadNote?: string }
+/** The card's number on this champion with these cards held: 50 neutral; 8 when what it cannot work without is missing. */
+function altFitCore(champion: number | undefined, id: number, held: readonly number[] = [], key?: 'Q' | 'W' | 'E'): AltFit {
+  held = [...new Map(held.map((h) => [ALT_CARD_AT[String(h)] ?? h, h])).values()];   // one card held twice counts once
+  const c = cardOf(id), ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
+  if (!c) return { fit: 50, dead: false, champion: 0, crit: 0, link: 0, linked: [] };
+  const H = heldCards(held.filter((h) => h !== id)).filter((h) => h.c !== c), has = new Set(ch?.has ?? []);
+  if (ch?.ro && H.some((h) => h.c.e.includes('ult'))) for (const x of ch.ro) has.delete(x);   // a locked ultimate supplies nothing
+  const dead = (note: string): AltFit => ({ fit: 8, dead: true, champion: -42, crit: 0, link: 0, linked: [], note });
+  const supplied = (x: string) => has.has(x) || (!c.co && H.some((h) => h.c.d.includes(x)));
+  if (H.some((h) => h.c.e.includes('ult')) && [...c.h, ...c.s].flat().includes('ult')) return dead('الألتي مقفل ببطاقة عندك');
+  let v = 50, note: string | undefined;
+  // the chosen ability: the card sits on ONE of Q, W, E, and that ability itself must do what the card needs
+  const sw = ALT_SLOTW[c.n];
+  if (sw && ch) {
+    const sc = (k: 'Q' | 'W' | 'E'): number | null => {
+      const T = k === 'Q' ? ch.q : k === 'W' ? ch.w : ch.e;
+      if (T.includes('no_cast') && ALT_NEEDS_CAST.includes(c.n)) return null;   // fires on a cast or brings a cooldown back: an ability never cast cannot carry it
+      const t1 = (x: string) => x === 'lasting' ? ALT_LASTING.some((y) => T.includes(y)) : x === 'window' ? ALT_WINDOW.some((y) => T.includes(y)) && !T.includes('channel') : T.includes(x);
+      const tt = (x: string) => x.split('&').every(t1);
+      if (sw.must.length && !sw.must.some(tt)) return sw.must[0] === 'lasting' || sw.must[0] === 'window' ? -15 : null;
+      return 4 * Math.min(3, sw.like.filter(tt).length) - 6 * sw.avoid.filter(tt).length - (T.includes('no_cast') ? 10 : 0);
+    };
+    const got = (key ? [key] : (['Q', 'W', 'E'] as const)).map(sc).filter((x): x is number => x !== null);
+    if (!got.length) return dead(key ? 'القدرة المعروضة لا تفعل ما تحتاجه البطاقة' : 'لا توجد عندك قدرة تفعل ما تحتاجه البطاقة');
+    v += Math.max(...got);
+    // a card that powers ONE ability is worth that ability's damage: a tank's or a support's abilities hold and protect more than they hurt
+    // not a card that powers a heal or a shield: that is what a support's ability does
+    if (ch.roles.some((r) => r === 'tank' || r === 'support') && !sw.must.some((x) => /heal|shield/.test(x)) && !c.r.includes('enchanter')) v -= 6;
+  }
+  const SC: Record<string, string> = { hp: 'hp', as: 'as', crit: 'crit', haste: 'haste', ms: 'ms', armor: 'armor', mr: 'mr', mana: 'mana', hsp: 'heal_power' };
+  let grow = 0;
+  for (const g of new Set(c.g)) if (ch && SC[g] && ch.sc.includes(SC[g]) && grow < 2) { grow++; v += 5; }
+  // the ability numbers (game files): an AP card on a kit whose abilities have no AP ratio is weak, and strong where they have a lot
+  if (ch?.kap !== undefined) { const g = new Set(c.g); if (g.has('ap') && !g.has('ad')) { if (ch.kap >= 1.5) v += 3; else if (ch.kap < 0.3) v -= 4; } if (g.has('ad') && !g.has('ap') && (ch.kad ?? 0) < 0.3 && ch.atk <= 1) v -= 4; }
+  // ultimate cards are worth what the ultimate is worth
+  if (ch?.us !== undefined && ([...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste'))) v += Math.max(-9, Math.min(9, 3 * (ch.us - 2)));
+  const missing = c.h.filter((alt) => !alt.some(supplied));
+  if (missing.length && missing.every((alt) => alt.includes('item_quest'))) note = 'تحتاج غرضها، يُشترى أولاً'; else if (missing.length && missing.every((alt) => alt.some((x) => ITEM_CAN.has(x)))) { v = 40; note = 'تحتاج غرضاً يشغّلها'; } else if (missing.length) return dead('شرطها لا يتحقق عندك');
+  for (const alt of c.h) if (alt.some((x) => has.has(x)) && !alt.every((x) => ALWAYS.includes(x))) { const m = alt.find((x) => has.has(x)); v += m === 'cc' ? Math.min(18, 6 * (ch?.cc ?? 0)) : 12; }
+  let s = 0;
+  for (const alt of c.s) { const m = alt.find((x) => has.has(x)); if (m && s < 3) { s++; v += 6; } }
+  // a pure damage card on a champion who opens as a tank or a support, unless his kit hits on-hit
+  if (ch && (ch.roles[0] === 'tank' || ch.roles[0] === 'support') && !has.has('onhit') && c.r.length && c.r.every((r) => DMGR.includes(r) || r === 'caster') && c.r.some((r) => DMGR.includes(r))) v -= 4;
+  if (ch && c.sd) { const at = has.has('attack') || has.has('onhit') || has.has('crit'), ab = has.has('ability'); if (c.sd === 1 && !at && ab) v -= 12; if (c.sd === -1 && !ab && at) v -= 12; }
+  if (c.h.flat().includes('ranged') && has.has('melee')) return dead('تحتاج بطلاً بعيد المدى');
+  const heldCrit = H.reduce((t, h) => t + h.c.cr, 0), crit = c.cr && heldCrit + c.cr > 100 ? -15 : 0;
+  const links = H.map((h) => [h.id, altLinkPoints(id, h.id)] as const).filter(([, p]) => p !== 0), link = 6 * links.reduce((t, [, p]) => t + p, 0);
+  return { fit: Math.max(0, Math.min(100, Math.round(v + crit + link))), dead: false, champion: v - 50, crit, link, linked: links.filter(([, p]) => p > 0).map(([h]) => h), note };
+}
+
+export interface AltBuild { side: 'AP' | 'AD'; items: string[]; tank: boolean; noDefence: boolean; freed: number }
+/** The items for this champion with these cards: every item has a card or the champion using it; merge pieces first, then one stacking item,
+ *  then boots; crit with the cards never passes 100%; one Spellblade item; one Tear item; two magic-penetration items at most. */
+// ---- Flexible builds (owner 2026-12-19 «اعتمدها كلها»): the card's number also asks where the build is going.
+// haste (caster) serves a tank or a support as much as a mage: it is no direction against them
+const DMGR = ['ap_burst', 'ap_dot', 'attack', 'crit', 'onhit', 'lethality', 'hybrid'];
+const grp = (r: string): string | null => DMGR.includes(r) ? 'dmg' : r === 'tank' ? 'tank' : r === 'enchanter' ? 'sup' : null;
+const vote1 = (c: AltCard): number => {
+  const all = [...c.g, ...c.s.flat(), ...c.h.flat()];
+  if (all.includes('ap') && !all.includes('ad')) return 1;
+  if (all.includes('ad') && !all.includes('ap')) return -1;
+  if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) return 1; if (c.r.some((x) => x === 'crit' || x === 'lethality')) return -1; }
+  return 0;
+};
+const STATCH: Record<string, (ch: AltChamp) => boolean> = {
+  hp: (c) => c.sc.includes('hp'), ap: (c) => (c.kap ?? 0) >= 1.5, ad: (c) => (c.kad ?? 0) >= 1.5 || c.atk >= 2, as: (c) => c.sc.includes('as'), crit: (c) => c.sc.includes('crit'),
+  haste: (c) => c.sc.includes('haste'), ms: (c) => c.sc.includes('ms'), armor: (c) => c.sc.includes('armor'), mr: (c) => c.sc.includes('mr'), mana: (c) => c.has.includes('mana'),
+};
+/** A stat both cards meet on (one gives it, the other grows with it) that the champion grows with too. */
+const chainStat = (a: AltCard, b: AltCard, ch: AltChamp): string | null => {
+  for (const [x, y] of [[a, b], [b, a]] as const) for (const s of x.g) if (y.s.flat().includes(s) && STATCH[s]?.(ch)) return s;
+  return null;
+};
+let REP: number[] | undefined, LI: Map<number, Map<number, number>> | undefined;
+/** Link points between two cards by their place in the card list (twin ids of one card share it). */
+const linkAt = (a: number, b: number): number => {
+  if (!LI) { LI = new Map(); for (const [k, rows] of Object.entries(ALT_LINKS)) { const i = ALT_CARD_AT[k]; if (i === undefined) continue; let m = LI.get(i); if (!m) LI.set(i, m = new Map()); for (const [ids, p] of rows) { const j = ALT_CARD_AT[String(ids[0])]; if (j !== undefined) m.set(j, p); } } }
+  return LI.get(a)?.get(b) ?? 0;
+};
+const BASE = new Map<string, AltFit>();
+/** The card's number on this champion with these cards held, and where it takes the build. */
+export function altFit(champion: number | undefined, id: number, held: readonly number[] = [], key?: 'Q' | 'W' | 'E'): AltFit {
+  held = [...new Map(held.map((h) => [ALT_CARD_AT[String(h)] ?? h, h])).values()];   // one card held twice counts once
+  const r = altFitCore(champion, id, held, key), c = cardOf(id), ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
+  if (r.dead || !ch || !c) return r;
+  const H = heldCards(held.filter((h) => h !== id)).filter((h) => h.c !== c), has = new Set(ch.has);
+  let v = r.fit, ahead: string | undefined;
+  // 1) two held cards one way: a card that only goes another way loses; same for the other damage side
+  const n: Record<string, number> = {};
+  for (const h of H) for (const g of new Set(h.c.r.map(grp).filter((x): x is string => !!x))) n[g] = (n[g] ?? 0) + 1;
+  const top = Object.entries(n).filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]);
+  if (top.length && (top.length === 1 || top[0][1] > top[1][1])) { const cg = new Set(c.r.map(grp).filter(Boolean)); if (cg.size && !cg.has(top[0][0])) { v -= 8; ahead = 'تعاكس اتجاه بطاقاتك'; } }
+  const vote = H.reduce((s, h) => s + vote1(h.c), 0), cv = vote1(c);
+  if (Math.abs(vote) >= 2 && cv && Math.sign(cv) !== Math.sign(vote)) { v -= 8; ahead = 'تعاكس نوع ضرر بطاقاتك'; }
+  // 2) a chain: this card, a held card and the champion all on one stat
+  if (H.some((h) => chainStat(c, h.c, ch))) { v += 3; ahead ??= 'سلسلة مع بطاقة عندك وبطلك'; }
+  // 3) an item can power what the champion lacks for it
+  if (c.s.some((alt) => alt.some((x) => ITEM_CAN.has(x)) && !alt.some((x) => has.has(x) || H.some((h) => h.c.d.includes(x))))) { v += 3; ahead ??= 'غرض يشغّلها'; }
+  // 4) what it opens next: its best partners still to come that suit this champion (worth less as picks run out)
+  const left = Math.max(0, 3 - H.length) / 3;
+  if (left > 0) {
+    if (!REP) { REP = []; for (const [k, i] of Object.entries(ALT_CARD_AT)) if (REP[i] === undefined) REP[i] = Number(k); }
+    const ps: number[] = [];
+    const ci = ALT_CARD_AT[String(id)];
+    ALT_CARDS.forEach((p, i) => {
+      if (p === c || H.some((h) => h.c === p)) return;
+      const pid = REP![i], l = linkAt(ci, i);
+      if (l < 2) return;
+      const bk = `${champion}:${i}`;
+      let b = BASE.get(bk);
+      if (!b) { b = altFitCore(champion, pid, []); BASE.set(bk, b); }
+      if (b.dead || b.fit < 55) return;
+      const hs = H.reduce((s, h) => s + linkAt(i, ALT_CARD_AT[String(h.id)]), 0);
+      if (hs < 0) return;
+      ps.push(l + 0.5 * hs + (chainStat(c, p, ch) ? 1 : 0));
+    });
+    if (ps.length) { ps.sort((a, b) => b - a); const f = Math.min(6, ps[0] + 0.5 * (ps[1] ?? 0)) * left; if (f >= 0.5) { v += f; ahead ??= 'تفتح بلداً قوياً مع بطاقات قادمة'; } }
+  }
+  const fit = Math.max(0, Math.min(100, Math.round(v)));
+  return { ...r, fit, ahead: fit - r.fit, aheadNote: ahead };
+}
+
+/** One card leans a little, two cards turn the build (T546: with ONE odd card the best players kept their own build). */
+const lean = (n: number): number => n >= 2 ? 1 : 0.25 * n;
+export function altBuild(champion: number | undefined, held: readonly number[] = []): AltBuild | undefined {
+  const ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
+  if (!ch) return undefined;
+  const H = heldCards(held).map((h) => h.c), D: Record<string, number> = {}, src: Record<string, Set<string>> = {}, has = new Set(ch.has.filter((x) => !(ch.ro?.includes(x) && heldCards(held).some((h) => h.c.e.includes('ult'))))), R = new Set(ch.roles), magic = ch.magic;
+  const add = (k: string, v: number, who: string) => { D[k] = (D[k] || 0) + v; if (v > 0) (src[k] ??= new Set()).add(who); };
+  const open = R.has('marksman') ? (ch.sc.includes('ap') && !ch.sc.includes('crit') ? ['onhit', 'attack'] : ['crit', 'attack']) : R.has('tank') ? ['tank'] : R.has('mage') ? ['ap_burst', 'caster'] : R.has('assassin') ? [magic ? 'ap_burst' : 'lethality'] : R.has('fighter') ? ['bruiser'] : R.has('support') ? [(has.has('heal_ally') || has.has('shield_ally')) && ch.roles[0] === 'support' ? 'enchanter' : magic ? 'ap_burst' : 'tank'] : [magic ? 'ap_burst' : 'bruiser'];
+  // the cards can turn the whole build: each held damage card, with no support or tank card held, takes half of the champion's support/tank opening away
+  // haste alone is no direction
+  const DMG = ['ap_burst', 'ap_dot', 'attack', 'crit', 'onhit', 'lethality', 'hybrid'];
+  const dmgN = H.filter((c) => c.r.some((x) => DMG.includes(x)) && !c.r.some((x) => x === 'enchanter' || x === 'tank')).length;
+  const turn = H.some((c) => c.r.some((x) => x === 'enchanter' || x === 'tank')) ? 0 : lean(dmgN);
+  const tankN = H.filter((c) => c.r.includes('tank')).length, supN = H.filter((c) => c.r.includes('enchanter')).length;
+  const spdN = H.filter((c) => c.r.includes('speed') && !c.r.some((x) => x === 'enchanter' || x === 'tank' || DMG.includes(x))).length;
+  const off = (r: string) => r === 'enchanter' ? (supN ? 0 : lean(dmgN + tankN + spdN)) : r === 'tank' ? (tankN ? 0 : lean(dmgN + supN + spdN)) : 0;
+  const tankTurn = dmgN || supN ? 0 : lean(tankN);
+  // every direction: two held cards that build in a direction the champion does not open with step his own stats back
+  const own = H.some((c) => c.r.some((x) => open.includes(x))), turnAll = own ? 0 : lean(H.filter((c) => c.r.some((x) => ALT_ROUTE[x])).length);
+  const w0 = (H.length ? Math.max(0.4, 1 - 0.3 * H.length) : 1) * (1 - 0.7 * turnAll);
+  const top = Math.max(1, ...Object.entries(ch.ans).filter(([k]) => !((k === 'crit' || k === 'as') && !has.has('attack'))).map(([, v]) => v));
+  for (const [k, v] of Object.entries(ch.ans)) if (v > 0 && !((k === 'crit' || k === 'as') && !has.has('attack'))) add(k, Math.min(k === 'mpen' || k === 'apen' ? 2.5 : 4, 4 * v / top) * w0 * (ch.roles[0] === 'tank' ? 0.4 : 1), 'the champion');
+  if ((has.has('heal_ally') || has.has('shield_ally')) && ch.roles[0] === 'support' && !open.includes('enchanter')) open.push('enchanter');
+  const wide = (r: string) => r === 'tank' || r === 'enchanter' || r === 'bruiser';
+  for (const r of open.filter((x) => !wide(x))) for (const [k, v] of Object.entries(ALT_ROUTE[r])) if (k !== 'ad' && k !== 'ap') add(k, v * w0 * 0.6, 'the champion');
+  for (const r of open.filter(wide)) for (const [k, v] of Object.entries(ALT_ROUTE[r])) if (k !== 'ad' && k !== 'ap') add(k, v * w0 * 1.5 * (1 - off(r)), 'the champion');
+  if (has.has('mana')) add('mana', 0.3, 'the champion');
+  const SM: Record<string, string> = { hp: 'hp', armor: 'armor', mr: 'mr', as: 'as', crit: 'crit', mana: 'mana', haste: 'haste', ms: 'ms', heal_power: 'hsp', lethality: 'apen' };
+  for (const k of ch.sc) { const m = SM[k]; if (m && !((m === 'crit' || m === 'as') && !has.has('attack'))) add(m, 1.5 * w0 * (m === 'hsp' ? 1 - off('enchanter') : 1), 'the champion'); }
+  if (has.has('onhit') && !ch.sc.includes('crit')) add('onhit', 1.5 * w0, 'the champion');
+  for (const c of H) {
+    for (const r of c.r) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);
+    for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 2, c.n);
+    for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 3, c.n);
+    // an item powers what nothing else gives this card
+    for (const alt of [...c.s, ...c.h]) if (alt.length > 1 && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)))) { const x = alt.find((y) => ITEM_CAN.has(y)); if (x) add(x, 2, c.n); }
+    if (c.g.includes('ap') && !c.g.includes('ad')) add('ap', 1, c.n);
+    if (c.g.includes('ad') && !c.g.includes('ap')) add('ad', 1, c.n);
+    if (c.n === 'No Mana, No Problem') add('mana', 3, c.n);
+    if (c.n === 'Gift of the Drowned') add('apen', 1.5, c.n);
+  }
+  // an ultimate build: cards that fire on the ultimate or bring it back sooner ask for the items that bring it back sooner
+  { const u = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (u && !H.some((c) => c.e.includes('ult'))) add('ult_haste', 2 * Math.min(2, u), 'your ultimate cards'); }
+  for (const c of H) for (const x of c.e) if (x !== 'mana' && D[x] > 0) D[x] = 0;
+  // a melee champion who is not an assassin walks into five enemies: he needs to last
+  if (has.has('melee') && !ch.roles.includes('assassin') && !(tankTurn > 0)) { add('hp', 1.5, 'the champion is melee'); add('armor', 0.75, 'the champion is melee'); add('mr', 0.75, 'the champion is melee'); if (has.has('heal_self')) add('hsp', 1, 'the champion heals himself'); }
+  if (ch.kc?.noDmg && D.crit > 0) D.crit *= 0.5;
+  if (ch.kc?.fixedAS && D.as > 0) D.as *= 0.4;
+  let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
+  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) sideScore += 1.5; if (all.includes('ad') && !all.includes('ap')) sideScore -= 1.5; }
+  { const uN = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (uN && ch.ur) sideScore += ch.ur * 1.5 * Math.min(2, uN); }
+  { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
+  let vote = 0;
+  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.some((x) => x === 'crit' || x === 'lethality')) vote--; } }
+  // two cards more on one damage side than the other decide the side outright, whatever the champion is; his own stats of the other side step back
+  const ap = Math.abs(vote) >= 2 ? vote > 0 : sideScore >= 0;
+  if (Math.abs(vote) >= 2 && (sideScore - 1.5 * vote >= 0) !== ap) for (const k of ap ? ['ad', 'crit', 'apen', 'onhit'] : ['ap', 'mpen']) if (D[k] > 0) D[k] *= 0.3;
+  if (turn > 0) add(ap ? 'ap' : 'ad', 2 * turn, 'your cards');
+  if (tankTurn > 0) { for (const k of ['ap', 'ad', 'mpen', 'apen', 'crit', 'as', 'haste']) if (D[k] > 0) D[k] *= 1 - 0.7 * tankTurn; add('hp', 2 * tankTurn, 'your cards'); add('armor', tankTurn, 'your cards'); add('mr', tankTurn, 'your cards'); }
+  if (spdN) add('ms', 1.5 * Math.min(2, spdN), 'your cards');
+  if (D.pen) add(ap ? 'mpen' : 'apen', D.pen, 'pen');
+  D[ap ? 'apen' : 'mpen'] = 0;
+  // a kit that doubles crit doubles the cards' crit too
+  const cx = ch.kc?.x2 ? 2 : 1, cardCrit = H.reduce((t, c) => t + c.cr, 0) * cx + (ch.kc?.kit ? 50 : 0), critSlots = D.crit > 0 ? Math.max(0, Math.floor((100 - cardCrit) / (25 * cx))) : 0;
+  const must: string[] = [];
+  for (const c of H) for (const i of ALT_QUEST[c.n] ?? []) if (!must.includes(i) && ALT_ITEMS[i]) must.push(i);
+  if (H.some((c) => ALT_BLADE_CARDS.includes(c.n))) add('spellblade', 4, 'Upgrade Sheen');
+  const freed = H.reduce((t, c) => t + (ALT_FREED[c.n] || 0), 0), slots = 6 + freed;
+  if (open.includes('enchanter') && ch.roles[0] === 'support' && !H.length) D.mpen = 0;
+  const ench = (open.includes('enchanter') && off('enchanter') < 1) || H.some((c) => c.r.includes('enchanter'));
+  const hasAny = (...x: string[]) => x.some((y) => has.has(y) || H.some((c) => c.d.includes(y)));
+  type Pick = { n: string; s: number; used: boolean; card: boolean; quest?: boolean; merge?: boolean };
+  // a locked ultimate gives ultimate haste and ultimate-damage items nothing to work on
+  const ultLocked = H.some((c) => c.e.includes('ult')); if (ultLocked) D.ult_haste = 0;
+  const score = (n: string): Pick => {
+    const t = ALT_ITEMS[n];
+    let sc = 0, used = false, card = !H.length;
+    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
+    if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
+    if (t.includes('stacking') && sc > 0) sc *= 1.25;
+    const dp = ALT_ITEM_DEEP[n];
+    if ((t.includes('mana') || dp?.mana) && !has.has('mana')) sc -= 6;
+    if (t.includes('hsp') && !dp?.sup && !ench && !has.has('heal_self') && !has.has('shield_self') && !H.some((c) => c.d.includes('heal_self') || c.d.includes('shield_self')) && sc > 0) sc *= 0.4;
+    if (dp?.sup && !ench) sc = -9;
+    if (t.includes('onhit') && !(D.onhit > 0) && ch.atk < 3 && sc > 0) sc *= 0.5;
+    if (dp && sc > 0) {
+      const nd = dp.nd;
+      if (nd.includes('attack') && ch.atk <= 1 && !H.some((c) => c.r.some((x) => ['attack', 'onhit', 'crit', 'hybrid'].includes(x)))) sc = sc * 0.4 - 2;
+      if (nd.includes('ability') && ch.abl <= 1) sc *= 0.6;
+      if (nd.includes('ranged') && has.has('melee')) sc = -9;
+      if (nd.includes('melee_range') && has.has('ranged')) sc = sc * 0.5 - 1;
+      if (nd.includes('heal_or_shield_ally') && !hasAny('heal_ally', 'shield_ally')) sc = -9;
+      if (nd.includes('ult_damage') && (ultLocked || !has.has('ult_damage'))) sc = -9;
+      if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
+      if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
+    }
+    return { n, s: sc, used, card };
+  };
+  const mergeItems = new Set(H.filter((c) => ALT_FREED[c.n]).flatMap((c) => ALT_QUEST[c.n] ?? []));
+  const picked: Pick[] = must.map((n) => ({ ...score(n), quest: true, merge: mergeItems.has(n) }));
+  const tags = (p: Pick) => ALT_ITEMS[p.n], tearSet = new Set(ALT_TEAR);
+  let critPts = picked.reduce((t, p) => t + (ALT_CRITPCT[p.n] ?? 0) * cx, 0), manaN = 0, blade = picked.some((p) => tags(p).includes('spellblade')), pen = 0, tear = picked.some((p) => tearSet.has(p.n));
+  const groups = new Set(picked.map((p) => ALT_ITEM_DEEP[p.n]?.g).filter((g) => !!g));
+  // sort is stable, and the table's order is the tie-break, as in items.mjs
+  const ranked = Object.keys(ALT_ITEMS).map(score).sort((a, b) => b.s - a.s);
+  const boots = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('boots')).map(score).sort((a, b) => b.s - a.s)[0];
+  if (boots) picked.push(boots);
+  // a card that upgrades a Spellblade needs one: the best Spellblade item is bought with the quest items
+  if (!blade && H.some((c) => ALT_BLADE_CARDS.includes(c.n))) { const b = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('spellblade')).map(score).sort((x, y) => y.s - x.s)[0]; if (b) { picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); blade = true; critPts += (ALT_CRITPCT[b.n] ?? 0) * cx; } }
+  // an upgrade that works on either item of a family buys the better one
+  for (const c of H) { const opts = ALT_QUEST_ONE[c.n]; if (!opts || picked.some((p) => opts.includes(p.n))) continue; const b = opts.filter((n) => ALT_ITEMS[n]).map(score).sort((x, y) => y.s - x.s)[0]; if (!b) continue; picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); const gr = ALT_ITEM_DEEP[b.n]?.g; if (gr) groups.add(gr); }
+  for (const c of ranked) {
+    if (picked.length >= slots) break;
+    const t = ALT_ITEMS[c.n];
+    if (picked.some((p) => p.n === c.n) || c.s <= 0) continue;
+    if (t.includes('boots')) continue;
+    // every check first, then count it: a rejected item must not use up a limit
+    const cp = (ALT_CRITPCT[c.n] ?? 0) * cx;
+    if (cp && !(D.crit > 0) && t.includes('crit')) continue;
+    if (cp && cardCrit + critPts + cp > 100) continue;
+    const sb = t.includes('spellblade'); if (sb && blade) continue;
+    const tr = tearSet.has(c.n); if (tr && (tear || !((D.mana || 0) >= 2 || (ap && has.has('mana'))))) continue;
+    const mp = t.includes('mpen'); if (mp && pen >= 2) continue;
+    const mn = t.includes('mana') && !tr; if (mn && manaN >= 1 && !((D.mana || 0) >= 2)) continue;
+    const gr = ALT_ITEM_DEEP[c.n]?.g; if (gr && groups.has(gr)) continue;
+    if (!c.used) continue;
+    critPts += cp; if (sb) blade = true; if (tr) tear = true; if (mp) pen++; if (mn) manaN++; if (gr) groups.add(gr);
+    picked.push(c);
+  }
+  const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
+  const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s), bi = order.findIndex((p) => tags(p).includes('boots'));
+  const after = Math.max(1, order.filter((p) => p.merge).length + (order.some((p) => !p.merge && tags(p).includes('stacking') && p.card) ? 1 : 0));
+  if (bi >= 0 && bi !== after) { const [b] = order.splice(bi, 1); order.splice(Math.min(after, order.length), 0, b); }
+  // a tank build: three or more items that give defence and no damage stat
+  const defence = order.filter((p) => !tags(p).includes('boots') && !tags(p).includes('ap') && !tags(p).includes('ad') && ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))).length;
+  return { side: ap ? 'AP' : 'AD', items: order.map((p) => p.n), tank: defence >= 3, noDefence: !order.some((p) => ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))), freed };
+}
+
+/** The two teams as the app counts them from the kits: of the five enemies, how many are frontline tanks, rely on crowd control, deal magic damage or heal; the same for his four teammates. */
+export interface AltTeams { tanks: number; cc: number; magic?: number; healers?: number; allies?: { tanks: number; cc: number; magic?: number; healers?: number } }
+export const ALT_TEAM_STEP = 6;
+/** Owner 2026-12-19 «من جميع الاتجاهات ،الشخصية،التعزيزات،الايتمات،الفريق العدو ،الفريق الصديق»: what the two teams change for a card, read from its tags.
+ *  Each row is one reason and its points; none comes from games. */
+export function altTeam(id: number, teams: AltTeams | undefined): { n: number; t: string }[] {
+  const c = cardOf(id);
+  if (!c || !teams) return [];
+  const out: { n: number; t: string }[] = [], S = ALT_TEAM_STEP, needs = [...c.h, ...c.s].flat(), a = teams.allies;
+  const armorOnly = c.g.includes('armor') && !c.g.includes('mr'), mrOnly = c.g.includes('mr') && !c.g.includes('armor');
+  // the enemy: tanks last long, so a burn or penetration pays; crowd control breaks a channel and makes tenacity worth more; defence follows their damage type
+  if (teams.tanks >= 2 && (c.d.includes('dot') || c.g.includes('pen'))) out.push({ n: S, t: 'العدو فيه تانكات: الحرق والاختراق ينفعان' });
+  if (teams.cc >= 2 && c.g.includes('tenacity')) out.push({ n: 1.5 * S, t: 'العدو كثير التحكم: الثبات ينفع' });
+  if (teams.cc >= 2 && c.h.flat().includes('channel')) out.push({ n: -S, t: 'العدو كثير التحكم: يقطع قدرتك المستمرة' });
+  if (teams.magic !== undefined && teams.magic >= 3) { if (c.g.includes('mr')) out.push({ n: S, t: 'ضرر العدو سحري: مقاومة السحر تنفع' }); else if (armorOnly) out.push({ n: -S, t: 'ضرر العدو سحري: الارمر لا ينفع' }); }
+  if (teams.magic !== undefined && teams.magic <= 1) { if (c.g.includes('armor')) out.push({ n: S, t: 'ضرر العدو مادي: الارمر ينفع' }); else if (mrOnly) out.push({ n: -S, t: 'ضرر العدو مادي: مقاومة السحر لا تنفع' }); }
+  // his team: with no frontline a tank card is worth more; a frontline ally gives heals and shields someone to keep alive; allied crowd control secures takedowns
+  if (a && a.tanks === 0 && c.r.includes('tank')) out.push({ n: S, t: 'فريقك بلا تانك' });
+  if (a && a.tanks >= 1 && (c.d.includes('heal_ally') || c.d.includes('shield_ally'))) out.push({ n: S, t: 'في فريقك تانك تحميه' });
+  if (a && a.cc >= 2 && needs.includes('takedown')) out.push({ n: S, t: 'تحكم فريقك يسهّل الإطاحات' });
+  return out;
+}

@@ -6,6 +6,26 @@ import { championFit } from '../ai/mechanics.js';
 import { CHAMPION_KITS } from '../ai/championKits.js';
 import { AUGMENT_MECHANICS } from '../ai/mechanicsData.js';
 import { NEVER_OFFERED } from '../ai/champCardsData.js';
+import { setAltTree } from '../app/augmentTree.js';
+
+/** T545: the settings' tree choice ('main' or 'alt'), kept in this window and followed in the others (F7 reads the same store). */
+export function treeChoice(): 'main' | 'alt' {
+  try {
+    return localStorage.getItem('treeChoice') === 'alt' ? 'alt' : 'main';
+  } catch {
+    return 'main';
+  }
+}
+export function chooseTree(v: 'main' | 'alt'): void {
+  setAltTree(v === 'alt');
+  try {
+    localStorage.setItem('treeChoice', v);
+  } catch {
+    // not remembered this time; harmless
+  }
+}
+setAltTree(treeChoice() === 'alt');
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === 'treeChoice') setAltTree(treeChoice() === 'alt'); });
 
 /** What one point of fit is worth next to an augment's effect (win-chance points): enough to settle a near tie. */
 export const FIT_POINTS = 0.3;
