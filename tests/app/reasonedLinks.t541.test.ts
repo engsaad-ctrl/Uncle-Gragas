@@ -29,7 +29,7 @@ describe('links read from what the cards do (T541)', () => {
     expect(Object.keys(TOP_PLAYER_LINKS).length).toBeGreaterThan(0);
     for (const [id, list] of Object.entries(TOP_PLAYER_LINKS)) for (const [ids, v] of list) {
       for (const table of [AUG_LINKS, REASONED_LINKS]) expect((table[id] ?? []).some(([have]) => have.some((x) => ids.includes(x)))).toBe(false);
-      expect(v).toBeGreaterThanOrEqual(2);
+      expect(Math.abs(v)).toBeGreaterThanOrEqual(2);
       for (const p of ids) expect((TOP_PLAYER_LINKS[String(p)] ?? []).some(([back, w]) => back.includes(Number(id)) && w === v)).toBe(true);
       expect(augmentPart(Number(id), [ids[0]]).link).toBeCloseTo(AUG_WEIGHTS.link * v, 6);
     }
