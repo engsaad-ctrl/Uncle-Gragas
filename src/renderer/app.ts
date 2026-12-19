@@ -83,7 +83,7 @@ try {
 } catch {
   // storage unavailable: keep the default
 }
-const OVERLAY_HINT = 'اضغط F7 أثناء المباراة لتظهر تعزيزات بطلك فوق اللعبة. يحتاج وضع العرض في اللعبة: Borderless (نافذة بلا حواف).';
+const OVERLAY_HINT = 'اضغط F7 في المباراة. اللعبة لازم تكون Borderless.';
 const overlayNote = el('p', 'hint', OVERLAY_HINT);
 const setOverlay = async (on: boolean) => {
   const ok = await window.lolh.setOverlayEnabled(on);
@@ -112,9 +112,9 @@ borderlessButton.addEventListener('click', async () => {
   showMode(await window.lolh.setBorderless());
   borderlessButton.disabled = false;
 });
-const exportButton = el('button', 'pill', 'تصدير التشخيص');
+const exportButton = el('button', 'pill', 'احفظ ملف التشخيص');
 exportButton.type = 'button';
-const exportNote = el('p', 'hint', 'يحفظ ملفاً بردود عميل اللعبة بدون اسمك أو معرّفات حسابك، لترسله عند وجود مشكلة.');
+const exportNote = el('p', 'hint', 'ملف بلا اسمك ترسله لنا.');
 exportButton.addEventListener('click', async () => {
   const r = await window.lolh.exportDiagnostics();
   if (isError(r)) exportNote.textContent = `تعذّر الحفظ: ${r.error}`;
@@ -129,7 +129,7 @@ const aiKeySave = el('button', 'pill', 'حفظ');
 aiKeySave.type = 'button';
 const aiKeyNote = el('p', 'hint');
 const showAiKey = async () => {
-  aiKeyNote.textContent = (await window.lolh.hasAiKey()) ? 'المفتاح محفوظ ومشفّر على هذا الجهاز.' : 'لا يوجد مفتاح: زر الذكاء الاصطناعي في F7 لن يعمل.';
+  aiKeyNote.textContent = (await window.lolh.hasAiKey()) ? 'المفتاح محفوظ ومشفّر على هذا الجهاز.' : 'بدونه لا يعمل زر الذكاء الاصطناعي في F7.';
 };
 aiKeySave.addEventListener('click', async () => {
   const r = await window.lolh.setAiKey(aiKeyInput.value);
@@ -170,7 +170,7 @@ updateButton.addEventListener('click', async () => {
 });
 const versionNote = el('p', 'hint');
 void window.lolh.updateStatus().then((r) => {
-  versionNote.textContent = `الإصدار الحالي: ${r.version}`;
+  versionNote.textContent = `الإصدار ${r.version}`;
   showUpdate(r.status);
 });
 window.lolh.onUpdateStatus((s) => {
@@ -185,9 +185,9 @@ const flashPills = pills('مكان الفلاش', [['keep', 'كما هو'], ['D'
 });
 for (const b of [...flashPills.children].slice(1)) b.prepend(icon(FLASH_ICON, 'flash-ico'));
 // Sharing games with the other players: off until the player agrees, asked once, and only offered once a server exists.
-const SHARE_TEXT = 'تُرسل مباريات Mayhem التي يجمعها البرنامج: الأبطال والتعزيزات والأيتمات والأرقام فقط، ومعها التعزيزات التي عُرضت عليك وما اخترته منها، دون أسماء أو حسابات أو رقم المباراة، ويأخذ البرنامج مباريات غيرك في المقابل. يمكنك الإيقاف في أي وقت، لكن ما أُرسل لا يمكن حذفه لأنه بلا ما يدل على صاحبه.';
+const SHARE_TEXT = 'نرسل مبارياتك وما عُرض عليك واخترته، بلا أسماء ولا حسابات، ونأخذ مباريات غيرك. ما أُرسل لا يُحذف.';
 const shareSection = section(
-  'مشاركة المباريات لتحسين التقييمات',
+  'مشاركة مبارياتك',
   pills('مشاركة المباريات', [['on', 'مفعّلة'], ['off', 'معطّلة']], storedShare() ? 'on' : 'off', (v) => {
     try {
       localStorage.setItem('shareGames', v);
@@ -213,7 +213,7 @@ void window.lolh.setShareGames(storedShare()).then((offered) => {
   else nextAsk();
 });
 // Error reports (T419, owner «اعتمد» on the preview): their own yes, asked once of every player, after the sharing question if both are new.
-const ERRORS_TEXT = 'نوع الخطأ ومكانه ونسخة البرنامج فقط. بلا أسماء ولا حسابات ولا محادثات.';
+const ERRORS_TEXT = 'نوع الخطأ ومكانه ونسخة البرنامج، بلا أسماء.';
 const stored = (key: string) => {
   try {
     return localStorage.getItem(key);
@@ -262,7 +262,7 @@ function nextAsk() {
   document.body.append(box);
 }
 // F7 on the phone (off by default): the link carries the access key, so it is shown only here.
-const WEB_HINT = 'يفتح نافذة F7 في متصفح جوالك على نفس الواي فاي. اكتب الرابط في متصفح الجوال مرة واحدة واحفظه. إن لم تفتح الصفحة في الجوال فاضغط «اسمح للجوال في جدار ويندوز» ووافق على طلب ويندوز، وتأكد أن الجوال على نفس الواي فاي لا على بيانات الجوال. لا تشارك الرابط: فيه رمز الدخول.';
+const WEB_HINT = 'افتح الرابط في جوالك على نفس الواي فاي، ولا تشاركه. لم يفتح؟ اضغط الزر تحته.';
 const webLink = el('p', 'hint en web-link');
 const webNote = el('p', 'hint', WEB_HINT);
 const storedWeb = () => {
@@ -314,11 +314,9 @@ function askShare() {
   document.body.append(box);
 }
 settings.append(shareSection, errorsSection);
-settings.append(section('مصادر البيانات', el('p', 'hint', 'نِسب فوز الأبطال والتعزيزات من AramHex (السيرفر الصيني): github.com/czgreat/aramhex-data برخصة CC BY-NC 4.0. ونِسب من ARAMKit (aramkit.com) تُقرأ لكل بطل عند فتحه للاستخدام الشخصي، وجدول تأثير التعزيزات في الأيتمات محسوب منها لكل باتش. غيّرناها بخلطها مع مبارياتنا لحساب الحروف، وليس البرنامج تجارياً.')));
 settings.append(
-  section('التحديثات', updateButton, updateNote, versionNote),
   section(
-    'فتح صفحة البطل تلقائياً في شاشة الاختيار',
+    'فتح صفحة بطلك تلقائياً',
     pills('الفتح التلقائي', [['on', 'مفعّل'], ['off', 'معطّل']], autoOpen ? 'on' : 'off', (v) => {
       autoOpen = v === 'on';
       try {
@@ -329,7 +327,7 @@ settings.append(
     }),
   ),
   section(
-    'تطبيق الرونز والأيتمات تلقائياً عند تثبيت البطل',
+    'تطبيق الرونز والأغراض تلقائياً',
     pills('التطبيق التلقائي', [['on', 'مفعّل'], ['off', 'معطّل']], autoApply ? 'on' : 'off', (v) => {
       autoApply = v === 'on';
       try {
@@ -338,15 +336,15 @@ settings.append(
         // not remembered this time; harmless
       }
     }),
-    el('p', 'hint', 'تُستبدل صفحات البرنامج فقط (اسمها يبدأ بـ Uncle Gragas)، ولا تُمس صفحاتك.'),
+    el('p', 'hint', 'يغيّر صفحات Uncle Gragas فقط، وصفحاتك تبقى كما هي.'),
   ),
   section(
     'مكان الفلاش',
     flashPills,
-    el('p', 'hint', '«كما هو» يُبقي الفلاش حيث وضعته في عميل اللعبة. D أو F: يُطبَّق في شاشة الاختيار ويظهر بنفس الترتيب في صفحة البناء.'),
+    el('p', 'hint', '«كما هو» يتركه حيث وضعته في اللعبة.'),
   ),
   section(
-    'نافذة التعزيزات فوق اللعبة (F7)',
+    'نافذة F7 فوق اللعبة',
     pills('النافذة فوق اللعبة', [['on', 'مفعّلة'], ['off', 'معطّلة']], overlayOn ? 'on' : 'off', (v) => {
       overlayOn = v === 'on';
       void setOverlay(overlayOn);
@@ -361,7 +359,7 @@ settings.append(
     borderlessButton,
   ),
   section(
-    'ترتيب تجريبي للتعزيزات (F7)',
+    'ترتيب تجريبي للبطاقات',
     pills('الترتيب التجريبي', [['off', 'معطّل'], ['on', 'مفعّل']], localStorage.getItem('trialScore') === 'on' ? 'on' : 'off', (v) => {
       try {
         localStorage.setItem('trialScore', v);
@@ -369,10 +367,10 @@ settings.append(
         // not remembered this time; harmless
       }
     }),
-    el('p', 'hint', 'يقلل وزن الروابط بين التعزيزات إلى حجمها المقاس، ويضيف سلسلة الصحة بين Steel Your Heart وTank Engine، ويجعل البناء يتبع خط تعزيزاتك ولو كانت أغراضه غير معتادة لبطلك. تجربة غير مثبتة.'),
+    el('p', 'hint', 'ترتيب مختلف نجرّبه، وغير مثبت.'),
   ),
   section(
-    'نافذة F7 على الجوال',
+    'F7 على الجوال',
     pills('صفحة الجوال', [['off', 'معطّلة'], ['on', 'مفعّلة']], storedWeb() ? 'on' : 'off', (v) => {
       try {
         localStorage.setItem('webPage', v);
@@ -385,16 +383,18 @@ settings.append(
     webNote,
     firewallButton,
   ),
-  section('مفتاح Gemini (بناء Mayhem بالذكاء الاصطناعي)', aiKeyInput, aiKeySave, aiKeyNote),
-  section('التشخيص', exportButton, exportNote),
   section(
-    'لغة أسماء الأيتمات والرونز والتعزيزات',
+    'لغة الأسماء',
     pills('لغة الأسماء', [['en', 'English'], ['ar', 'عربي']], getNameLang(), (v) => {
       setNameLang(v === 'ar' ? 'ar' : 'en');
       route();
     }),
-    el('p', 'hint', 'الأوصاف بالعربي دائماً.'),
+    el('p', 'hint', 'الشرح بالعربي دائماً.'),
   ),
+  section('التحديثات', updateButton, updateNote, versionNote),
+  section('مفتاح Gemini', aiKeyInput, aiKeySave, aiKeyNote),
+  section('عند وجود مشكلة', exportButton, exportNote),
+  section('مصادر البيانات', el('p', 'hint', 'AramHex (github.com/czgreat/aramhex-data، رخصة CC BY-NC 4.0) وARAMKit (aramkit.com)، مخلوطة بمبارياتنا. البرنامج غير تجاري.')),
 );
 const setSettingsOpen = (open: boolean) => {
   settings.hidden = !open;

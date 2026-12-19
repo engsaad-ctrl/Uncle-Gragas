@@ -265,6 +265,12 @@ input, select, textarea { caret-color: var(--route-ap); }
 .settings-pop .pills { flex-wrap: nowrap; }
 .settings-pop .pill { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding-inline: 8px; white-space: nowrap; }
 .settings-pop .hint { margin-top: 8px; font-size: 12.5px; line-height: 1.6; }
+/* T539 (owner 2026-12-19 «اعتمد»): the option not chosen had the panel's own colour and no edge, so it did not read as a button. */
+.settings-pop .pill { color: var(--porcelain-2); background: var(--enamel); border: 1px solid var(--rule); }
+.settings-pop .pill:hover { color: var(--porcelain); border-color: var(--porcelain-2); }
+.settings-pop .pill.active { color: var(--enamel); background: var(--porcelain); border-color: var(--porcelain); }
+.settings-pop .key-input { background: var(--enamel); }
+.settings-pop section { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .key-input { width: 100%; margin-bottom: 6px; padding: 7px 10px; color: var(--text); font: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
 
 /* League client connection, at the end of the line bar: a signal lamp plus its words */
