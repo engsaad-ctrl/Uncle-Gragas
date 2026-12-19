@@ -180,5 +180,10 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     // against tanks percent penetration replaces flat
     expect(altBuild(champ('Jinx'))!.items).not.toContain("Lord Dominik's Regards");
     expect(altBuild(champ('Jinx'), [], { tanks: 4, cc: 2, magic: 2 })!.items).toContain("Lord Dominik's Regards");
+    // every champion's items: an AP multiplier on mages, crit only on AD builds, two damage items on non-tanks
+    expect(altBuild(champ('Veigar'))!.items).toContain("Rabadon's Deathcap");
+    expect(altBuild(champ('Teemo'))!.items).not.toContain('Phantom Dancer');
+    expect(altBuild(champ('Zeri'))!.items).toContain('Infinity Edge');
+    expect(altBuild(champ('Sona'))!.items).not.toContain("Rabadon's Deathcap");
   });
 });

@@ -20,6 +20,7 @@ export const ALT_QUEST: Record<string, string[]> = {"Wooglet's Witchcap":["Rabad
 export const ALT_QUEST_ONE: Record<string, string[]> = {"Upgrade Immolate":["Sunfire Aegis","Hollow Radiance"]};
 export const ALT_PEN_PCT: string[] = ["Black Cleaver","Cryptbloom","Lord Dominik's Regards","Mortal Reminder","Serylda's Grudge","Terminus","Void Staff"];
 export const ALT_PEN_FLAT: string[] = ["Axiom Arc","Edge of Night","Hubris","Profane Hydra","Serpent's Fang","Shadowflame","Sorcerer's Shoes","Spectral Cutlass","Stormsurge","The Collector","Umbral Glaive","Voltaic Cyclosword","Youmuu's Ghostblade"];
+export const ALT_AMP: string[] = ["Rabadon's Deathcap"];
 export const ALT_FREED: Record<string, number> = {"Wooglet's Witchcap":1,"Icathia's Fall":1,"Ultra Hydra":2};
 export const ALT_TEAR: string[] = ["Archangel's Staff","Winter's Approach","Manamune","Fimbulwinter","Muramana","Seraph's Embrace"];
 export const ALT_BLADE_CARDS: string[] = ["Upgrade Sheen"];

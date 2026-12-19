@@ -3,7 +3,7 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -187,7 +187,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (has.has('melee') && !ch.roles.includes('assassin') && !(tankTurn > 0)) { add('hp', 1.5, 'the champion is melee'); add('armor', 0.75, 'the champion is melee'); add('mr', 0.75, 'the champion is melee'); if (has.has('heal_self')) add('hsp', 1, 'the champion heals himself'); }
   if (ch.kc?.noDmg && D.crit > 0) D.crit *= 0.5;
   if (ch.kc?.fixedAS && D.as > 0) D.as *= 0.4;
-  let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
+  let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0) - (has.has('crit') && ch.kad !== undefined && ch.kad >= (ch.kap ?? 0) ? (ch.ans.crit || 0) : 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
   for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) sideScore += 1.5; if (all.includes('ad') && !all.includes('ap')) sideScore -= 1.5; }
   { const uN = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (uN && ch.ur) sideScore += ch.ur * 1.5 * Math.min(2, uN); }
   { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
@@ -224,6 +224,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     let sc = 0, used = false, card = !H.length;
     for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
     if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
+    if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
     const dp = ALT_ITEM_DEEP[n];
     if ((t.includes('mana') || dp?.mana) && !has.has('mana')) sc -= 6;
@@ -274,6 +275,25 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (!c.used) continue;
     critPts += cp; if (sb) blade = true; if (tr) tear = true; if (mp) pen++; if (mn) manaN++; if (gr) groups.add(gr);
     picked.push(c);
+  }
+  // an item that multiplies the damage stat is worth more the more of that stat the build has: it replaces the weakest damage item it beats
+  {
+    const k = ap ? 'ap' : 'ad', amp = ALT_AMP.find((n) => (ALT_ITEMS[n] ?? []).includes(k)), sideN = picked.filter((p) => tags(p).includes(k)).length;
+    if (amp && !ench && !(tankTurn > 0) && (D[k] || 0) > 0 && sideN >= 3 && !picked.some((p) => p.n === amp)) {
+      const a = score(amp); a.s += 0.3 * sideN * D[k];
+      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && tags(p).includes(k) && !tags(p).includes('stacking') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+      if (i >= 0 && a.s > picked[i].s) picked[i] = { ...a, used: true };
+    }
+  }
+  // a champion who does not open as a tank or support keeps at least two damage items
+  {
+    const k = ap ? 'ap' : 'ad';
+    if (!['tank', 'support'].includes(ch.roles[0]) && !(tankTurn > 0) && !ench) while (picked.filter((p) => tags(p).includes(k)).length < 2) {
+      const c = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(k) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort((x, y) => y.s - x.s)[0];
+      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !tags(p).includes(k) && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+      if (!c || i < 0) break;
+      picked[i] = { ...c, used: true };
+    }
   }
   const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
   const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s), bi = order.findIndex((p) => tags(p).includes('boots'));
