@@ -8,6 +8,8 @@ import { ABILITY_FIT, AUGMENT_CRIT, AUGMENT_TREES, CHOSEN_ABILITY, DIRECTION_ALL
 import { DESTINY_STRONG, DESTINY_WEAK } from '../ai/destinyItemsData.js';
 import { LINE_STRENGTH, type LineStrength } from '../ai/lineStrengthData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
+import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
+import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
@@ -193,7 +195,7 @@ export const AUG_WEIGHTS = { strength: 13, link: 6 };
 export function augmentPart(id: number, held: number[]): { strength: number; link: number; linked: number[] } {
   const strength = AUG_WEIGHTS.strength * (CARD_STRENGTH[String(id)] ?? 0);
   // one entry per partner card with all its twin ids, so holding two twins of one partner counts it once
-  const linked = (AUG_LINKS[String(id)] ?? []).flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
+  const linked = [...(AUG_LINKS[String(id)] ?? []), ...(REASONED_LINKS[String(id)] ?? []), ...(TOP_PLAYER_LINKS[String(id)] ?? [])].flatMap(([ids, v]) => { const h = ids.find((x) => held.includes(x)); return h === undefined ? [] : [[h, v] as const]; });
   return { strength, link: AUG_WEIGHTS.link * linked.reduce((s, [, v]) => s + v, 0), linked: linked.map(([h]) => h) };
 }
 
