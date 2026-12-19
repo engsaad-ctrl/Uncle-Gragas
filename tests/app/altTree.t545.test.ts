@@ -178,12 +178,31 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(plain).toContain('Thornmail'); expect(magic).not.toContain('Thornmail'); expect(magic).toContain("Mercury's Treads");
     expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items).toEqual(altBuild(champ('Garen'))!.items);
     // against tanks percent penetration replaces flat
-    expect(altBuild(champ('Jinx'))!.items).not.toContain("Lord Dominik's Regards");
-    expect(altBuild(champ('Jinx'), [], { tanks: 4, cc: 2, magic: 2 })!.items).toContain("Lord Dominik's Regards");
+    expect(altBuild(champ('Riven'))!.items).not.toContain('Black Cleaver');
+    expect(altBuild(champ('Riven'), [], { tanks: 4, cc: 2, magic: 2 })!.items).toContain('Black Cleaver');
+    // owner 12-19: a crit build carries Infinity Edge and Lord Dominik's Regards
+    for (const n of ['Jinx', 'Draven', 'Graves', 'Caitlyn', 'Lucian']) expect(altBuild(champ(n))!.items).toEqual(expect.arrayContaining(['Infinity Edge', "Lord Dominik's Regards"]));
     // every champion's items: an AP multiplier on mages, crit only on AD builds, two damage items on non-tanks
     expect(altBuild(champ('Veigar'))!.items).toContain("Rabadon's Deathcap");
     expect(altBuild(champ('Teemo'))!.items).not.toContain('Phantom Dancer');
     expect(altBuild(champ('Zeri'))!.items).toContain('Infinity Edge');
     expect(altBuild(champ('Sona'))!.items).not.toContain("Rabadon's Deathcap");
+    // a resist cut is not penetration: mages keep Shadowflame beside Cryptbloom and Bloodletter's Curse; no AP tear on an AD build
+    expect(altBuild(champ('Ziggs'))!.items).toEqual(expect.arrayContaining(['Cryptbloom', "Bloodletter's Curse", 'Shadowflame']));
+    expect(altBuild(champ('Ziggs'))!.items).not.toContain('Riftmaker');
+    expect(altBuild(champ('Pantheon'), [idOf('Overflow')])!.items).not.toContain("Archangel's Staff");
+    // a multiplier is never the first item
+    for (const n of ['Ekko', 'Veigar', 'Samira', 'Jinx']) expect(["Rabadon's Deathcap", 'Infinity Edge']).not.toContain(altBuild(champ(n))!.items[0]);
+    // owner 12-19, his Olaf game: an AD card counts on an AD attacker, healing from damage on a melee self-healer, and having mana alone earns nothing
+    const of = (c: string, n = 'Olaf') => altFit(champ(n), idOf(c), []).fit;
+    expect(of('Blunt Force')).toBeGreaterThan(of('Blunt Force', 'Malphite'));
+    expect(of('Goredrink')).toBeGreaterThan(of('Goredrink', 'Lux'));
+    expect(of('Overflow')).toBeLessThan(of('Flow of Spirit'));
+    expect(of('Terror')).toBeGreaterThan(of('Terror', 'Malphite'));
+    // «اخر اختيار حرفيا خرب قيمي»: Tickle Monster turns away the AD his abilities grow with
+    expect(of('Tickle Monster')).toBeLessThan(of('Tickle Monster', 'Teemo') - 10);
+    // «تنفع للي بيلعب اون هت»: on the on-hit road it keeps its value
+    expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Juiced')]).fit).toBeGreaterThan(of('Tickle Monster') + 10);
+    expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

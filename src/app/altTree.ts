@@ -3,7 +3,7 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -43,18 +43,22 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
     v += Math.max(...got);
     // a card that powers ONE ability is worth that ability's damage: a tank's or a support's abilities hold and protect more than they hurt
     // not a card that powers a heal or a shield: that is what a support's ability does
-    if (ch.roles.some((r) => r === 'tank' || r === 'support') && !sw.must.some((x) => /heal|shield/.test(x)) && !c.r.includes('enchanter')) v -= 6;
+    if (['tank', 'support'].includes(ch.roles[0]) && !sw.must.some((x) => /heal|shield/.test(x)) && !c.r.includes('enchanter')) v -= 6;
   }
   const SC: Record<string, string> = { hp: 'hp', as: 'as', crit: 'crit', haste: 'haste', ms: 'ms', armor: 'armor', mr: 'mr', mana: 'mana', hsp: 'heal_power' };
   let grow = 0;
   for (const g of new Set(c.g)) if (ch && SC[g] && ch.sc.includes(SC[g]) && grow < 2) { grow++; v += 5; }
   // the ability numbers (game files): an AP card on a kit whose abilities have no AP ratio is weak, and strong where they have a lot
-  if (ch?.kap !== undefined) { const g = new Set(c.g); if (g.has('ap') && !g.has('ad')) { if (ch.kap >= 1.5) v += 3; else if (ch.kap < 0.3) v -= 4; } if (g.has('ad') && !g.has('ap') && (ch.kad ?? 0) < 0.3 && ch.atk <= 1) v -= 4; }
+  if (ch?.kap !== undefined) { const g = new Set(c.g); if (g.has('ap') && !g.has('ad')) { if (ch.kap >= 1.5) v += 3; else if (ch.kap < 0.3) v -= 4; } if (g.has('ad') && !g.has('ap') && (ch.kad ?? 0) < 0.3 && ch.atk <= 1) v -= 4;
+    if (g.has('ad') && !g.has('ap')) { if ((ch.kad ?? 0) >= 1.5) v += 3; if (ch.atk >= 3 && ch.sc.includes('ad')) v += 3; } }   // an AD card where the abilities or the attacks grow with AD
+  // a card that turns AD (or AP) into something else takes away the damage of what grows with it (owner 12-19, Tickle Monster on Olaf)
+  if (ch?.kad !== undefined) for (const x of ['ad', 'ap']) if (c.e.includes(x)) { const k = x === 'ad' ? ch.kad : (ch.kap ?? 0), on = H.some((h) => h.c.n !== c.n && h.c.r.includes('onhit')); let d = Math.min(12, 6 * k) + (x === 'ad' && ch.atk >= 2 && ch.sc.includes('ad') ? 3 : 0); if (on) d *= 0.25; if (d >= 1) v -= d; }   // on the on-hit road little is lost
+  if (ch && c.g.includes('vamp') && has.has('heal_self') && has.has('melee')) v += 5;   // he heals himself in melee
   // ultimate cards are worth what the ultimate is worth
   if (ch?.us !== undefined && ([...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste'))) v += Math.max(-9, Math.min(9, 3 * (ch.us - 2)));
   const missing = c.h.filter((alt) => !alt.some(supplied));
   if (missing.length && missing.every((alt) => alt.includes('item_quest'))) note = 'تحتاج غرضها، يُشترى أولاً'; else if (missing.length && missing.every((alt) => alt.some((x) => ITEM_CAN.has(x)))) { v = 40; note = 'تحتاج غرضاً يشغّلها'; } else if (missing.length) return dead('شرطها لا يتحقق عندك');
-  for (const alt of c.h) if (alt.some((x) => has.has(x)) && !alt.every((x) => ALWAYS.includes(x))) { const m = alt.find((x) => has.has(x)); v += m === 'cc' ? Math.min(18, 6 * (ch?.cc ?? 0)) : 12; }
+  for (const alt of c.h) if (alt.some((x) => has.has(x)) && !alt.every((x) => ALWAYS.includes(x))) { const m = alt.find((x) => has.has(x)); if (m === 'mana') continue; v += m === 'cc' ? Math.min(18, 6 * (ch?.cc ?? 0)) : 12; }
   let s = 0;
   for (const alt of c.s) { const m = alt.find((x) => has.has(x)); if (m && s < 3) { s++; v += 6; } }
   // a pure damage card on a champion who opens as a tank or a support, unless his kit hits on-hit
@@ -226,6 +230,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
     if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
+    if ((ALT_ITEM_DEEP[n]?.nd ?? []).includes('long_fight') && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]) && !ch.sc.includes('hp') && sc > 0) sc *= 0.6;   // a long-fight item on a champion who fights from afar
     const dp = ALT_ITEM_DEEP[n];
     if ((t.includes('mana') || dp?.mana) && !has.has('mana')) sc -= 6;
     if (t.includes('hsp') && !dp?.sup && !ench && !has.has('heal_self') && !has.has('shield_self') && !H.some((c) => c.d.includes('heal_self') || c.d.includes('shield_self')) && sc > 0) sc *= 0.4;
@@ -268,8 +273,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (cp && !(D.crit > 0) && t.includes('crit')) continue;
     if (cp && cardCrit + critPts + cp > 100) continue;
     const sb = t.includes('spellblade'); if (sb && blade) continue;
-    const tr = tearSet.has(c.n); if (tr && (tear || !((D.mana || 0) >= 2 || (ap && has.has('mana'))))) continue;
-    const mp = t.includes('mpen'); if (mp && pen >= 2) continue;
+    const tr = tearSet.has(c.n); if (tr && t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) continue; if (tr && (tear || !((D.mana || 0) >= 2 || (ap && has.has('mana'))))) continue;
+    const mp = t.includes('mpen') && !ALT_SHRED.includes(c.n); if (mp && pen >= 2) continue;   // a resist cut on the target is not the wearer's penetration
     const mn = t.includes('mana') && !tr; if (mn && manaN >= 1 && !((D.mana || 0) >= 2)) continue;
     const gr = ALT_ITEM_DEEP[c.n]?.g; if (gr && groups.has(gr)) continue;
     if (!c.used) continue;
@@ -285,6 +290,27 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (i >= 0 && a.s > picked[i].s) picked[i] = { ...a, used: true };
     }
   }
+  // owner 12-19 «الانفنتي ايدج» «Ldr»: a crit build carries the crit multiplier and a crit item with percent armor penetration,
+  // each in place of the weakest item that gives no crit, else of the weakest crit item that keeps crit at 100 or under
+  {
+    const crB = () => !ap && (D.crit || 0) > 0 && picked.filter((p) => tags(p).includes('crit')).length >= 2;
+    const free = (p: Pick) => !p.quest && !tags(p).includes('boots') && !(H.length > 0 && p.card);   // an item a held card asks for stays
+    const put = (n: string | undefined) => {
+      if (!n || picked.some((p) => p.n === n)) return;
+      const fits = (i: number) => cardCrit + picked.reduce((s, p, j) => s + (j === i ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100;
+      const gr = ALT_ITEM_DEEP[n]?.g;
+      const order = picked.map((_, j) => j).filter((j) => free(picked[j]) && !ALT_CRIT_AMP.includes(picked[j].n))
+        .sort((a, b) => (Number(tags(picked[a]).includes('crit')) - Number(tags(picked[b]).includes('crit'))) || picked[a].s - picked[b].s);
+      for (const i of order) {
+        if (gr && picked.some((p, j) => j !== i && ALT_ITEM_DEEP[p.n]?.g === gr)) continue;
+        if (!fits(i)) continue;
+        picked[i] = { ...score(n), used: true };
+        return;
+      }
+    };
+    if (crB()) put(ALT_CRIT_AMP[0]);
+    if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort((x, y) => y.s - x.s)[0]?.n);
+  }
   // a champion who does not open as a tank or support keeps at least two damage items
   {
     const k = ap ? 'ap' : 'ad';
@@ -296,7 +322,9 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     }
   }
   const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
-  const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s), bi = order.findIndex((p) => tags(p).includes('boots'));
+  const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s);
+  if (order.length > 1 && [...ALT_AMP, ...ALT_CRIT_AMP].includes(order[0].n) && !order[0].quest) { const [x] = order.splice(0, 1); order.splice(1, 0, x); }   // a multiplier needs a damage item before it
+  const bi = order.findIndex((p) => tags(p).includes('boots'));
   const after = Math.max(1, order.filter((p) => p.merge).length + (order.some((p) => !p.merge && tags(p).includes('stacking') && p.card) ? 1 : 0));
   if (bi >= 0 && bi !== after) { const [b] = order.splice(bi, 1); order.splice(Math.min(after, order.length), 0, b); }
   // a tank build: three or more items that give defence and no damage stat
