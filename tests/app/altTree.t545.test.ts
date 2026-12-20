@@ -212,6 +212,9 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     // «مابي يجيني بلدات غلط»: a one-damage-type card is wasted on a champion who builds none of it
     expect(of('Phenomenal Evil', 'Fiora')).toBeLessThan(of('Phenomenal Evil', 'Lux') - 5);
     expect(of('Bouncing Bees', 'Gwen')).toBeLessThan(of('Bouncing Bees', 'Jax') - 5);
+    // «بالتفكير المنطقي»: close-fight cards drop on long-range champions, tank-only cards on damage dealers
+    expect(of('Lonely Warrior', 'Caitlyn')).toBeLessThan(of('Lonely Warrior', 'Garen'));
+    expect(of('Tank Engine', 'Jinx')).toBeLessThan(of('Tank Engine', 'Malphite'));
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

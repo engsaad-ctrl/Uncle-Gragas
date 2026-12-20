@@ -53,6 +53,9 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
     if (g.has('ad') && !g.has('ap')) { if ((ch.kad ?? 0) >= 1.5) v += 3; if (ch.atk >= 3 && ch.sc.includes('ad')) v += 3; } }   // an AD card where the abilities or the attacks grow with AD
   // a card that turns AD (or AP) into something else takes away the damage of what grows with it (owner 12-19, Tickle Monster on Olaf)
   if (ch?.kad !== undefined) for (const x of ['ad', 'ap']) if (c.e.includes(x)) { const k = x === 'ad' ? ch.kad : (ch.kap ?? 0), on = H.some((h) => h.c.n !== c.n && h.c.r.includes('onhit')); let d = Math.min(12, 6 * k) + (x === 'ad' && ch.atk >= 2 && ch.sc.includes('ad') ? 3 : 0); if (on) d *= 0.25; if (d >= 1) v -= d; }   // on the on-hit road little is lost
+  // a close-fight card does little for one who hits from far; a card that only makes you tanky does little for a damage dealer (owner 12-20)
+  if (ch && c.r.includes('bruiser') && !c.e.includes('range') && has.has('ranged') && has.has('long_range')) v -= 6;
+  if (ch && c.r.includes('tank') && !c.r.some((x) => ['caster','attack','crit','onhit','hybrid','speed','summoner','utility','ap_burst','ap_dot','enchanter'].includes(x)) && ['marksman', 'mage', 'assassin'].includes(ch.roles[0])) v -= 6;
   // a card that gives only one damage type is wasted on a champion who builds none of it (owner 12-20)
   if (ch) { const g = new Set(c.g); for (const [x, y] of [['ap', 'ad'], ['ad', 'ap']]) if (g.has(x) && !g.has(y) && !ch.sc.includes(x)) v -= 8; }
   // every stat a card takes away costs the growth his kit has with it (owner 12-19); less damage suits a tank, not a damage dealer
