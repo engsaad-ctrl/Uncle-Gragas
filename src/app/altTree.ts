@@ -188,10 +188,12 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   const SM: Record<string, string> = { hp: 'hp', armor: 'armor', mr: 'mr', as: 'as', crit: 'crit', mana: 'mana', haste: 'haste', ms: 'ms', heal_power: 'hsp', lethality: 'apen' };
   for (const k of ch.sc) { const m = SM[k]; if (m && !((m === 'crit' || m === 'as') && !has.has('attack'))) add(m, 1.5 * w0 * (m === 'hsp' ? 1 - off('enchanter') : 1), 'the champion'); }
   if (has.has('onhit') && !ch.sc.includes('crit')) add('onhit', 1.5 * w0, 'the champion');
+  // a magic caster who rarely attacks and grows with no attack stat takes a card's crit, not its attack road nor items for its attacks (owner 12-20, Veigar)
+  const noAtk = ch.atk <= 1 && ch.magic && ['mage', 'support'].includes(ch.roles[0]) && !ch.sc.some((s) => ['as', 'crit', 'onhit'].includes(s));
   for (const c of H) {
-    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]))) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
-    for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 2, c.n);
-    for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 3, c.n);
+    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && noAtk)) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
+    for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 2, c.n);
+    for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 3, c.n);
     // an item powers what nothing else gives this card
     for (const alt of [...c.s, ...c.h]) if (alt.length > 1 && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)))) { const x = alt.find((y) => ITEM_CAN.has(y)); if (x) add(x, 2, c.n); }
     if (c.g.includes('ap') && !c.g.includes('ad')) add('ap', 1, c.n);
@@ -213,7 +215,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   { const uN = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (uN && ch.ur) sideScore += ch.ur * 1.5 * Math.min(2, uN); }
   { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
   let vote = 0;
-  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.some((x) => x === 'crit' || x === 'lethality')) vote--; } }
+  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.includes('lethality') || (c.r.includes('crit') && !all.includes('ability') && !c.r.some((x) => x === 'onhit' || x === 'caster'))) vote--; } }   // a crit card that crits abilities or repeats on-hit effects is no physical vote (review 7)
   // two cards more on one damage side than the other decide the side outright, whatever the champion is; his own stats of the other side step back
   const ap = Math.abs(vote) >= 2 ? vote > 0 : sideScore >= 0;
   if (Math.abs(vote) >= 2 && (sideScore - 1.5 * vote >= 0) !== ap) for (const k of ap ? ['ad', 'crit', 'apen', 'onhit'] : ['ap', 'mpen']) if (D[k] > 0) D[k] *= 0.3;
@@ -263,6 +265,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (nd.includes('ult_damage') && (ultLocked || !has.has('ult_damage'))) sc = -9;
       if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
       if (ALT_IMMOB.includes(n) && !hasAny('cc')) sc = -9;   // its passive fires on an immobilize, and he has none
+      if (ultLocked && t.includes('ult_haste')) sc = -9;   // its passive works on the ultimate, and a card locked it (review 7)
       if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
     }
     if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
@@ -342,6 +345,28 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     };
     if (crB()) put(ALT_CRIT_AMP[0]);
     if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort((x, y) => y.s - x.s)[0]?.n);
+    // a crit build fills crit to 100: one crit item takes the place that lands it on 95 to 100, giving up the least (owner 12-20, Olaf + Soul Siphon at 85%)
+    if (crB()) {
+      const tot = cardCrit + picked.reduce((s, p) => s + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
+      if (tot < 100) {
+        let best: { i: number; a: Pick; cost: number } | undefined;
+        for (const n of Object.keys(ALT_ITEMS).filter((m) => (ALT_CRITPCT[m] ?? 0) > 0 && ALT_ITEMS[m].includes('ad') && !ALT_ITEMS[m].includes('ap') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && !picked.some((p) => p.n === m))) {
+          const a = score(n); if (!(a.s > 0)) continue;
+          const gr = ALT_ITEM_DEEP[n]?.g;
+          for (let i = 0; i < picked.length; i++) {
+            const p = picked[i];
+            if (p.quest || tags(p).includes('boots') || ALT_CRIT_AMP.includes(p.n) || (ALT_PEN_PCT.includes(p.n) && tags(p).includes('crit'))) continue;
+            if (gr && picked.some((q, j) => j !== i && ALT_ITEM_DEEP[q.n]?.g === gr)) continue;
+            if (ALT_ITEMS[n].includes('spellblade') && picked.some((q, j) => j !== i && tags(q).includes('spellblade'))) continue;
+            const t2 = tot + ((ALT_CRITPCT[n] ?? 0) - (ALT_CRITPCT[p.n] ?? 0)) * cx;
+            if (t2 < 95 || t2 > 100) continue;
+            const cost = p.s - a.s + (100 - t2) * 0.1;
+            if (!best || cost < best.cost) best = { i, a, cost };
+          }
+        }
+        if (best) picked[best.i] = { ...best.a, used: true };
+      }
+    }
   }
   // a champion who does not open as a tank or support keeps at least two damage items
   {
@@ -352,6 +377,15 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
+  }
+  // a card whose trigger only an item can give gets that item: the best one takes the weakest free slot (review 7, Ice Cold with no slow in the build)
+  for (const c of H) for (const alt of c.h) if (alt.length === 1) {
+    const x = alt[0];
+    if (x === 'pen' || !ITEM_CAN.has(x) || has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => tags(p).includes(x))) continue;
+    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(x) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
+    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+    if (!it || i < 0) continue;
+    picked[i] = { ...it, used: true, card: true };
   }
   const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
   const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s);

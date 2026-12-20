@@ -222,10 +222,14 @@ function altOffer(tree: CompactTree, offered: number[], held: number[], enemy?: 
   rows.forEach((r, i) => { r.pct = Math.round((100 * e[i]) / z); });
   return rows.sort((x, y) => y.fit - x.fit);
 }
+/** Owner 12-20 (Olaf: Soul Siphon's crit fell to 70%, Upgrade Collector's item hard to find): the alternate tree's builds, shown as built. Its
+ *  rule is reasoning from the texts only, so the shown step adds no win-measured swaps to them: it keeps a held card's items and what he bought. */
+const ALT_BUILT = new WeakSet<string[]>();
 /** The alternate tree's items as a line. */
 function altLineView(tree: CompactTree, held: number[]): LineView | undefined {
   const b = altBuild(championOf(tree), held, altFoes);
   if (!b) return undefined;
+  ALT_BUILT.add(b.items);
   const name = (b.tank ? 'بلد تانك' : b.side === 'AP' ? 'بلد سحر' : 'بلد هجوم') + (held.length ? ' مع تعزيزاتك' : '');
   return { name, why: b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.', items: b.items };
 }
@@ -1028,6 +1032,7 @@ export function winBoots(items: string[], champion: number | undefined, enemy: E
  *  behavior for direct callers. */
 export const ADAPT_FLEX = { slots: 0 };
 export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+  if (ALT_BUILT.has(items)) return altShown(items, needAll, owned);
   if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win, owned);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
   const feet = win ? winBoots(first.items, win.champion, enemy) : { items: first.items, swaps: [] };
@@ -1157,6 +1162,7 @@ export const boughtFirst = (order: readonly string[], owned: readonly string[]):
  *  cards point to (two magic items bought on a physical line); else the line itself. */
 export const OWNED_LINE_LEAD = 2;
 export function lineForOwned<T extends { name: string; why: string; items: string[] }>(tree: CompactTree, line: T, owned: readonly string[]): T {
+  if (ALT_BUILT.has(line.items)) return line; // the alternate tree's build keeps its own items; his bought ones take their places when shown
   const core = owned.map(tableName).filter((n) => !BOOTS.test(n)), n = (items: string[]) => core.filter((x) => hasItem(items, x)).length;
   let best = line, most = n(line.items) + OWNED_LINE_LEAD - 1;
   for (const [name, why, items] of [...tree.lines, ...(tree.hx?.l ?? [])]) if (n(items) > most) { most = n(items); best = { ...line, name, why, items }; }
@@ -1177,6 +1183,41 @@ export const ROUTE_KEEP = { on: true };
 const SWITCHED = new WeakMap<string[], string>();
 /** A build's route: the route a switch chose for it, else strictRoute. */
 export const routeOfItems = (items: string[]) => SWITCHED.get(items) ?? strictRoute(items);
+/** The alternate tree's build as shown: a held card's own items stay (a missing one takes the last free slot), what he bought takes the place
+ *  of the item it clashes with, else of the last free item of its kind (boots for boots). No measured swap. */
+function altShown(items: string[], needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], owned: readonly string[]): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+  const need = needAll.filter((n) => !n.soft), quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
+  questItems = quest;
+  const out = [...items], hard = new Set<string>(), applied: ItemSwap[] = [];
+  let slot = out.length - 1;
+  for (const n of need) {
+    for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
+    const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items.find((i) => hasItem([...owned], i)) ?? buyable(n.items)[0]];
+    for (const item of add) {
+      while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
+      if (slot < 1 || item === undefined) break;
+      applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${(n.all ? n.items : buyable(n.items)).join(n.all ? ' و' : ' أو ')}.` });
+      out[slot] = item; hard.add(item); slot--;
+    }
+  }
+  const mine = new Set<string>(), known = owned.map(tableName).filter((n) => BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
+  for (const it of known) { const at = out.find((x) => canonItem(x) === canonItem(it)); if (at) mine.add(at); }
+  for (const it of known) {
+    if (hasItem(out, it)) continue;
+    const clash = out.findIndex((x) => !mine.has(x) && !hard.has(x) && clashes(x, it, quest));
+    let at = clash;
+    if (at < 0) for (let k = out.length - 1; k >= 0; k--) if (!hard.has(out[k]) && !mine.has(out[k]) && BOOTS.test(out[k]) === BOOTS.test(it)) { at = k; break; }
+    if (at < 0) continue;
+    out[at] = it; mine.add(it);
+  }
+  const merged: QuestMerge[] = [];
+  if (T481.on) for (const n of need) {
+    const into = n.all ? QUEST_MERGE[n.items.join('|')] : undefined;
+    if (into && n.items.every((i) => hasItem(out, i))) merged.push({ card: n.card, items: n.items.map((i) => out.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed: [] });
+  }
+  const named = (s: ItemSwap): ItemSwap => ({ ...s, in: shopName(s.in), out: shopName(s.out) });
+  return { items: out.map(shopName), swaps: applied.filter((s) => out.includes(s.in)).map(named), ...(merged.length ? { merged } : {}) };
+}
 function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
   unused = unusedFor(win?.champion, win?.held ?? []);

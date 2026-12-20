@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, fitOffer, fitRaw, popularOther, routeAlt, setAltTree } from '../../src/app/augmentTree.js';
+import { adaptItems, ADAPT_FLEX, altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, lineForOwned, neededItems, fitOffer, fitRaw, popularOther, routeAlt, setAltTree } from '../../src/app/augmentTree.js';
 import { altBuild, altFit, altTeam, ALT_TEAM_STEP } from '../../src/app/altTree.js';
 import { ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_ITEM_DEEP, ALT_ITEMS } from '../../src/ai/altTreeData.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
@@ -234,6 +234,25 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     const ez = altBuild(champ('Ezreal'), [idOf('Upgrade Sheen'), idOf('Jeweled Bracelet')])!.items;
     expect(ez.filter((i) => ['Trinity Force', 'Essence Reaver', 'Lich Bane', 'Iceborn Gauntlet'].includes(i)).length).toBeLessThanOrEqual(1);
     for (const i of ['Titanic Hydra', 'Sundered Sky', "Overlord's Bloodmail"]) expect(ez).not.toContain(i);
+  });
+  it('owner 12-20: the alternate build shows as built (Upgrade Collector keeps The Collector), crit builds fill crit to 100, casters skip attack items', () => {
+    setAltTree(true);
+    const olaf = AUGMENT_TREES['2'], held = [idOf('Soul Siphon'), idOf('Upgrade Collector')];
+    const line = buildLine(olaf, held)!;
+    const need = neededItems([{ ids: [held[0]], name: 'Soul Siphon' }, { ids: [held[1]], name: 'Upgrade Collector' }]);
+    for (const bought of [[], ['Infinity Edge', 'Experimental Hexplate']]) {
+      const shown = adaptItems(lineForOwned(olaf, line, bought).items, { damage: 'physical', frontline: true }, undefined, need, { champion: 2, held }, ADAPT_FLEX.slots, bought);
+      expect(shown.items).toContain('The Collector');
+      for (const b of bought) expect(shown.items).toContain(b);
+      expect(shown.items.filter((i) => !line.items.includes(i)).every((i) => bought.includes(i))).toBe(true);   // no measured swap
+    }
+    const crit = (items: string[]) => items.reduce((s, i) => s + (ALT_CRITPCT[i] ?? 0), 0);
+    for (const c of ['Olaf', 'Xin Zhao', 'Kayle', 'Sion']) expect(25 + crit(altBuild(champ(c), [idOf('Soul Siphon')])!.items)).toBeGreaterThanOrEqual(100);
+    for (const c of ['Veigar', 'Brand']) for (const i of ['Trinity Force', "Berserker's Greaves", 'Phantom Dancer', 'Lich Bane']) expect(altBuild(champ(c), [idOf('Critical Rhythm')])!.items).not.toContain(i);
+    // review 7: a card's item-only trigger is bought (Ice Cold needs a slow); ultimate items drop when the ultimate is locked; ability and on-hit crit cards keep a caster magic
+    expect(altBuild(champ('Lucian'), [idOf('Ice Cold'), idOf('Critical Rhythm')])!.items.some((i) => ALT_ITEMS[i]?.includes('slow'))).toBe(true);
+    expect(altBuild(champ("Kha'Zix"), [idOf('Infinite Recursion'), idOf('Back To Basics')])!.items).not.toContain('Axiom Arc');
+    for (const c of ['Azir', 'Diana', 'Gwen']) expect(altBuild(champ(c), [idOf('Jeweled Bracelet'), idOf('Double Tap')])!.items).toContain("Nashor's Tooth");
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });
