@@ -188,7 +188,7 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Zeri'))!.items).toContain('Infinity Edge');
     expect(altBuild(champ('Sona'))!.items).not.toContain("Rabadon's Deathcap");
     // a resist cut is not penetration: mages keep Shadowflame beside Cryptbloom and Bloodletter's Curse; no AP tear on an AD build
-    expect(altBuild(champ('Ziggs'))!.items).toEqual(expect.arrayContaining(['Cryptbloom', "Bloodletter's Curse", 'Shadowflame']));
+    { const z = altBuild(champ('Ziggs'))!.items; expect(z).toEqual(expect.arrayContaining(['Cryptbloom', "Bloodletter's Curse"])); expect(z.some((i) => ['Shadowflame', "Liandry's Torment"].includes(i))).toBe(true); }   // review 7: Liandry's prints 15 magic penetration, so it shares the two-penetration limit with Shadowflame
     expect(altBuild(champ('Ziggs'))!.items).not.toContain('Riftmaker');
     expect(altBuild(champ('Pantheon'), [idOf('Overflow')])!.items).not.toContain("Archangel's Staff");
     // a multiplier is never the first item
@@ -225,6 +225,15 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Lee Sin'))!.items).not.toContain('Infinity Edge');
     expect(altBuild(champ('Akali'))!.items[0]).not.toBe('Void Staff');
     expect(altBuild(champ('Jinx'))!.items).not.toContain('Hubris');
+    // review 7 (texts only): locking R turns off a held ultimate card; a blink-only R leaves no dash; Shark Bait's control comes after death;
+    // an immobilize passive needs an immobilize; one Spellblade; a ranged damage dealer takes no tank road from a card
+    expect(altFit(champ('Syndra'), idOf('Back To Basics'), [idOf('Fey Magic'), idOf('Blue Barrier')]).fit).toBeLessThan(35);
+    expect(altFit(champ('Kassadin'), idOf('Dashing'), [idOf('Back To Basics')]).dead).toBe(true);
+    expect(altFit(champ('Alistar'), idOf('Shark Bait'), [idOf('Courage of the Colossus'), idOf('Soul Eater')]).fit).toBeLessThan(70);
+    expect(altBuild(champ('Yuumi'))!.items).not.toContain('Imperial Mandate');
+    const ez = altBuild(champ('Ezreal'), [idOf('Upgrade Sheen'), idOf('Jeweled Bracelet')])!.items;
+    expect(ez.filter((i) => ['Trinity Force', 'Essence Reaver', 'Lich Bane', 'Iceborn Gauntlet'].includes(i)).length).toBeLessThanOrEqual(1);
+    for (const i of ['Titanic Hydra', 'Sundered Sky', "Overlord's Bloodmail"]) expect(ez).not.toContain(i);
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

@@ -3,7 +3,7 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_IMMOB, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -26,6 +26,8 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   const dead = (note: string): AltFit => ({ fit: 8, dead: true, champion: -42, crit: 0, link: 0, linked: [], note });
   const supplied = (x: string) => has.has(x) || (!c.co && H.some((h) => h.c.d.includes(x)));
   if (H.some((h) => h.c.e.includes('ult')) && [...c.h, ...c.s].flat().includes('ult')) return dead('الألتي مقفل ببطاقة عندك');
+  // a card that locks the ultimate turns off a held card that needs it (review 7)
+  if (c.e.includes('ult') && H.some((h) => [...h.c.h, ...h.c.s].flat().some((x) => x === 'ult' || x === 'ult_damage'))) return { fit: 25, dead: false, champion: -25, crit: 0, link: 0, linked: [], note: 'تقفل الألتي اللي تحتاجه بطاقة عندك' };
   let v = 50, note: string | undefined;
   // the chosen ability: the card sits on ONE of Q, W, E, and that ability itself must do what the card needs
   const sw = ALT_SLOTW[c.n];
@@ -54,7 +56,9 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   // a card that turns AD (or AP) into something else takes away the damage of what grows with it (owner 12-19, Tickle Monster on Olaf)
   if (ch?.kad !== undefined) for (const x of ['ad', 'ap']) if (c.e.includes(x)) { const k = x === 'ad' ? ch.kad : (ch.kap ?? 0), on = H.some((h) => h.c.n !== c.n && h.c.r.includes('onhit')); let d = Math.min(12, 6 * k) + (x === 'ad' && ch.atk >= 2 && ch.sc.includes('ad') ? 3 : 0); if (on) d *= 0.25; if (d >= 1) v -= d; }   // on the on-hit road little is lost
   // a close-fight card does little for one who hits from far; a card that only makes you tanky does little for a damage dealer (owner 12-20)
-  if (ch && c.e.includes('close') && has.has('melee')) v -= 8;   // knocks a melee champion out of his fight
+  if (ch && c.e.includes('close') && has.has('melee')) v -= 8;
+  // a card built on dashes counts little when his only dash is the ultimate or the passive (review 7)
+  if (ch && c.h.some((alt) => alt.length === 1 && alt[0] === 'dash') && ![ch.q, ch.w, ch.e].some((T) => T.some((x) => x === 'dash' || x === 'blink'))) v -= 15;   // knocks a melee champion out of his fight
   if (ch?.us !== undefined && c.e.includes('ult')) v -= Math.max(-9, Math.min(9, 3 * (ch.us - 2)));   // locking the ultimate costs what it is worth
   if (ch && c.r.includes('enchanter') && !has.has('heal_ally') && !has.has('shield_ally')) v -= 6;   // his heals and shields are only for himself
   if (ch && c.r.includes('bruiser') && !c.e.includes('range') && has.has('ranged') && has.has('long_range')) v -= 6;
@@ -185,7 +189,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   for (const k of ch.sc) { const m = SM[k]; if (m && !((m === 'crit' || m === 'as') && !has.has('attack'))) add(m, 1.5 * w0 * (m === 'hsp' ? 1 - off('enchanter') : 1), 'the champion'); }
   if (has.has('onhit') && !ch.sc.includes('crit')) add('onhit', 1.5 * w0, 'the champion');
   for (const c of H) {
-    for (const r of c.r) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);
+    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]))) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
     for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 2, c.n);
     for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1) add(x, 3, c.n);
     // an item powers what nothing else gives this card
@@ -258,6 +262,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (nd.includes('heal_or_shield_ally') && !hasAny('heal_ally', 'shield_ally')) sc = -9;
       if (nd.includes('ult_damage') && (ultLocked || !has.has('ult_damage'))) sc = -9;
       if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
+      if (ALT_IMMOB.includes(n) && !hasAny('cc')) sc = -9;   // its passive fires on an immobilize, and he has none
       if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
     }
     if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
