@@ -215,6 +215,16 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     // «بالتفكير المنطقي»: close-fight cards drop on long-range champions, tank-only cards on damage dealers
     expect(of('Lonely Warrior', 'Caitlyn')).toBeLessThan(of('Lonely Warrior', 'Garen'));
     expect(of('Tank Engine', 'Jinx')).toBeLessThan(of('Tank Engine', 'Malphite'));
+    expect(of('Critical Healing', 'Darius')).toBeLessThan(of('Critical Healing', 'Soraka'));   // his heal is only for himself
+    // «من فهمك»: Recoil throws a melee champion out of his fight; locking a strong ultimate costs more
+    expect(of('Recoil', 'Zed')).toBeLessThan(of('Recoil', 'Veigar'));
+    expect(of('Back To Basics', 'Orianna')).toBeLessThan(of('Back To Basics', 'Veigar'));
+    expect(altFit(champ('Katarina'), idOf('Skilled Sniper'), []).dead).toBe(true);
+    // items «من فهمك»: no crit where the kit has none, no penetration item first, no lethality on a crit carry
+    expect(altBuild(champ('Lee Sin'))!.items).not.toContain('The Collector');
+    expect(altBuild(champ('Lee Sin'))!.items).not.toContain('Infinity Edge');
+    expect(altBuild(champ('Akali'))!.items[0]).not.toBe('Void Staff');
+    expect(altBuild(champ('Jinx'))!.items).not.toContain('Hubris');
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

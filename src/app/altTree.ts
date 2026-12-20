@@ -54,6 +54,9 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   // a card that turns AD (or AP) into something else takes away the damage of what grows with it (owner 12-19, Tickle Monster on Olaf)
   if (ch?.kad !== undefined) for (const x of ['ad', 'ap']) if (c.e.includes(x)) { const k = x === 'ad' ? ch.kad : (ch.kap ?? 0), on = H.some((h) => h.c.n !== c.n && h.c.r.includes('onhit')); let d = Math.min(12, 6 * k) + (x === 'ad' && ch.atk >= 2 && ch.sc.includes('ad') ? 3 : 0); if (on) d *= 0.25; if (d >= 1) v -= d; }   // on the on-hit road little is lost
   // a close-fight card does little for one who hits from far; a card that only makes you tanky does little for a damage dealer (owner 12-20)
+  if (ch && c.e.includes('close') && has.has('melee')) v -= 8;   // knocks a melee champion out of his fight
+  if (ch?.us !== undefined && c.e.includes('ult')) v -= Math.max(-9, Math.min(9, 3 * (ch.us - 2)));   // locking the ultimate costs what it is worth
+  if (ch && c.r.includes('enchanter') && !has.has('heal_ally') && !has.has('shield_ally')) v -= 6;   // his heals and shields are only for himself
   if (ch && c.r.includes('bruiser') && !c.e.includes('range') && has.has('ranged') && has.has('long_range')) v -= 6;
   if (ch && c.r.includes('tank') && !c.r.some((x) => ['caster','attack','crit','onhit','hybrid','speed','summoner','utility','ap_burst','ap_dot','enchanter'].includes(x)) && ['marksman', 'mage', 'assassin'].includes(ch.roles[0])) v -= 6;
   // a card that gives only one damage type is wasted on a champion who builds none of it (owner 12-20)
@@ -197,6 +200,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   for (const c of H) for (const x of c.e) if (x !== 'mana' && D[x] > 0) D[x] = 0;
   // a melee champion who is not an assassin walks into five enemies: he needs to last
   if (has.has('melee') && !ch.roles.includes('assassin') && !(tankTurn > 0)) { add('hp', 1.5, 'the champion is melee'); add('armor', 0.75, 'the champion is melee'); add('mr', 0.75, 'the champion is melee'); if (has.has('heal_self')) add('hsp', 1, 'the champion heals himself'); }
+  // crit is bought only where the kit grows with it or a card asks for it (owner 12-20, Lee Sin)
+  if (!ch.sc.includes('crit') && !ch.kc?.kit && !H.some((c) => c.g.includes('crit') || [...c.h, ...c.s].flat().includes('crit') || c.r.includes('crit'))) D.crit = 0;
   if (ch.kc?.noDmg && D.crit > 0) D.crit *= 0.5;
   if (ch.kc?.fixedAS && D.as > 0) D.as *= 0.4;
   let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0) - (has.has('crit') && ch.kad !== undefined && ch.kad >= (ch.kap ?? 0) ? (ch.ans.crit || 0) : 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
@@ -255,6 +260,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
       if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
     }
+    if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
     if (teams && teams.tanks >= 3 && sc > 0) { if (ALT_PEN_PCT.includes(n)) sc += 1.5; else if (ALT_PEN_FLAT.includes(n)) sc -= 1.5; }   // enemy tanks: percent penetration over flat
     return { n, s: sc, used, card };
   };
@@ -315,6 +321,19 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
         picked[i] = { ...score(n), used: true };
         return;
       }
+      // the crit item takes its non-crit twin's place, and the weakest crit item gives way to a damage item so crit stays at 100 (owner 12-20, Lucian)
+      if (gr) {
+        const i = picked.findIndex((p) => ALT_ITEM_DEEP[p.n]?.g === gr && free(p));
+        if (i >= 0) {
+          const k = picked.map((_, j) => j).filter((j) => j !== i && free(picked[j]) && !ALT_CRIT_AMP.includes(picked[j].n) && (ALT_CRITPCT[picked[j].n] ?? 0) > 0).sort((x, y) => picked[x].s - picked[y].s)
+            .find((j) => cardCrit + picked.reduce((s, p, q) => s + (q === i || q === j ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100);
+          if (k !== undefined) {
+            const sd = ap ? 'ap' : 'ad';
+            const rep = Object.keys(ALT_ITEMS).filter((m) => ALT_ITEMS[m].includes(sd) && !ALT_ITEMS[m].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[m].includes('crit') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && m !== n && !picked.some((p) => p.n === m) && !ALT_ITEM_DEEP[m]?.g).map(score).filter((x) => x.s > 0).sort((x, y) => y.s - x.s)[0];
+            if (rep) { picked[i] = { ...score(n), used: true }; picked[k] = rep; }
+          }
+        }
+      }
     };
     if (crB()) put(ALT_CRIT_AMP[0]);
     if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort((x, y) => y.s - x.s)[0]?.n);
@@ -331,7 +350,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   }
   const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
   const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s);
-  if (order.length > 1 && [...ALT_AMP, ...ALT_CRIT_AMP].includes(order[0].n) && !order[0].quest) { const [x] = order.splice(0, 1); order.splice(1, 0, x); }   // a multiplier needs a damage item before it
+  { const later = (n: string) => [...ALT_AMP, ...ALT_CRIT_AMP].includes(n) || (ALT_PEN_PCT.includes(n) && !ALT_SHRED.includes(n)); if (order.length > 1 && later(order[0].n) && !order[0].quest) { const j = order.findIndex((p) => !later(p.n) && !p.quest && !(ALT_ITEMS[p.n] ?? '').includes('boots')); if (j > 0) { const [x] = order.splice(j, 1); order.unshift(x); } } }   // a multiplier or a penetration item needs a damage item before it
   const bi = order.findIndex((p) => tags(p).includes('boots'));
   const after = Math.max(1, order.filter((p) => p.merge).length + (order.some((p) => !p.merge && tags(p).includes('stacking') && p.card) ? 1 : 0));
   if (bi >= 0 && bi !== after) { const [b] = order.splice(bi, 1); order.splice(Math.min(after, order.length), 0, b); }
