@@ -209,6 +209,9 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(of('No Mana, No Problem', 'Ryze')).toBeLessThan(of('No Mana, No Problem', 'Lux'));
     expect(of('Heavy Is The Crown', 'Hecarim')).toBeLessThan(of('Heavy Is The Crown', 'Garen'));
     expect(of('Celestial Body', 'Jinx')).toBeLessThan(of('Celestial Body', 'Malphite'));
+    // «مابي يجيني بلدات غلط»: a one-damage-type card is wasted on a champion who builds none of it
+    expect(of('Phenomenal Evil', 'Fiora')).toBeLessThan(of('Phenomenal Evil', 'Lux') - 5);
+    expect(of('Bouncing Bees', 'Gwen')).toBeLessThan(of('Bouncing Bees', 'Jax') - 5);
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });
