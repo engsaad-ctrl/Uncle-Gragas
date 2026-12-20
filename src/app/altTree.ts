@@ -32,15 +32,16 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   // the chosen ability: the card sits on ONE of Q, W, E, and that ability itself must do what the card needs
   const sw = ALT_SLOTW[c.n];
   if (sw && ch) {
-    const sc = (k: 'Q' | 'W' | 'E'): number | null => {
-      const T = k === 'Q' ? ch.q : k === 'W' ? ch.w : ch.e;
+    const sc = (k: 'Q' | 'W' | 'E' | 'R'): number | null => {
+      const T = k === 'Q' ? ch.q : k === 'W' ? ch.w : k === 'E' ? ch.e : ch.r ?? [];
       if (T.includes('no_cast') && ALT_NEEDS_CAST.includes(c.n)) return null;   // fires on a cast or brings a cooldown back: an ability never cast cannot carry it
       const t1 = (x: string) => x === 'lasting' ? ALT_LASTING.some((y) => T.includes(y)) : x === 'window' ? ALT_WINDOW.some((y) => T.includes(y)) && !T.includes('channel') : T.includes(x);
       const tt = (x: string) => x.split('&').every(t1);
       if (sw.must.length && !sw.must.some(tt)) return sw.must[0] === 'lasting' || sw.must[0] === 'window' ? -15 : null;
       return 4 * Math.min(3, sw.like.filter(tt).length) - 6 * sw.avoid.filter(tt).length - (T.includes('no_cast') ? 10 : 0);
     };
-    const got = (key ? [key] : (['Q', 'W', 'E'] as const)).map(sc).filter((x): x is number => x !== null);
+    // a card whose text gives ultimates more may sit on the ultimate too, unless a held card locked it (review 7)
+    const got = (key ? [key] : [...(['Q', 'W', 'E'] as const), ...(sw.r && ch.r?.length && !H.some((h) => h.c.e.includes('ult')) ? ['R' as const] : [])]).map(sc).filter((x): x is number => x !== null);
     if (!got.length) return dead(key ? 'القدرة المعروضة لا تفعل ما تحتاجه البطاقة' : 'لا توجد عندك قدرة تفعل ما تحتاجه البطاقة');
     v += Math.max(...got);
     // a card that powers ONE ability is worth that ability's damage: a tank's or a support's abilities hold and protect more than they hurt
@@ -80,8 +81,10 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   if (ch && (ch.roles[0] === 'tank' || ch.roles[0] === 'support') && !has.has('onhit') && c.r.length && c.r.every((r) => DMGR.includes(r) || r === 'caster') && c.r.some((r) => DMGR.includes(r))) v -= 4;
   if (ch && c.sd) { const at = has.has('attack') || has.has('onhit') || has.has('crit'), ab = has.has('ability'); if (c.sd === 1 && !at && ab) v -= 12; if (c.sd === -1 && !ab && at) v -= 12; }
   if (c.h.flat().includes('ranged') && has.has('melee')) return dead('تحتاج بطلاً بعيد المدى');
-  const heldCrit = H.reduce((t, h) => t + h.c.cr, 0), crit = c.cr && heldCrit + c.cr > 100 ? -15 : 0;
-  const links = H.map((h) => [h.id, altLinkPoints(id, h.id)] as const).filter(([, p]) => p !== 0), link = 6 * links.reduce((t, [, p]) => t + p, 0);
+  // crit counts as the kit counts it (doubled, or 50 from the kit itself); a card that gives only crit keeps of its links the share of its crit still under 100 (review 7)
+  const cxF = ch?.kc?.x2 ? 2 : 1, eff = H.reduce((t, h) => t + h.c.cr, 0) * cxF + (ch?.kc?.kit ? 50 : 0), cc = c.cr * cxF, crit = cc && eff + cc > 100 ? -15 : 0;
+  const use = cc && c.g.length === 1 && c.g[0] === 'crit' ? Math.max(0, Math.min(1, (100 - eff) / cc)) : 1;
+  const links = H.map((h) => [h.id, altLinkPoints(id, h.id)] as const).filter(([, p]) => p !== 0), link = 6 * links.reduce((t, [, p]) => t + (p > 0 ? p * use : p), 0);
   return { fit: Math.max(0, Math.min(100, Math.round(v + crit + link))), dead: false, champion: v - 50, crit, link, linked: links.filter(([, p]) => p > 0).map(([h]) => h), note };
 }
 
@@ -176,7 +179,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   const off = (r: string) => r === 'enchanter' ? (supN ? 0 : lean(dmgN + tankN + spdN)) : r === 'tank' ? (tankN ? 0 : lean(dmgN + supN + spdN)) : 0;
   const tankTurn = dmgN || supN ? 0 : lean(tankN);
   // every direction: two held cards that build in a direction the champion does not open with step his own stats back
-  const own = H.some((c) => c.r.some((x) => open.includes(x))), turnAll = own ? 0 : lean(H.filter((c) => c.r.some((x) => ALT_ROUTE[x])).length);
+  // a damage card on a champion who deals damage keeps his own stats (owner 12-20 games, Yasuo went full tank)
+  const dd = !['tank', 'support'].includes(ch.roles[0]), own = H.some((c) => c.r.some((x) => open.includes(x) || (dd && DMG.includes(x)))), turnAll = own ? 0 : lean(H.filter((c) => c.r.some((x) => ALT_ROUTE[x])).length);
   const w0 = (H.length ? Math.max(0.4, 1 - 0.3 * H.length) : 1) * (1 - 0.7 * turnAll);
   const top = Math.max(1, ...Object.entries(ch.ans).filter(([k]) => !((k === 'crit' || k === 'as') && !has.has('attack'))).map(([, v]) => v));
   for (const [k, v] of Object.entries(ch.ans)) if (v > 0 && !((k === 'crit' || k === 'as') && !has.has('attack'))) add(k, Math.min(k === 'mpen' || k === 'apen' ? 2.5 : 4, 4 * v / top) * w0 * (ch.roles[0] === 'tank' ? 0.4 : 1), 'the champion');
@@ -190,8 +194,10 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (has.has('onhit') && !ch.sc.includes('crit')) add('onhit', 1.5 * w0, 'the champion');
   // a magic caster who rarely attacks and grows with no attack stat takes a card's crit, not its attack road nor items for its attacks (owner 12-20, Veigar)
   const noAtk = ch.atk <= 1 && ch.magic && ['mage', 'support'].includes(ch.roles[0]) && !ch.sc.some((s) => ['as', 'crit', 'onhit'].includes(s));
+  // a champion who deals damage and holds a damage card takes a tank card's road at half: the card brings its own defence (owner 12-20 games, Yasuo)
+  const tankHalf = !['tank', 'support'].includes(ch.roles[0]) && H.some((c) => c.r.some((x) => DMG.includes(x)));
   for (const c of H) {
-    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && noAtk)) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
+    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && noAtk)) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, r === 'tank' && tankHalf ? v / 2 : v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
     for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 2, c.n);
     for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 3, c.n);
     // an item powers what nothing else gives this card
@@ -245,7 +251,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   const score = (n: string): Pick => {
     const t = ALT_ITEMS[n];
     let sc = 0, used = false, card = !H.length;
-    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
+    // an attack proc that grows with health only is no attack damage for a damage dealer's attack cards (owner 12-20 games, Nocturne took Heartsteel first)
+    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
     if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
     if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
@@ -255,6 +262,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (t.includes('hsp') && !dp?.sup && !ench && !has.has('heal_self') && !has.has('shield_self') && !H.some((c) => c.d.includes('heal_self') || c.d.includes('shield_self')) && sc > 0) sc *= 0.4;
     if (dp?.sup && !ench) sc = -9;
     if (t.includes('onhit') && !(D.onhit > 0) && ch.atk < 3 && sc > 0) sc *= 0.5;
+    if (t.includes('onhit') && ch.kc?.fixedAS && sc > 0) sc *= 0.5;   // a fixed attack speed fires on-hit effects few times (owner 12-20 games, Jhin)
     if (dp && sc > 0) {
       const nd = dp.nd;
       if (nd.includes('attack') && ch.atk <= 1 && !H.some((c) => c.r.some((x) => ['attack', 'onhit', 'crit', 'hybrid'].includes(x)))) sc = sc * 0.4 - 2;
@@ -377,6 +385,12 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
+  }
+  // a kit whose damage grows with mana keeps one mana item, whatever the cards weigh (owner 12-20 games, Ryze lost Archangel's Staff)
+  if (ch.sc.includes('mana') && !picked.some((p) => tags(p).includes('mana'))) {
+    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('mana') && !ALT_ITEMS[n].includes('boots') && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !picked.some((p) => p.n === n)).map(score).sort((a, b) => b.s - a.s)[0];
+    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+    if (it && i >= 0) picked[i] = { ...it, used: true };
   }
   // a card whose trigger only an item can give gets that item: the best one takes the weakest free slot (review 7, Ice Cold with no slow in the build)
   for (const c of H) for (const alt of c.h) if (alt.length === 1) {

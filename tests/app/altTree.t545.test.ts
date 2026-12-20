@@ -253,6 +253,19 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Lucian'), [idOf('Ice Cold'), idOf('Critical Rhythm')])!.items.some((i) => ALT_ITEMS[i]?.includes('slow'))).toBe(true);
     expect(altBuild(champ("Kha'Zix"), [idOf('Infinite Recursion'), idOf('Back To Basics')])!.items).not.toContain('Axiom Arc');
     for (const c of ['Azir', 'Diana', 'Gwen']) expect(altBuild(champ(c), [idOf('Jeweled Bracelet'), idOf('Double Tap')])!.items).toContain("Nashor's Tooth");
+    // review 7: crit counted as the kit counts it (It's Critical on Yasuo at 100% gives nothing); ultimate-bonus cards may sit on the ultimate; terrain only where made; passives are never cast
+    expect(altFit(champ('Yasuo'), idOf("It's Critical"), [idOf('Double Tap'), idOf('Critical Rhythm')]).fit).toBeLessThan(altFit(champ('Jinx'), idOf("It's Critical"), [idOf('Double Tap'), idOf('Critical Rhythm')]).fit - 30);
+    expect(altFit(champ('Jarvan IV'), idOf("Terrain'd")).dead).toBe(false);
+    expect(altFit(champ('Lee Sin'), idOf('Chain Reaction'), [idOf('Back To Basics')]).dead).toBe(true);
+    for (const c of ['Kayn', 'Graves']) expect(altFit(champ(c), idOf("Terrain'd")).dead).toBe(true);
+    expect(altFit(champ('Teemo'), idOf('Flow of Spirit'), [], 'E').dead).toBe(true);
+    expect(altFit(champ('Vi'), idOf('Reload'), [], 'W').dead).toBe(true);
+    // owner 12-20 games: a damage champion with a damage card keeps his damage (Yasuo), a mana-scaling kit keeps a mana item (Ryze), a fixed attack speed skips on-hit items (Jhin)
+    const yas = altBuild(champ('Yasuo'), [idOf('The Boom and the Bass'), idOf('Mad Scientist'), idOf('BEES!!!'), idOf("Outlaw's Grit")])!.items;
+    expect(yas.filter((i) => ['Heartsteel', 'Warmog\'s Armor', "Jak'Sho, The Protean", "Overlord's Bloodmail", 'Thornmail'].includes(i)).length).toBeLessThanOrEqual(2);
+    expect(altBuild(champ('Ryze'), [idOf('Double Time'), idOf('Forged By The Master'), idOf('Skilled Sniper'), idOf('Purist - Caster')])!.items.some((i) => ALT_ITEMS[i]?.includes('mana'))).toBe(true);
+    expect(altBuild(champ('Jhin'), [idOf('Big Shot'), idOf('Vulnerability'), idOf('Juiced')])!.items).not.toContain('Blade of The Ruined King');
+    expect(altBuild(champ('Nocturne'), [idOf('Tap Dancer'), idOf('Scopiest Weapons'), idOf("Dawnbringer's Resolve"), idOf('The Boom and the Bass')])!.items[0]).not.toBe('Heartsteel');
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });
