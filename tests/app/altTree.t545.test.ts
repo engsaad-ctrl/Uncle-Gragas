@@ -203,6 +203,12 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(of('Tickle Monster')).toBeLessThan(of('Tickle Monster', 'Teemo') - 10);
     // «تنفع للي بيلعب اون هت»: on the on-hit road it keeps its value
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Juiced')]).fit).toBeGreaterThan(of('Tickle Monster') + 10);
+    // «فكر بحالات اخرى»: every card that takes a stat away costs the champion who grows with it
+    expect(of('Glass Cannon', 'Sion')).toBeLessThan(of('Glass Cannon', 'Zed'));
+    expect(of('Big Shot', "Kog'Maw")).toBeLessThan(of('Big Shot', 'Draven'));
+    expect(of('No Mana, No Problem', 'Ryze')).toBeLessThan(of('No Mana, No Problem', 'Lux'));
+    expect(of('Heavy Is The Crown', 'Hecarim')).toBeLessThan(of('Heavy Is The Crown', 'Garen'));
+    expect(of('Celestial Body', 'Jinx')).toBeLessThan(of('Celestial Body', 'Malphite'));
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

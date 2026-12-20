@@ -53,6 +53,9 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
     if (g.has('ad') && !g.has('ap')) { if ((ch.kad ?? 0) >= 1.5) v += 3; if (ch.atk >= 3 && ch.sc.includes('ad')) v += 3; } }   // an AD card where the abilities or the attacks grow with AD
   // a card that turns AD (or AP) into something else takes away the damage of what grows with it (owner 12-19, Tickle Monster on Olaf)
   if (ch?.kad !== undefined) for (const x of ['ad', 'ap']) if (c.e.includes(x)) { const k = x === 'ad' ? ch.kad : (ch.kap ?? 0), on = H.some((h) => h.c.n !== c.n && h.c.r.includes('onhit')); let d = Math.min(12, 6 * k) + (x === 'ad' && ch.atk >= 2 && ch.sc.includes('ad') ? 3 : 0); if (on) d *= 0.25; if (d >= 1) v -= d; }   // on the on-hit road little is lost
+  // every stat a card takes away costs the growth his kit has with it (owner 12-19); less damage suits a tank, not a damage dealer
+  if (ch) for (const x of c.e) if (['as', 'hp', 'mana', 'ms'].includes(x) && ch.sc.includes(x)) v -= ch.sc[0] === x ? 10 : 7;
+  if (ch && c.e.includes('damage')) v += ['tank', 'support'].includes(ch.roles[0]) ? 4 : -6;
   if (ch && c.g.includes('vamp') && has.has('heal_self') && has.has('melee')) v += 5;   // he heals himself in melee
   // ultimate cards are worth what the ultimate is worth
   if (ch?.us !== undefined && ([...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste'))) v += Math.max(-9, Math.min(9, 3 * (ch.us - 2)));
