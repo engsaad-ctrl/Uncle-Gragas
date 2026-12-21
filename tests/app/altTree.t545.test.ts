@@ -266,6 +266,17 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Ryze'), [idOf('Double Time'), idOf('Forged By The Master'), idOf('Skilled Sniper'), idOf('Purist - Caster')])!.items.some((i) => ALT_ITEMS[i]?.includes('mana'))).toBe(true);
     expect(altBuild(champ('Jhin'), [idOf('Big Shot'), idOf('Vulnerability'), idOf('Juiced')])!.items).not.toContain('Blade of The Ruined King');
     expect(altBuild(champ('Nocturne'), [idOf('Tap Dancer'), idOf('Scopiest Weapons'), idOf("Dawnbringer's Resolve"), idOf('The Boom and the Bass')])!.items[0]).not.toBe('Heartsteel');
+    // review 8 (creators' reasons, checked on the texts): a melee-making card drops ranged-only items, abilities that apply on-hit keep on-hit items, a heal-or-shield trigger is bought, polymorph is no immobilize, burns feed Vulnerability, 'spines' is no spin
+    expect(altBuild(champ('Jinx'), [idOf('Draw Your Sword'), idOf('Double Tap')])!.items).not.toContain("Runaan's Hurricane");
+    expect(altBuild(champ('Heimerdinger'), [idOf('Ethereal Weapon')])!.items.some((i) => ALT_ITEMS[i]?.includes('onhit'))).toBe(true);
+    expect(altBuild(champ('Miss Fortune'), [idOf('Enchanting Butterflies')])!.items.some((i) => ['heal_ally', 'shield_ally'].some((x) => ALT_ITEMS[i]?.includes(x)))).toBe(true);
+    expect(altFit(champ('Lissandra'), idOf('Cruelty'), [idOf('Fey Magic')]).fit).toBeLessThanOrEqual(altFit(champ('Lissandra'), idOf('Cruelty'), []).fit);
+    expect(altFit(champ('Zyra'), idOf('Spin To Win'), []).dead).toBe(true);
+    // review 8 batch 2: a converter makes the other damage stat his (escAPADe), item mana is bought for No Mana, No Problem, enemy healers take the healing-cut penetration piece
+    expect(altFit(champ('Draven'), idOf('Witchful Thinking'), [idOf('escAPADe')]).fit).toBeGreaterThan(altFit(champ('Draven'), idOf('Witchful Thinking'), []).fit);
+    expect(altBuild(champ('Kennen'), [idOf('No Mana, No Problem')])!.items.some((i) => ALT_ITEMS[i]?.includes('mana'))).toBe(true);
+    expect(altBuild(champ('Graves'), [], { tanks: 0, cc: 0, healers: 3 })!.items).toContain('Mortal Reminder');
+    expect(altBuild(champ('Graves'), [], { tanks: 0, cc: 0, healers: 0 })!.items).not.toContain('Mortal Reminder');
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
   });
 });

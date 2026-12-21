@@ -3,7 +3,7 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_IMMOB, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_IMMOB, ALT_GRIEV, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -65,7 +65,7 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   if (ch && c.r.includes('bruiser') && !c.e.includes('range') && has.has('ranged') && has.has('long_range')) v -= 6;
   if (ch && c.r.includes('tank') && !c.r.some((x) => ['caster','attack','crit','onhit','hybrid','speed','summoner','utility','ap_burst','ap_dot','enchanter'].includes(x)) && ['marksman', 'mage', 'assassin'].includes(ch.roles[0])) v -= 6;
   // a card that gives only one damage type is wasted on a champion who builds none of it (owner 12-20)
-  if (ch) { const g = new Set(c.g); for (const [x, y] of [['ap', 'ad'], ['ad', 'ap']]) if (g.has(x) && !g.has(y) && !ch.sc.includes(x)) v -= 8; }
+  if (ch) { const g = new Set(c.g); for (const [x, y] of [['ap', 'ad'], ['ad', 'ap']]) if (g.has(x) && !g.has(y) && !ch.sc.includes(x) && !H.some((h) => h.c.e.includes(x) && h.c.g.includes(y) && ch.sc.includes(y))) v -= 8; }   // unless a held card converts it into his stat (review 8, escAPADe)
   // every stat a card takes away costs the growth his kit has with it (owner 12-19); less damage suits a tank, not a damage dealer
   if (ch) for (const x of c.e) if (['as', 'hp', 'mana', 'ms'].includes(x) && ch.sc.includes(x)) v -= ch.sc[0] === x ? 10 : 7;
   if (ch && c.e.includes('damage')) v += ['tank', 'support'].includes(ch.roles[0]) ? 4 : -6;
@@ -167,6 +167,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   const ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
   if (!ch) return undefined;
   const H = heldCards(held).map((h) => h.c), D: Record<string, number> = {}, src: Record<string, Set<string>> = {}, has = new Set(ch.has.filter((x) => !(ch.ro?.includes(x) && heldCards(held).some((h) => h.c.e.includes('ult'))))), R = new Set(ch.roles), magic = ch.magic;
+  if (H.some((c) => c.e.includes('range'))) { has.delete('ranged'); has.add('melee'); }   // a card that takes the attack range away makes him melee: no ranged-only items (review 8, Draw Your Sword)
   const add = (k: string, v: number, who: string) => { D[k] = (D[k] || 0) + v; if (v > 0) (src[k] ??= new Set()).add(who); };
   const open = R.has('marksman') ? (ch.sc.includes('ap') && !ch.sc.includes('crit') ? ['onhit', 'attack'] : ['crit', 'attack']) : R.has('tank') ? ['tank'] : R.has('mage') ? ['ap_burst', 'caster'] : R.has('assassin') ? [magic ? 'ap_burst' : 'lethality'] : R.has('fighter') ? ['bruiser'] : R.has('support') ? [(has.has('heal_ally') || has.has('shield_ally')) && ch.roles[0] === 'support' ? 'enchanter' : magic ? 'ap_burst' : 'tank'] : [magic ? 'ap_burst' : 'bruiser'];
   // the cards can turn the whole build: each held damage card, with no support or tank card held, takes half of the champion's support/tank opening away
@@ -194,12 +195,14 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (has.has('onhit') && !ch.sc.includes('crit')) add('onhit', 1.5 * w0, 'the champion');
   // a magic caster who rarely attacks and grows with no attack stat takes a card's crit, not its attack road nor items for its attacks (owner 12-20, Veigar)
   const noAtk = ch.atk <= 1 && ch.magic && ['mage', 'support'].includes(ch.roles[0]) && !ch.sc.some((s) => ['as', 'crit', 'onhit'].includes(s));
+  // a card that lets abilities apply on-hit keeps on-hit items for a caster (review 8, creators on Ethereal Weapon)
+  const spellOn = H.some((c) => c.r.includes('onhit') && [...c.h, ...c.s].flat().includes('ability')), atkOff = (k: string) => noAtk && ['attack', 'crit', 'as', 'onhit'].includes(k) && !(k === 'onhit' && spellOn);
   // a champion who deals damage and holds a damage card takes a tank card's road at half: the card brings its own defence (owner 12-20 games, Yasuo)
   const tankHalf = !['tank', 'support'].includes(ch.roles[0]) && H.some((c) => c.r.some((x) => DMG.includes(x)));
   for (const c of H) {
-    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && noAtk)) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, r === 'tank' && tankHalf ? v / 2 : v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
-    for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 2, c.n);
-    for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !(noAtk && ['attack', 'crit', 'as', 'onhit'].includes(x))) add(x, 3, c.n);
+    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && atkOff(r))) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, r === 'tank' && tankHalf ? v / 2 : v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
+    for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !atkOff(x)) add(x, 2, c.n);
+    for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !atkOff(x)) add(x, 3, c.n);
     // an item powers what nothing else gives this card
     for (const alt of [...c.s, ...c.h]) if (alt.length > 1 && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)))) { const x = alt.find((y) => ITEM_CAN.has(y)); if (x) add(x, 2, c.n); }
     if (c.g.includes('ap') && !c.g.includes('ad')) add('ap', 1, c.n);
@@ -258,7 +261,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
     if ((ALT_ITEM_DEEP[n]?.nd ?? []).includes('long_fight') && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]) && !ch.sc.includes('hp') && sc > 0) sc *= 0.6;   // a long-fight item on a champion who fights from afar
     const dp = ALT_ITEM_DEEP[n];
-    if ((t.includes('mana') || dp?.mana) && !has.has('mana')) sc -= 6;
+    if ((t.includes('mana') || dp?.mana) && !has.has('mana') && !(H.some((c) => c.e.includes('mana')) && !ALT_TEAR.includes(n))) sc -= 6;   // unless a card converts item mana (review 8, No Mana, No Problem); a tear still needs mana spent
     if (t.includes('hsp') && !dp?.sup && !ench && !has.has('heal_self') && !has.has('shield_self') && !H.some((c) => c.d.includes('heal_self') || c.d.includes('shield_self')) && sc > 0) sc *= 0.4;
     if (dp?.sup && !ench) sc = -9;
     if (t.includes('onhit') && !(D.onhit > 0) && ch.atk < 3 && sc > 0) sc *= 0.5;
@@ -277,6 +280,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (dp.hp && (D.hp || 0) > 0 && sc > 0) sc += 1;
     }
     if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
+    if (teams && (teams.healers ?? 0) >= 2 && sc > 0 && ALT_GRIEV.includes(n) && ALT_ITEMS[n].some((x) => ['apen', 'mpen', 'armor', 'mr'].includes(x))) sc += 1.5;   // enemy healers: the healing-cut version of a defence or penetration piece (review 8; approved rule 8)
     if (teams && teams.tanks >= 3 && sc > 0) { if (ALT_PEN_PCT.includes(n)) sc += 1.5; else if (ALT_PEN_FLAT.includes(n)) sc -= 1.5; }   // enemy tanks: percent penetration over flat
     return { n, s: sc, used, card };
   };
@@ -393,10 +397,11 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (it && i >= 0) picked[i] = { ...it, used: true };
   }
   // a card whose trigger only an item can give gets that item: the best one takes the weakest free slot (review 7, Ice Cold with no slow in the build)
-  for (const c of H) for (const alt of c.h) if (alt.length === 1) {
-    const x = alt[0];
-    if (x === 'pen' || !ITEM_CAN.has(x) || has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => tags(p).includes(x))) continue;
-    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(x) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
+  // also a trigger with choices (heal or shield an ally): one item that gives any of them (review 8, Enchanting Butterflies)
+  for (const c of H) for (const alt of c.h) {
+    const xs = alt.filter((x) => x !== 'pen' && ITEM_CAN.has(x));
+    if (!xs.length || alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => tags(p).includes(x)))) continue;
+    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => ALT_ITEMS[n].includes(x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
     const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
     if (!it || i < 0) continue;
     picked[i] = { ...it, used: true, card: true };
