@@ -203,6 +203,8 @@ export const setAltTree = (on: boolean): void => { altTree = on; };
 let altFoes: AltTeams | undefined;
 export const setAltFoes = (teams: AltTeams | undefined): void => { altFoes = teams; };
 export const altTreeOn = (): boolean => altTree;
+/* Owner 2026-12-22 «ايوه اعتمد» (one tree): the main tree keeps its numbers and its build (829,608 games: players close to its build won 0.75
+ * points more than those far from it, the alternate's 0.43), and takes the card-to-card links the alternate tree reads from the texts. */
 let altChampByTree: Map<CompactTree, number> | undefined;
 /** The champion a tree belongs to (the alternate tree reads the champion's kit, not the tree's rows). */
 const championOf = (tree: CompactTree): number | undefined => (altChampByTree ??= new Map(Object.entries(AUGMENT_TREES).map(([id, t]) => [t, Number(id)]))).get(tree);
@@ -352,20 +354,28 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const cs = CARD_STRENGTH[String(id)] ?? 0;
     // Owner 2026-12-05 «ابي كلمات مختصرة»: just the held card it goes with.
     const linkName = aug.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
-    const augWhy = [...(aug.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['قوي عمومًا.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['ضعيف عمومًا.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
+    // Owner 2026-12-22 «ايوه طبق» (Jinx holding Typhoon: Double Tap 28, «تركب تايفون مع دبل تاب»): a link the alternate tree reads from the card
+    // texts counts in the number, at the alternate tree's own link points (6 per link point, crit share kept), for each held card the main
+    // tree has no link or pair row with. Measured once before (T547, 186k fresh games): winners-losers gap 11.46 -> 11.28; the owner chose it.
+    const pubLinked = new Set([...aug.linked, ...rules.map((r) => r[0])]);
+    const free = champ === undefined ? [] : held.filter((h) => !pubLinked.has(h));
+    const altLink = free.length ? altFit(Number(champ), id, free, key) : undefined;
+    const textLink = altLink && !altLink.dead ? altLink.link : 0;
+    const altLinkName = textLink > 0 ? altLink!.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w && w !== linkName) : undefined;
+    const augWhy = [...(aug.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : []), ...(altLinkName ? [`يتركب مع ${altLinkName}.`] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['قوي عمومًا.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['ضعيف عمومًا.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
     const [rv, rr] = ROUTE_FIT.w ? routeValue([...held, id]) : [0, undefined];
     const routeIn = rv >= ROUTE_SWITCH_STEP.alt || routeNow >= ROUTE_SWITCH_STEP.alt ? ROUTE_FIT.w * (rv - routeNow) : 0;
     const parts: FitPart[] = [
       { n: base, t: row ? 'أساس الشجرة لبطلك' : 'ليست في شجرة بطلك (محايد)' },
       { n: line, t: 'يكمل خطاً بدأته' }, { n: off, t: 'خارج الخط الذي بدأته' }, { n: after, t: 'مع ما اخترته' },
-      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: own, t: own < 0 ? 'ضعيف على بطلك في مبارياتنا' : 'قوي على بطلك في مبارياتنا' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' }, { n: routeIn, t: routeIn > 0 && rr ? `يفتح بلد ${ROUTE_AR[rr] ?? rr} يفوز أكثر` : 'يضعف البلد الذي تفتحه تعزيزاتك' },
+      { n: dest.step, t: 'سلاح القدر مع أغراض خطك' }, { n: stats, t: 'نتائج المباريات والمواقع' }, { n: own, t: own < 0 ? 'ضعيف على بطلك في مبارياتنا' : 'قوي على بطلك في مبارياتنا' }, { n: aug.link, t: 'يرتبط بتعزيز عندك' }, { n: textLink, t: textLink < 0 ? 'يتعارض مع بطاقة عندك في نصوص البطاقات' : 'يتركب مع بطاقة عندك في نصوص البطاقات' }, { n: routeIn, t: routeIn > 0 && rr ? `يفتح بلد ${ROUTE_AR[rr] ?? rr} يفوز أكثر` : 'يضعف البلد الذي تفتحه تعزيزاتك' },
       { n: ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0), t: 'تشكيلة الفريقين' }, { n: STAT_STEP * shared.length, t: 'يجمع الإحصائية نفسها مع ما عندك' },
       { n: -cap, t: 'ضربة حرجة فوق 100% تضيع' }, { n: shift, t: 'المهارة المختارة على البطاقة' },
       { n: wrongKind ? -KIND_STEP * kindSteps : 0, t: 'نوع ضرر لا يناسب بلدك' }, { n: noMana ? -NO_MANA_STEP : 0, t: 'بطلك بلا مانا' },
       { n: noCrit ? -NO_CRIT_STEP : 0, t: 'بلا ضربة حرجة تكبر معها' }, { n: noCond ? -NO_COND_STEP : 0, t: 'شرطها لا تحققه مهارات بطلك' },
     ].filter((x, i) => i === 0 || x.n !== 0);
-    return { id, base, parts, fit: base + line + off + after + dest.step + stats + own + aug.link + routeIn + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(own ? [own < 0 ? 'ضعيف على بطلك في مبارياتنا.' : 'قوي على بطلك في مبارياتنا.'] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
+    return { id, base, parts, fit: base + line + off + after + dest.step + stats + own + aug.link + textLink + routeIn + ENEMY_STEP * foes.reduce((s, r) => s + r.sign, 0) + STAT_STEP * shared.length - cap + shift - (wrongKind ? KIND_STEP * kindSteps : 0) - (noMana ? NO_MANA_STEP : 0) - (noCrit ? NO_CRIT_STEP : 0) - (noCond ? NO_COND_STEP : 0), pct: 0, why: row?.[1], because: [...rules.map((r) => r[3]), ...destWhy, ...augWhy, ...foes.map((r) => r.why), ...(shared.length ? [`يجمع ${shared.map((st) => STAT_AR[st] ?? st).join(' و')} مع ما عندك.`] : []), ...(lost ? [`الحرجة 100%: يضيع ${lost}% منه.`] : []), ...(key && shift < 0 ? [`${key} ليست أنسب مهارة.`] : []), ...(own ? [own < 0 ? 'ضعيف على بطلك في مبارياتنا.' : 'قوي على بطلك في مبارياتنا.'] : []), ...(noCond ? ['شرطه لا يتحقق مع بطلك.'] : []), ...(noCrit ? ['يحتاج ضربة حرجة.'] : []), ...(noMana ? ['لا يفيد بطلًا بلا مانا.'] : []), ...(wrongKind ? [`يعطي ${ck === 'ap' ? 'AP' : 'AD'} وبلدك ${kindNow === 'ap' ? 'AP' : 'AD'}.`] : []), ...siteWhy], lines: [...mine.map((l) => tree.lines[l]?.[0]), ...(inHidden(id) ? [followed?.name] : [])].filter((n): n is string => !!n) };
   });
   if (!rows.length) return rows;
   const top = Math.max(...rows.map((r) => r.fit));

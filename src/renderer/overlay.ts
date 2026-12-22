@@ -20,7 +20,7 @@ import type { AugmentEffect, AugmentValue, ExperimentalBuild, GameTeams, Overlay
 import type { PickSnapshot } from '../main/pickLog.js';
 import { adviceNodes, AI_HINT, AI_LOADING, EXPERIMENTAL_TITLE, experimentalHint, WHY_AR } from './aiAdvice.js';
 import { RARITY_LABEL } from './augmentsView.js';
-import { byId, el, fitBar, winBar, getFlashKey, getNameLang, icon, isError, MODE_TITLE, pct, pills, shownName, stackInput, withTooltip, type Describable } from './dom.js';
+import { byId, el, fitBar, getFlashKey, getNameLang, icon, isError, MODE_TITLE, pct, pills, shownName, stackInput, withTooltip, type Describable } from './dom.js';
 import { filterAugments, findOfferMatches } from './search.js';
 import { progressRequests } from './progressRequests.js';
 import { calculationNotes } from './calculationNotes.js';
@@ -700,8 +700,9 @@ function renderReaderSection(): HTMLElement {
   );
   const fits = new Map(scores ?? []);
   // T463: the estimated win chance against the other offered cards (owner «اعتمد»); the points below explain the order
-  const top = Math.max(...[...fits.values()].map((f) => f.win));
-  const isBest = (id: number) => ids.length > 1 && fits.get(id)?.win === top;
+  // owner 12-21: the fit out of 100 again (the win chance stayed near 50); the card that leads the order is lit, no extra word
+  const bestId = ids.length > 1 && scores?.length ? scores[0][0] : undefined;
+  const isBest = (id: number) => id === bestId;
   const slots = el('div', 'ov-slots');
   const cards = ids.map((id) => d.augments.find((x) => x.id === id)).filter((a): a is OverlayData['augments'][number] => !!a);
   for (let i = 0; i < MAX_OFFER; i++) {
@@ -713,7 +714,7 @@ function renderReaderSection(): HTMLElement {
     s.title = `اخترت ${a.enName || a.name}`;
     const name = el('span', 'ov-slot-name en', a.enName || a.name);
     name.dir = 'ltr';
-    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', `⁦${f.win.toFixed(1)}%⁩`)] : []));
+    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', String(f.total))] : []));
     s.addEventListener('click', () => chooseOffered(a.id));
     slots.append(s);
   }
@@ -724,7 +725,7 @@ function renderReaderSection(): HTMLElement {
     const row = el('div', 'ov-card-top');
     const name = el('b', 'en', a.enName || a.name);
     name.dir = 'ltr';
-    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('span', 'ov-card-fit', `فوز ⁦${f.win.toFixed(1)}%⁩`)] : []), pill('اخترتها', () => chooseOffered(a.id)));
+    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [fitBar(f.total)] : []), pill('اخترتها', () => chooseOffered(a.id)));
     const desc = el('p', 'ov-card-desc');
     if (a.html) desc.innerHTML = a.html; // safe: produced by cleanText (escaped text, whitelisted tags only)
     else { desc.className = 'ov-card-desc missing'; desc.textContent = 'لا يوجد وصف.'; }
@@ -871,8 +872,7 @@ function renderOfferSection(): HTMLElement {
       // T488: ordered by the tree and our games together (hybridOffer); the tree still gives the reasons, lines and items
       const offerFits = hybridOffer(d.champion?.id, fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && shownTreeBuild(line).items), held);
       // T463 (owner «اعتمد»): the estimated win chance against the other offered cards; «الأفضل» when the top two show the same number
-      const win = offerWinChance(offerFits, pickCount(held), hybridBeta());
-      const shownPct = offerFits.map((f) => win.get(f.id)!.toFixed(1));
+      const shownPct = offerFits.map((f) => Math.max(0, Math.min(100, Math.round(f.fit))));
       const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
       for (const f of offerFits) {
         const a = cardOf.get(f.id)!;
@@ -880,7 +880,7 @@ function renderOfferSection(): HTMLElement {
         const txt = el('div', 'ov-name');
         const head = el('div', 'ov-tree-head');
         const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
-        head.append(el('b', '', shownName(a)), winBar(win.get(f.id)!), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
+        head.append(el('b', '', shownName(a)), fitBar(shownPct[offerFits.indexOf(f)]), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
         txt.append(head);
         if (isChosenAbility(f.id)) {
           const row = el('div', 'ov-ability-fit');

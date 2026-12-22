@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { ITEM_GROUPS } from '../../src/ai/augmentTreesData';
 import { adaptItems, ADAPT_FLEX, altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, lineForOwned, neededItems, fitOffer, fitRaw, popularOther, routeAlt, setAltTree } from '../../src/app/augmentTree.js';
-import { altBuild, altFit, altTeam, ALT_TEAM_STEP } from '../../src/app/altTree.js';
+import { altBuild, altFit, altLinkPoints, altTeam, ALT_TEAM_STEP } from '../../src/app/altTree.js';
 import { ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_ITEM_DEEP, ALT_ITEMS } from '../../src/ai/altTreeData.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 import { ALT_LINKS } from '../../src/ai/altLinkData.js';
@@ -179,7 +180,7 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items).toEqual(altBuild(champ('Garen'))!.items);
     // against tanks percent penetration replaces flat
     expect(altBuild(champ('Riven'))!.items).not.toContain('Black Cleaver');
-    expect(altBuild(champ('Riven'), [], { tanks: 4, cc: 2, magic: 2 })!.items).toContain('Black Cleaver');
+    expect(altBuild(champ('Riven'), [], { tanks: 4, cc: 2, magic: 2 })!.items.some((i) => ['Black Cleaver', 'Terminus', "Serylda's Grudge", "Lord Dominik's Regards"].includes(i))).toBe(true);   // review 10: one percent-penetration item of the shop group
     // owner 12-19: a crit build carries Infinity Edge and Lord Dominik's Regards
     for (const n of ['Jinx', 'Draven', 'Graves', 'Caitlyn', 'Lucian']) expect(altBuild(champ(n))!.items).toEqual(expect.arrayContaining(['Infinity Edge', "Lord Dominik's Regards"]));
     // every champion's items: an AP multiplier on mages, crit only on AD builds, two damage items on non-tanks
@@ -188,7 +189,7 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Zeri'))!.items).toContain('Infinity Edge');
     expect(altBuild(champ('Sona'))!.items).not.toContain("Rabadon's Deathcap");
     // a resist cut is not penetration: mages keep Shadowflame beside Cryptbloom and Bloodletter's Curse; no AP tear on an AD build
-    { const z = altBuild(champ('Ziggs'))!.items; expect(z).toEqual(expect.arrayContaining(['Cryptbloom', "Bloodletter's Curse"])); expect(z.some((i) => ['Shadowflame', "Liandry's Torment"].includes(i))).toBe(true); }   // review 7: Liandry's prints 15 magic penetration, so it shares the two-penetration limit with Shadowflame
+    { const z = altBuild(champ('Ziggs'))!.items; expect(z.filter((i) => ['Cryptbloom', "Bloodletter's Curse", 'Void Staff', 'Terminus'].includes(i)).length).toBe(1); expect(z.some((i) => ['Shadowflame', "Liandry's Torment"].includes(i))).toBe(true); }   // review 10: the shop sells one item of that group   // review 7: Liandry's prints 15 magic penetration, so it shares the two-penetration limit with Shadowflame
     expect(altBuild(champ('Ziggs'))!.items).not.toContain('Riftmaker');
     expect(altBuild(champ('Pantheon'), [idOf('Overflow')])!.items).not.toContain("Archangel's Staff");
     // a multiplier is never the first item
@@ -277,6 +278,69 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     expect(altBuild(champ('Kennen'), [idOf('No Mana, No Problem')])!.items.some((i) => ALT_ITEMS[i]?.includes('mana'))).toBe(true);
     expect(altBuild(champ('Graves'), [], { tanks: 0, cc: 0, healers: 3 })!.items).toContain('Mortal Reminder');
     expect(altBuild(champ('Graves'), [], { tanks: 0, cc: 0, healers: 0 })!.items).not.toContain('Mortal Reminder');
+    // review 8 batch 3: BEES!!! hurts over time and its bees apply on-hit; Ethereal Weapon makes on-hit from abilities (Mystic Punch)
+    expect(altLinkPoints(idOf('Vulnerability'), idOf('BEES!!!'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Ethereal Weapon'), idOf('Mystic Punch'))).toBeGreaterThan(0);
+    // augment damage (Marksmage, Dual Wield) is what Forged By The Master raises
+    expect(altLinkPoints(idOf('Forged By The Master'), idOf('Marksmage'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Mystic Punch'), idOf('The Boom and the Bass'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Overflow'), idOf('Spirit Bomb'))).toBeGreaterThan(0);
+    // review 9 (texts): a teleport feeds Shadow Runner, not Swift and Safe (dash or blink only); Typhoon's extra hit and Shark Bait's slow count
+    expect(altLinkPoints(idOf('Shadow Runner'), idOf('Empyrean Promise'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Swift and Safe'), idOf('Empyrean Promise'))).toBe(0);
+    expect(altLinkPoints(idOf('Forged By The Master'), idOf('Typhoon'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Ice Cold'), idOf('Shark Bait'))).toBeGreaterThan(0);
+    // review 11 (kit texts and the wiki list of spinning abilities): Darius Q spins; Sion E knocks back only minions; Jarvan IV has no permanent stack
+    expect(altFit(champ('Darius'), idOf('Spin To Win'), []).dead).toBeFalsy();
+    expect(altFit(champ('Sion'), idOf('Chain Reaction'), []).dead).toBe(true);
+    expect(altFit(champ('Jarvan IV'), idOf('Stackosaurus Rex'), []).dead).toBe(true);
+    // review 12 (link texts): two cards that only apply on-hit effects do not feed each other; an applier feeds an on-hit effect; a summoner dash does not feed Dashing; a locked ultimate kills Final Form
+    expect(altLinkPoints(idOf('Double Tap'), idOf('Typhoon'))).toBeLessThan(altLinkPoints(idOf('Double Tap'), idOf('Mystic Punch')));
+    expect(altLinkPoints(idOf('Dashing'), idOf('Totentanz'))).toBe(0);
+    expect(altLinkPoints(idOf('Swift and Safe'), idOf('Recoil'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Back To Basics'), idOf('Final Form'))).toBeLessThanOrEqual(-5);
+    // review 12: a converter turns what another card gives into its own stat (Big Shot + Deft); Glass Cannon takes only 30% of health
+    expect(altLinkPoints(idOf('Big Shot'), idOf('Deft'))).toBeGreaterThan(0);
+    expect(altLinkPoints(idOf('Glass Cannon'), idOf('Soul Eater'))).toBeGreaterThan(-2);
+    // review 13: a dash card still counts little when his only dash is the ultimate (Malphite), now that summoner dashes are an alternative; Veigar's ultimate grows with missing health
+    expect(altFit(champ('Malphite'), idOf("Outlaw's Grit"), []).fit).toBeLessThan(altFit(champ('Ezreal'), idOf("Outlaw's Grit"), []).fit);
+    expect(altFit(champ('Veigar'), idOf('Back To Basics'), []).fit).toBeLessThan(68);
+    // an ultimate that only empowers him (Olaf, Dr. Mundo) is his power spike, not a weak ultimate to lock away
+    expect(altFit(champ('Olaf'), idOf('Back To Basics'), []).fit).toBeLessThan(70);
+    expect(altFit(champ('Dr. Mundo'), idOf('Back To Basics'), []).fit).toBeLessThan(70);
+    // a card for allies makes no enchanter of Garen (he keeps damage items); a tank with no damage card keeps two defence items (Blitzcrank)
+    const dmgOf = (b: ReturnType<typeof altBuild>) => b!.items.filter((x) => ALT_ITEMS[x]?.includes('ad')).length;
+    expect(dmgOf(altBuild(champ('Garen'), [idOf('Protein Shake')]))).toBeGreaterThanOrEqual(2);
+    const defOf = (b: ReturnType<typeof altBuild>) => b!.items.filter((x) => ['armor', 'mr', 'hp'].some((k) => ALT_ITEMS[x]?.includes(k)) && !ALT_ITEMS[x]?.includes('boots')).length;
+    expect(defOf(altBuild(champ('Blitzcrank'), [idOf('Blue Barrier')]))).toBeGreaterThanOrEqual(2);
+    // texts: Jeweled Gauntlet and Vulnerability roll one crit on the same hit; the crown takes only 5% speed in combat; No Mana takes only item mana
+    expect(altLinkPoints(idOf('Jeweled Gauntlet'), idOf('Vulnerability'))).toBeLessThan(altLinkPoints(idOf('Jeweled Gauntlet'), idOf('Twin Fire')));
+    expect(altLinkPoints(idOf('Heavy Is The Crown'), idOf('Tap Dancer'))).toBeGreaterThan(-2);
+    expect(altLinkPoints(idOf('No Mana, No Problem'), idOf('Fruitify'))).toBeGreaterThan(-2);
+    // a card with a minute-long cooldown in its own text (Salvation, 90s) supplies what it does once a fight
+    expect(altLinkPoints(idOf('Salvation'), idOf('Enchanting Butterflies'))).toBeLessThan(altLinkPoints(idOf('Empyrean Promise'), idOf('Enchanting Butterflies')) - 2);
+    // review 10: never two items of one shop group (game files), except items a card hands over together
+    for (const n of ['Ahri', 'Lux', 'Ziggs', 'Ezreal', 'Master Yi', 'Darius', 'Katarina']) { const it = altBuild(champ(n))!.items; for (const g of ITEM_GROUPS) expect(it.filter((i) => g.includes(i)).length).toBeLessThanOrEqual(1); }
+    // sweep 12-21: one Spellblade only (Ryze mana item), one card against his role does not turn the whole build
+    for (const c of ['Reload', 'Ethereal Weapon']) expect(altBuild(champ('Ryze'), [idOf(c)])!.items.filter((i) => ALT_ITEMS[i]?.includes('spellblade')).length).toBeLessThanOrEqual(1);
+    expect(altBuild(champ('Dr. Mundo'), [idOf('Double Tap')])!.items.filter((i) => ['hp', 'armor', 'mr'].some((x) => ALT_ITEMS[i]?.includes(x))).length).toBeGreaterThanOrEqual(2);
+    expect(altBuild(champ('Evelynn'), [idOf('Armored Impact')])!.items.some((i) => ALT_ITEMS[i]?.includes('ap'))).toBe(true);
     expect(altFit(champ('Olaf'), idOf('Tickle Monster'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit).toBeLessThan(altFit(champ('Olaf'), idOf('Critical Rhythm'), [idOf('Terror'), idOf('Flow of Spirit'), idOf('Lonely Warrior')]).fit);
+  });
+});
+describe('the merged tree (owner 2026-12-22 «ايوه تركب»)', () => {
+  it('names a link the alternate tree reads from the texts', () => {
+    const row = fitOffer(AUGMENT_TREES[String(champ('Garen'))], [idOf('Protein Shake')], [idOf('Goliath')])[0];
+    expect(row.because).toContain('يتركب مع Goliath.');
+    expect(row.because.filter((w) => w.startsWith('يتركب مع')).length).toBe(1);
+  });
+  it('counts a link read from the texts in the number (owner 12-22: Typhoon goes with Double Tap on Jinx)', () => {
+    const jt = AUGMENT_TREES[String(champ('Jinx'))], row = fitOffer(jt, [idOf('Double Tap')], [idOf('Typhoon')])[0];
+    const text = row.parts.find((x) => x.t.includes('نصوص البطاقات'));
+    expect(text?.n).toBeGreaterThan(0);
+    expect(row.because).toContain('يتركب مع Typhoon.');
+    // a pair the main tree already links or rows is not counted twice (Garen: Tank Engine with Goliath)
+    const g = fitOffer(AUGMENT_TREES[String(champ('Garen'))], [idOf('Tank Engine')], [idOf('Goliath')])[0];
+    expect(g.parts.some((x) => x.t.includes('نصوص البطاقات'))).toBe(false);
   });
 });

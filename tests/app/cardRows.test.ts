@@ -4,7 +4,7 @@ import { cardRows, shortLabel } from '../../src/app/cardRows.js';
 
 // T404 mini read: the cards page rows (preview 6): best first, short chips that add up to the shown number, the line's items.
 describe('card rows (T404 mini read)', () => {
-  const SHORT = new Set(['أساس', 'يكمل خطك', 'خارج خطك', 'مع بطاقاتك', 'سلاح القدر', 'المواقع', 'مرتبط ببطاقتك', 'الفريقان', 'نفس الإحصائية', 'كريت فوق 100', 'المهارة', 'نوع ضرر لا يناسب', 'بلا مانا', 'بلا كريت', 'شرطها لا يتحقق', 'سقف 100']);
+  const SHORT = new Set(['أساس', 'يكمل خطك', 'خارج خطك', 'مع بطاقاتك', 'سلاح القدر', 'المواقع', 'مرتبط ببطاقتك', 'يتعارض مع بطاقتك', 'الفريقان', 'نفس الإحصائية', 'كريت فوق 100', 'المهارة', 'نوع ضرر لا يناسب', 'بلا مانا', 'بلا كريت', 'شرطها لا يتحقق', 'سقف 100']);
   const trees = Object.entries(AUGMENT_TREES).slice(0, 25);
 
   it('every row: base chip first, short labels only, chips add up to the number, at most six items, best first', () => {
