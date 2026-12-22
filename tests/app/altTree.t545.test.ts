@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ITEM_GROUPS } from '../../src/ai/augmentTreesData';
-import { adaptItems, ADAPT_FLEX, altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, lineForOwned, neededItems, fitOffer, fitRaw, popularOther, routeAlt, setAltTree } from '../../src/app/augmentTree.js';
+import { adaptItems, ADAPT_FLEX, altLine, altTreeOn, augmentPart, AUG_WEIGHTS, buildLine, lineForOwned, neededItems, fitOffer, fitRaw, popularOther, routeAlt, setAltTree, TEXT_LINK_CAP } from '../../src/app/augmentTree.js';
 import { altBuild, altFit, altLinkPoints, altTeam, ALT_TEAM_STEP } from '../../src/app/altTree.js';
 import { ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_ITEM_DEEP, ALT_ITEMS } from '../../src/ai/altTreeData.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
@@ -342,5 +342,12 @@ describe('the merged tree (owner 2026-12-22 «ايوه تركب»)', () => {
     // a pair the main tree already links or rows is not counted twice (Garen: Tank Engine with Goliath)
     const g = fitOffer(AUGMENT_TREES[String(champ('Garen'))], [idOf('Tank Engine')], [idOf('Goliath')])[0];
     expect(g.parts.some((x) => x.t.includes('نصوص البطاقات'))).toBe(false);
+  });
+  it('a link read from the texts adds at most the ceiling, a conflict keeps its size (T548, owner 12-22 «ايوه ركّبه»)', () => {
+    const jt = AUGMENT_TREES[String(champ('Jinx'))], text = (card: string, held: string) => fitOffer(jt, [idOf(card)], [idOf(held)])[0].parts.find((x) => x.t.includes('نصوص البطاقات'))?.n;
+    expect(altFit(champ('Jinx'), idOf('Mystic Punch'), [idOf('Juiced')]).link).toBeGreaterThan(TEXT_LINK_CAP);
+    expect(text('Mystic Punch', 'Juiced')).toBe(TEXT_LINK_CAP);
+    expect(text('Double Tap', 'Typhoon')).toBe(6);
+    expect(text('Heavy Hitter', 'Recoil')).toBeLessThan(-TEXT_LINK_CAP);
   });
 });

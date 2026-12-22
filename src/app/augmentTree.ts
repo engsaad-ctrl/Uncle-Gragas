@@ -193,6 +193,9 @@ export function buildKind(items: string[]): 'ap' | 'ad' | null {
  *  equals the champion tree's. On 19,648 unseen NA 16.23 games: fit-win r 0.0686 -> 0.0736 (gain over tree [0.0077, 0.0098] -> [0.0113,
  *  0.0162]); creator agreement 59.0% -> 52.6% (owner's rule: wins before matching creators). Tables rebuilt on 120,480 games. */
 export const AUG_WEIGHTS = { strength: 13, link: 6 };
+/** T548 (owner 2026-12-22 «ايوه ركّبه»): a link read from the card texts says two cards combine, not by how much, so it adds at most this; a conflict keeps
+ *  its size. 93,023 held-out games: winners-losers gap 11.18 -> 11.33 (+0.07 to +0.23). */
+export const TEXT_LINK_CAP = 6;
 /** T545 (owner 2026-12-19 «حطها خيارين بالاعدادات الشجرة الاساسية والشجرة البديلة»): the settings' choice of tree. The alternate tree takes the
  *  links between cards from the card texts alone (ALT_LINKS) in place of every link made from games: the three tables below and the champion's
  *  own pair rows (tree.after). Owner the same day «ابي الشجرة شاملة الشخصية والاغراض»: when chosen, the card numbers (fitOffer) and the item
@@ -360,7 +363,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const pubLinked = new Set([...aug.linked, ...rules.map((r) => r[0])]);
     const free = champ === undefined ? [] : held.filter((h) => !pubLinked.has(h));
     const altLink = free.length ? altFit(Number(champ), id, free, key) : undefined;
-    const textLink = altLink && !altLink.dead ? altLink.link : 0;
+    const textLink = altLink && !altLink.dead ? Math.min(TEXT_LINK_CAP, altLink.link) : 0;
     const altLinkName = textLink > 0 ? altLink!.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w && w !== linkName) : undefined;
     const augWhy = [...(aug.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : []), ...(altLinkName ? [`يتركب مع ${altLinkName}.`] : []), ...(AUG_WEIGHTS.strength > 0 && cs >= 1 && stats > 0 ? ['قوي عمومًا.'] : AUG_WEIGHTS.strength > 0 && cs <= -1 && stats < 0 ? ['ضعيف عمومًا.'] : [])]; // T395: 1 win point (was 4 fit points at weight 4)
     const destWhy = dest.step > 0 ? [`سلاح القدر يقوى مع غرض في خطك: ${dest.item}.`] : dest.step < 0 ? ['خطك بلا غرض يناسب سلاح القدر.'] : [];
