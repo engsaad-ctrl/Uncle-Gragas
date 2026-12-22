@@ -13,6 +13,8 @@ import type { Rect } from './gameWindow.js';
 export const MINI = { width: 150, height: 44 };
 /** The side window (the old "normal" size). */
 export const WINDOW = { width: 400, height: 620 };
+/** How often a shown F7 is put back on top (owner 2026-12-22). */
+export const KEEP_MS = 4000;
 
 type Point = { x: number; y: number };
 type Area = { x: number; y: number; width: number; height: number };
@@ -90,8 +92,22 @@ export function overlayWindow(root: string, dataDir?: string) {
     w.webContents.on('did-finish-load', () => { visibility(); w.webContents.send('overlay:mini', mini); });
     void w.loadFile(join(root, 'static/overlay.html'));
     w.on('closed', () => (win = undefined));
+    // Owner 2026-12-22 «شاشة f7 تختفي تماما والبرنامج مايحس بشي»: a see-through window whose page died draws nothing while it still counts
+    // as open. The page is loaded again at once; the window keeps its place and size.
+    w.webContents.on('render-process-gone', () => { if (!w.isDestroyed()) void w.loadFile(join(root, 'static/overlay.html')); });
     return w;
   };
+  /** True while the card reader's picture is taken (F7 see-through on purpose). */
+  let veiled = false;
+  // The same request: Windows can put F7 under the game without telling (no blur when it never had the focus, as when the loading screen
+  // opened it). While F7 is shown, every 4 s it is made visible and put back on top; never during a card read.
+  const keeper = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible() || veiled) return;
+    win.setOpacity(1);
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.moveTop();
+  }, KEEP_MS);
+  keeper.unref?.();
   /** Switch between the button and the window; the window reads the current champion again when it opens. */
   const setMini = (w: BrowserWindow, on: boolean) => {
     mini = on;
@@ -161,8 +177,28 @@ export function overlayWindow(root: string, dataDir?: string) {
     gameRect() {
       return game;
     },
+    /** Owner 2026-12-22 «البحث عن لعبة»: the manual guard for an F7 that closed and does not come back. A window that is gone or crashed is
+     *  made again, a see-through one is made visible, and it opens as the window on the game's screen, at the top level, with the focus. */
+    rescue(rect: Rect | null) {
+      if (rect) game = rect;
+      if (win && (win.isDestroyed() || win.webContents.isCrashed())) {
+        try { win.destroy(); } catch { /* already gone */ }
+        win = undefined;
+      }
+      win ??= create();
+      mini = false;
+      win.webContents.send('overlay:mini', false);
+      win.webContents.send('overlay:show');
+      win.setOpacity(1);
+      place(win);
+      win.show();
+      onTop(win);
+      win.moveTop();
+      win.focus();
+    },
     /** T404: F7 turned see-through for the instant the card reader takes its picture, so it never covers a card. */
     veil(on: boolean) {
+      veiled = on;
       if (win && !win.isDestroyed()) win.setOpacity(on ? 0 : 1);
     },
   };

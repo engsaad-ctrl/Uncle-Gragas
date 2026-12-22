@@ -88,6 +88,8 @@ declare global {
       setAiKey(key: string): Promise<Reply<void>>;
       clearAiKey(): Promise<Reply<void>>;
       setOverlayEnabled(on: boolean): Promise<boolean>;
+      /** «البحث عن لعبة»: F7 found, made again if needed and shown over the game; what was found. */
+      rescueOverlay(): Promise<Reply<{ game: boolean; key: boolean; on: boolean; fullscreen: boolean }>>;
       /** The game's display mode from the client (0 fullscreen, 1 windowed, 2 borderless); null without the client. */
       gameWindowMode(): Promise<Reply<number | null>>;
       setBorderless(): Promise<Reply<number | null>>;

@@ -704,11 +704,10 @@ handle('game:borderless', () =>
     return windowMode();
   }),
 );
-handle('overlay:enabled', (_e, on: unknown) => {
-  overlayOn = on === true;
+// register() returns false when another app already holds the key
+const registerOverlayKey = () => {
   globalShortcut.unregister(OVERLAY_KEY);
-  // register() returns false when another app already holds the key
-  return on === true ? globalShortcut.register(OVERLAY_KEY, () => {
+  return globalShortcut.register(OVERLAY_KEY, () => {
     overlay.toggle();
     if (lastPhase === 'InProgress') {
       const game = matchEpoch.value;
@@ -716,8 +715,22 @@ handle('overlay:enabled', (_e, on: unknown) => {
         if (rect && lastPhase === 'InProgress' && matchEpoch.value === game) overlay.setGame(screen.screenToDipRect(null, rect));
       });
     }
-  }) : false;
+  });
+};
+handle('overlay:enabled', (_e, on: unknown) => {
+  overlayOn = on === true;
+  globalShortcut.unregister(OVERLAY_KEY);
+  return on === true ? registerOverlayKey() : false;
 });
+// Owner 2026-12-22 «اضف خيار بالبرنامج البحث عن لعبة ... حارس يرجع الf7 يدوي»: the game's window is looked for again, the F7 key is
+// taken again (while F7 is on in settings), and F7 is made again if needed and shown over the game. The reply says what was found.
+handle('overlay:rescue', () => reply(async () => {
+  const rect = await gameWindowRect();
+  const key = overlayOn ? registerOverlayKey() : false;
+  overlay.rescue(rect ? screen.screenToDipRect(null, rect) : null);
+  const mode = await windowMode().catch(() => null);
+  return { game: !!rect, key, on: overlayOn, fullscreen: mode === 0 };
+}));
 handle('share:enabled', (_e, on: unknown) => {
   shareOn = on === true;
   return Boolean(SHARE_URL);

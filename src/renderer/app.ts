@@ -163,6 +163,21 @@ const showUpdate = (s: UpdateStatus) => {
   updateButton.textContent = updateReady ? 'أعد التشغيل للتحديث' : 'تحقق من التحديثات';
   updateButton.disabled = s.state === 'checking' || s.state === 'downloading' || s.state === 'unsupported';
 };
+// Owner 2026-12-22 «البحث عن لعبة»: the manual guard when F7 closed and does not come back; the button says what happened for a few seconds.
+const f7Btn = byId<HTMLButtonElement>('f7-btn');
+const f7Label = f7Btn.querySelector('span')!;
+f7Btn.addEventListener('click', async () => {
+  f7Btn.disabled = true;
+  f7Label.textContent = 'جاري البحث…';
+  const r = await window.lolh.rescueOverlay();
+  f7Label.textContent = isError(r) ? 'تعذّر إرجاع F7'
+    : r.fullscreen ? 'اللعبة في ملء الشاشة: حوّلها إلى Borderless'
+    : !r.game ? 'ما لقيت اللعبة: F7 على شاشتك'
+    : r.on && !r.key ? 'رجعت F7، وزر F7 محجوز لبرنامج آخر'
+    : 'رجعت F7 فوق اللعبة';
+  f7Btn.title = isError(r) ? r.error : '';
+  setTimeout(() => { f7Label.textContent = 'البحث عن لعبة'; f7Btn.disabled = false; }, 4000);
+});
 const updateSide = byId<HTMLButtonElement>('update-btn');
 updateSide.addEventListener('click', () => void window.lolh.installUpdate());
 updateButton.addEventListener('click', async () => {
