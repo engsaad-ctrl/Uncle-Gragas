@@ -12,9 +12,12 @@ import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
 import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
 import { ALT_LINKS } from '../ai/altLinkData.js';
 import { altBuild, altFit, altTeam, type AltTeams } from './altTree.js';
+import { ALT_CARDS, ALT_CARD_AT, ALT_CHAMPS, ALT_CRIT_AMP, ALT_ITEMS, ALT_PEN_PCT } from '../ai/altTreeData.js';
+import { DISTANCE_ITEMS } from '../ai/distanceItemsData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
+import { RARE_ITEMS } from '../ai/rareItemsData.js';
 import { NEED_BUY } from '../ai/needBuyData.js';
 import { COUNTER_BUY } from '../ai/counterBuyData.js';
 import { PAIR_BUY } from '../ai/pairBuyData.js';
@@ -483,6 +486,22 @@ const champOf = (tree: CompactTree) => { if (!champReady) { for (const [c, t] of
 /** A line routeSwitch made (its item list, by reference). */
 export const isSwitched = (l?: { items: string[] } | null) => !!l && SWITCHED.has(l.items);
 const treeLineAt = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); return j >= 0 ? hiddenAt(tree, j) : def; };
+/** T550 (owner 2026-12-23 «Jinx لها بيلد اتاك سبيد عالي مع درو يور سورد», «وتركب على كيتلين ايضا»): a card that takes the attack range away and gives
+ *  attack speed, damage, health and lifesteal (Draw Your Sword) makes a marksman who lives on attacks and grows with attack speed a melee attacker:
+ *  the on-hit build at once, so the attack cards (Still Here, Typhoon, Light 'Em Up!, Dual Wield) find a build that uses them. Read from the texts,
+ *  not from wins. Not when most held cards feed abilities, nor when one lives on crit (the crit line stays, without distance items), nor over a route the cards
+ *  already switched to. */
+export const MELEE_CARD = { on: true };
+const cardText = (id: number) => ALT_CARDS[ALT_CARD_AT[String(id)] ?? -1];
+const takesRange = (id: number): boolean => !!cardText(id)?.e.includes('range');
+const wasRanged = (champ: string | undefined): boolean => champ !== undefined && !!ALT_CHAMPS[champ]?.has.includes('ranged');
+function meleeRoute(champ: string, ids: readonly number[]): string | undefined {
+  if (!MELEE_CARD.on || !ids.some((h) => takesRange(h) && cardText(h)!.g.includes('as')) || !wasRanged(champ)) return undefined;
+  const k = ALT_CHAMPS[champ]!, tp = ROUTE_SWITCH.tpl[`${champ}|onhit`]?.[1];
+  if (k.magic || k.roles[0] !== 'marksman' || !k.sc.includes('as') || !(k.atk > k.abl) || !tp || strictRoute(tp) !== 'onhit') return undefined;
+  const cards = ids.map(cardText).filter((c) => !!c), side = cards.reduce((n, c) => n + Math.sign(c.sd), 0);
+  return side < 0 || cards.some((c) => !c.r.includes('onhit') && [...c.h.flat(), ...c.s.flat()].includes('crit')) ? undefined : 'onhit';
+}
 /** T459/T462: the route is a path decided pick by pick (Codex T460 P1-2): before any switch, the route to beat is the tree line's route for
  *  the cards held so far; once a card switches it, the next cards must beat the new route by min to switch again. The why gives the
  *  margin that made the switch. */
@@ -499,8 +518,10 @@ export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, 
       if (ROUTE_BASE.rankCards) { if (g >= min && (!top || c > top[1])) top = [r, c]; } else if (!top || g > top[1]) top = [r, g]; }
     if (top && top[1] >= min) { cur = top[0]; margin = top[1]; }
   }
+  const melee = cur ? undefined : meleeRoute(champ, ids); if (melee) cur = melee;
   if (!cur || (base && routeOfItems(base.items) === cur)) return undefined;
   const items = [...ROUTE_SWITCH.tpl[`${champ}|${cur}`]![1]]; SWITCHED.set(items, cur);
+  if (melee) return { name: 'بلد سرعة هجوم مع تعزيزاتك', why: 'بطاقتك تخليك تضرب من قريب وتعطيك سرعة هجوم وسرقة صحة: أغراض تقوّي كل ضربة.', items };
   return { name: `بلد ${ROUTE_AR[cur] ?? cur} مع تعزيزاتك`, why: `تعزيزاتك تقلب البلد إلى ${ROUTE_AR[cur] ?? cur}: من فعلها مثلك فاز أكثر بنحو ${Math.round(margin)} نقاط.`, items };
 }
 /** T511 (owner 2026-12-16 «بلد زواق اصح», Shaco with Jeweled Gauntlet): with Jeweled Gauntlet the abilities crit, so a plain crit chance card
@@ -867,6 +888,16 @@ export function neededItems(held: { ids: number[]; name: string }[]): { card: st
  *  can come in; boots stay; no unique-group clash. Measured (knowledge/tree-improve-2026-12-05): learned on even game ids, on the odd ids
  *  following the list goes with winning r 0.0319 -> 0.0398, gain [0.0066, 0.0089]; creator items 161 -> 155 of 79 games (noise). */
 export const ITEM_WIN_STEP = { swaps: 2, min: 1 };
+/** T551: the items his players buy, plus the rare ones whose win lead held on separate game sets (src/ai/rareItemsData.ts). */
+export const RARE_STEP = { on: true };
+const buys = (row: { in: string[] }, champion: number | undefined): readonly string[] => { const r = RARE_STEP.on && champion !== undefined ? RARE_ITEMS[String(champion)] : undefined; return r ? [...row.in, ...r.filter((x) => !row.in.includes(x))] : row.in; };
+/** A rare item, or any swap in a build that already took one, never removes the build's only magic-resist item or only armor item (item
+ *  texts): defence against both kinds stays. */
+const rareBlocked = (row: { in: string[] }, champion: number | undefined, out: readonly string[], i: number, it: string): boolean => {
+  const rare = (x: string) => !row.in.includes(x) && buys(row, champion).includes(x);
+  if (!rare(it) && !out.some(rare)) return false;
+  return ['mr', 'armor'].some((t) => !!ALT_ITEMS[out[i]]?.includes(t) && !ALT_ITEMS[it]?.includes(t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && !!ALT_ITEMS[x]?.includes(t)));
+};
 /** T481 fill 'win': the item his players buy (ITEM_WIN in-list) that wins most with the held cards (as winItems), of the given kind, not in
  *  the build, no clash, the kept route's. */
 function bestWinItem(champion: number | undefined, held: number[], have: string[], kind: string | undefined, quest: ReadonlySet<string>, bad: (it: string) => boolean = () => false): string | undefined {
@@ -876,11 +907,34 @@ function bestWinItem(champion: number | undefined, held: number[], have: string[
   const rowOf = (h: number) => row.c[String(h)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === h)?.[1];
   const val = (it: string) => { const b = winAt(row.b, it) ?? 0; return hs.length ? hs.reduce((s, h) => s + (winAt(rowOf(h), it) ?? b), 0) / hs.length : b; };
   let best: { it: string; v: number } | undefined;
-  for (const it of row.in) {
+  for (const it of buys(row, champion)) {
     if (BOOTS.test(it) || unused.has(it) || bad(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(have, it) || (kind !== undefined && (ITEM_KIND[it] ?? '-') !== kind) || have.some((x) => clashes(x, it, quest))) continue;
     const v = val(it); if (!best || v > best.v) best = { it, v };
   }
   return best?.it;
+}
+/** T549 (owner 2026-12-22 «نعم»): crit chance stops at 100%, so a crit item whose whole crit is over 100% (items and held cards together; Yasuo and Yone count double) gives its
+ *  place to the strongest item of the same kind without crit. Never a card's own or a bought item, never one that makes crits hit harder or the
+ *  build's only percent penetration,
+ *  and T518 stands: a crit build keeps 3 crit items. 239,780 players in newer games, same champion, item count and card crit: the wasted item wins
+ *  1.19 points less (0.59 to 1.79). */
+export const CRIT_SPILL = { on: true };
+function critSpill(items: string[], champion: number | undefined, held: number[], keep: ReadonlySet<string>, quest: ReadonlySet<string>): { items: string[]; swaps: ItemSwap[] } {
+  const out = [...items], swaps: ItemSwap[] = [], row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
+  if (!CRIT_SPILL.on || !row) return { items: out, swaps };
+  const times = ALT_CHAMPS[String(champion)]?.kc?.x2 ? 2 : 1, pens = () => out.filter((x) => ALT_PEN_PCT.includes(x)).length;
+  const cards = [...new Set(held.map(oneId))].reduce((s, h) => s + critOf(h), 0), crit = (it: string) => ITEM_CRIT[it] ?? 0;
+  for (;;) {
+    const spare = (out.reduce((s, x) => s + crit(x), 0) + cards) * times - 100;
+    const from = out.map((x, i) => ({ x, i, v: winAt(row.b, x) ?? 0 })).filter(({ x }) => crit(x) > 0 && crit(x) * times <= spare && !ALT_CRIT_AMP.includes(x) && !(ALT_PEN_PCT.includes(x) && pens() === 1) && !keep.has(x) && !BOOTS.test(x)).sort((a, b) => a.v - b.v || b.i - a.i);
+    let done = false;
+    for (const { x, i } of from) {
+      const it = bestWinItem(champion, held, out.filter((_, j) => j !== i), ITEM_KIND[x] ?? '-', quest, (n) => crit(n) > 0 || mixesSupport(n) || badSwap(out, i, n));
+      if (!it) continue;
+      swaps.push({ out: x, in: it, why: 'الحرجة وصلت 100%:' }); out[i] = it; done = true; break;
+    }
+    if (!done) return { items: out, swaps };
+  }
 }
 export function winItems(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), ban: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
@@ -897,9 +951,9 @@ export function winItems(items: string[], champion: number | undefined, held: nu
     let best: { i: number; it: string; g: number } | undefined;
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
-      for (const it of row.in) {
+      for (const it of buys(row, champion)) {
         if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it)) best = { i, it, g };
+        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it)) best = { i, it, g };
       }
     });
     if (!best) break;
@@ -929,7 +983,8 @@ const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T
 /** T525: items nobody finishes on this champion or with a held card (Draw Your Sword makes him melee, so no Runaan's Hurricane). Set by shownBuild;
  *  no step brings one in, and one standing in the line gives its place. A card's own item and a bought item stay. */
 let unused: ReadonlySet<string> = new Set();
-const unusedFor = (champion: number | undefined, held: readonly number[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? [])]);
+const unusedFor = (champion: number | undefined, held: readonly number[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? []),
+  ...(MELEE_CARD.on && champion !== undefined && wasRanged(String(champion)) && held.some(takesRange) ? DISTANCE_ITEMS : [])]); // T550: no step brings in an item that pays for distance
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
   if (unused.has(it)) return true;
   if (breaksCrit(out, i, it)) return true;
@@ -962,10 +1017,10 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       const now = val(cur);
-      for (const it of row.in) {
+      for (const it of buys(row, champion)) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
-        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it)) best = { i, it, c };
+        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it)) best = { i, it, c };
       }
     });
     if (!best) break;
@@ -1270,10 +1325,11 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     if (found) return found;
     // the line's own route has no item left (Ashe on-hit holds them all): any item he buys of the build's kind, then of his damage
     const keep = routeKeep; routeKeep = undefined;
-    try { return pick(lean) ?? pick(me.damage === 'magic' ? 'ap' : 'ad'); } finally { routeKeep = keep; }
+    // (T550: Twisted Fate's players buy no other attack item: the fixed list of the build's kind)
+    try { return pick(lean) ?? pick(me.damage === 'magic' ? 'ap' : 'ad') ?? FILLERS[lean === 'ap' ? 'magic' : lean === 'ad' ? 'physical' : 'tank'].find((it) => !unused.has(it) && !hasItem(others, it) && !others.some((y) => clashes(y, it, quest))); } finally { routeKeep = keep; }
   };
   out.forEach((x, k) => {
-    if (hard.has(x) || BOOTS.test(x) || !unused.has(x)) return;
+    if (hard.has(x) || BOOTS.test(x) || !unused.has(x) || DISTANCE_ITEMS.includes(x)) return;
     const f = standIn(x, k); if (!f) return;
     applied.push({ out: x, in: f, why: `${x} لا يُشترى مع بطاقاتك:` }); out[k] = f;
   });
@@ -1294,7 +1350,16 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     const lock = new Set([...hard, ...cs.swaps.map((s) => s.in), ...ps.swaps.map((s) => s.in)]), ban = new Set([...cs.swaps, ...ps.swaps].map((s) => s.out));
     const w = winItems(cur, win.champion, win.held, lock, ban, quest); applied.push(...w.swaps); cur = w.items;
     const b = cur.some((x) => BOOTS.test(x) && hard.has(x)) ? { items: cur, swaps: [] } : winBoots(cur, win.champion, enemy); applied.push(...b.swaps); cur = b.items;
+    const sp = critSpill(cur, win.champion, win.held, hard, quest); applied.push(...sp.swaps); cur = sp.items;
   }
+  // T550: a distance item the swaps left in a build turned melee gives its place last, so the swaps still take the weak item first and not Infinity Edge
+  if (cur !== out) out.splice(0, out.length, ...cur);
+  out.forEach((x, k) => {
+    if (hard.has(x) || !unused.has(x) || !DISTANCE_ITEMS.includes(x)) return;
+    const f = standIn(x, k); if (!f) return;
+    applied.push({ out: x, in: f, why: `${x} يحتاج مسافة، وبطاقتك تخليك تضرب من قريب:` }); out[k] = f;
+  });
+  cur = out;
   swapRoute = undefined;
   const final = cur;
   const all = adaptItems(items, me, enemy, needAll, win, Infinity);
