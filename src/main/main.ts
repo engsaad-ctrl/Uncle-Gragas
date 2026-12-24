@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, screen, type IpcMainInvokeEvent } from 'electron';
 import type { Server } from 'node:http';
 import { lanAddress, WEB_PORT, webServer, type Handler } from './webPage.js';
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { access, appendFile, readFile, writeFile } from 'node:fs/promises';
 import { renameSync, writeFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,7 @@ import { myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js'
 import { LcuWatcher } from '../lcu/watcher.js';
 import { enemiesInGame, type LcuState } from '../lcu/state.js';
 import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
+import { activePlayerReader, createLiveStats, LIVE_STATS } from './liveStats.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
 import { createOfferLog, heldInLog, type OfferEntry } from './offerLog.js';
@@ -629,6 +630,14 @@ const offers = createOfferLog({
   champion: () => lastPick?.championId, active: activeMayhem, knownAugment: async (id) => markableInMayhem((await services.augments()).augments, id),
 });
 handle('offers:log', (_e, entry: unknown) => reply(() => offers.record(entry)));
+// T564 (owner 2026-12-24): his own champion's live numbers of a Mayhem match, kept in a small file per match on this machine
+// (src/main/liveStats.ts), to check the simulator's readings against the game. Only where the owner's admin key file exists: on a
+// friend's machine nobody would read the files. The key itself is not read here.
+const liveStats = createLiveStats({
+  dir: join(app.getPath('userData'), 'live-stats'), read: activePlayerReader(), items: async () => (await liveNow())?.active?.items,
+  active: activeMayhem, gameId: () => matchEpoch.gameId ?? sessionGameId(), championId: () => lastPick?.championId, note: (text) => watcher.note(text),
+});
+const liveStatsWanted = () => access(join(app.getPath('userData'), 'admin-key.txt')).then(() => true, () => false);
 // The page's own claims about history are dropped (parseAugmentProgress); what the log holds is added only for the exact augments it logged.
 const withLog = (id: number, augmentIds: number[], timing: ReturnType<typeof parseAugmentProgress>) => withPickLog(picks, id, augmentIds, timing);
 handle('game:progress', (_e, championId: unknown, fresh: unknown) => reply(async () => {
@@ -857,6 +866,7 @@ app.whenReady().then(() => {
   services.warm();
   watcher.start();
   setInterval(retryGameChampion, 3_000); // T408: a game's champion is looked for again until found
+  void liveStatsWanted().then((wanted) => { if (wanted) setInterval(() => void liveStats.tick(), LIVE_STATS.everyMs); });
   overlay.prepare();
   void updates.check();
   // The app stays open for days: look again every half hour, but never start a download during a game.

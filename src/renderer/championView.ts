@@ -192,9 +192,10 @@ function aiPanel(p: ChampionPage, iconOf: (x: Describable) => HTMLElement, ranki
     const held = [...picked.keys()];
     const pool = filterAugments(all, search.input.value, rarity).filter((a) => !picked.has(a.id) && isKind(a));
     // T340: the order uses the unclamped fit; the bar shows it clamped to 0-100.
+    // T503: with cards picked, the bar also carries the faint mark of the fit before them, as in the game window.
     const fit = new Map(pool.map((a) => [a.id, tree ? fitRaw(tree, a.id, held) : 0]));
     const found = tree ? [...pool].sort((x, y) => fit.get(y.id)! - fit.get(x.id)!) : pool;
-    const shown = found.slice(0, limit).map((a) => { const c = augmentChip(a, false, () => toggle(a)); if (tree) c.append(fitBar(Math.max(0, Math.min(100, fit.get(a.id)!)))); return c; });
+    const shown = found.slice(0, limit).map((a) => { const c = augmentChip(a, false, () => toggle(a)); if (tree) c.append(fitBar(Math.max(0, Math.min(100, fit.get(a.id)!)), held.length ? Math.max(0, Math.min(100, fitRaw(tree, a.id, []))) : undefined)); return c; });
     const more = el('button', 'pill', `عرض المزيد (${found.length - limit})`);
     more.type = 'button';
     more.addEventListener('click', () => { limit += 30; drawList(); });

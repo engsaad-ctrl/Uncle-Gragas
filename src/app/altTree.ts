@@ -3,8 +3,9 @@
 // games. The reading lives in knowledge/claude-tree (tree.mjs, items.mjs); this file is the same arithmetic on the generated tables, and
 // tests/app/altTree.t545.test.ts holds the two together. Used only when the settings choose the alternate tree.
 import { ALT_LINKS } from '../ai/altLinkData.js';
+import { ALT_SIM } from '../ai/altSimData.js';
 import { ITEM_GROUPS } from '../ai/augmentTreesData.js';
-import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_IMMOB, ALT_GRIEV, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
+import { ALT_BLADE_CARDS, ALT_CARD_AT, ALT_CARDS, ALT_CHAMPS, ALT_CRITPCT, ALT_FREED, ALT_ITEM_CAN, ALT_ITEM_DEEP, ALT_ITEMS, ALT_MANA_HEAL, ALT_LASTING, ALT_NEEDS_CAST, ALT_AMP, ALT_CRIT_AMP, ALT_SHRED, ALT_PEN_FLAT, ALT_IMMOB, ALT_GRIEV, ALT_PEN_PCT, ALT_QUEST, ALT_QUEST_ONE, ALT_ROUTE, ALT_SLOTW, ALT_TEAR, ALT_WINDOW, type AltCard, type AltChamp } from '../ai/altTreeData.js';
 
 const cardOf = (id: number): AltCard | undefined => { const i = ALT_CARD_AT[String(id)]; return i === undefined ? undefined : ALT_CARDS[i]; };
 /** The held cards, one per card (two twin ids of one card count once), with the id that was held. */
@@ -13,6 +14,7 @@ const heldCards = (held: readonly number[]): { id: number; c: AltCard }[] => {
   for (const id of held) { const c = cardOf(id); if (c && !out.some((h) => h.c === c)) out.push({ id, c }); }
   return out;
 };
+const MANA_HEAL = new Set(ALT_MANA_HEAL);
 const ITEM_CAN = new Set(ALT_ITEM_CAN), ALWAYS = ['chosen', 'ult', 'flash', 'snowball'];
 export const altLinkPoints = (id: number, heldId: number): number => (ALT_LINKS[String(id)] ?? []).find(([ids]) => ids.includes(heldId))?.[1] ?? 0;
 
@@ -161,6 +163,39 @@ export function altFit(champion: number | undefined, id: number, held: readonly 
   return { ...r, fit, ahead: fit - r.fit, aheadNote: ahead };
 }
 
+/** T557 (owner 2026-12-23 «ايوه جهّزها»): the simulator's ORDER inside a first offer. The offered cards the simulator knows on this champion and
+ *  the text rule does not call dead keep the LEVEL of their text numbers (their mean) and stand in the simulator's order, ALT_SIM_STEP points
+ *  apart; cards whose values are closer than the simulator's own minimum gap share a place. Every other card keeps its text number, so a card
+ *  the simulator does not know is still compared by the texts. A card the texts call unsuited to the champion (a negative champion part)
+ *  is left to the texts too: the simulator counts damage and durability only, not reach, control or movement, so it must not lift such a card. Returns the points to add to each such card. Nothing moves with fewer than two
+ *  known cards, or once a card is held: the simulator's table is a first pick with no card, and that is all that was read (T556: order only,
+ *  never the size of a gap). ALT_SIM holds no card's win rate or pick count: it is the fight engine run on the texts. The engine's fixed fight does
+ *  hold general numbers taken from games and screens (attack uptime, kills and takedowns a level, target switches from the time between deaths,
+ *  stack growth): the owner accepted those in this tree on 2026-12-23 (T556 S6-ALT-SIM.md). */
+export const ALT_SIM_STEP = 6;
+/** The simulator's minimum gap between two cards, in ALT_SIM's thousandths of log value (the scorer's 0.01). */
+export const ALT_SIM_TIE = 10;
+export function altSimShift(champion: number | undefined, offered: readonly number[], held: readonly number[] = [], keys: Readonly<Partial<Record<number, string>>> = {}): Map<number, number> {
+  const out = new Map<number, number>(), row = champion === undefined ? undefined : ALT_SIM[String(champion)];
+  if (!row || held.length) return out;
+  const at = (id: number): number | undefined => ALT_CARD_AT[String(id)];
+  // A card whose ability the player named is judged by the texts for that ability: the simulator did not run it that way.
+  const keyed = new Set(offered.filter((id) => keys[id] !== undefined).map(at));
+  // One entry per text card: two ids of one card (aliases) are one card and get one number.
+  const g: number[] = [];
+  for (const id of offered) { const i = at(id); if (i === undefined || g.includes(i) || keyed.has(i) || row[String(i)] === undefined) continue; const a = altFit(champion, id); if (a.dead || a.champion < 0) continue; g.push(i); }
+  if (g.length < 2) return out;
+  const base = g.map((i) => altFit(champion, offered.find((id) => at(id) === i)!).fit), v = g.map((i) => row[String(i)]!);
+  // Places from the lowest value up: a card shares the place of the lowest card of its group while it is under the minimum gap above THAT card,
+  // so a chain of near-ties cannot hide a clear gap between its two ends.
+  const order = g.map((_, k) => k).sort((x, y) => v[x]! - v[y]!), place: number[] = [];
+  let p = 0, lo = v[order[0]!]!;
+  for (const k of order) { if (v[k]! - lo >= ALT_SIM_TIE) { p++; lo = v[k]!; } place[k] = p; }
+  const mt = base.reduce((s, x) => s + x, 0) / g.length, mp = place.reduce((s, x) => s + x, 0) / g.length;
+  g.forEach((i, k) => { const target = Math.max(10, Math.min(100, Math.round(mt + ALT_SIM_STEP * (place[k]! - mp)))); for (const id of offered) if (at(id) === i) out.set(id, target - altFit(champion, id).fit); });
+  return out;
+}
+
 /** One card leans a little, two cards turn the build (T546: with ONE odd card the best players kept their own build). */
 const lean = (n: number): number => n >= 2 ? 1 : 0.25 * n;
 export function altBuild(champion: number | undefined, held: readonly number[] = [], teams?: AltTeams): AltBuild | undefined {
@@ -208,6 +243,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !atkOff(x)) add(x, 3, c.n);
     // an item powers what nothing else gives this card
     for (const alt of [...c.s, ...c.h]) if (alt.length > 1 && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)))) { const x = alt.find((y) => ITEM_CAN.has(y)); if (x) add(x, 2, c.n); }
+    // T561: a card that turns an amount into damage asks the items for more of every kind of it he already makes (Circle of Death on a healer)
+    if (c.d.includes('convert')) for (const alt of c.h) if (alt.length > 1) for (const x of alt) if (has.has(x) && x !== 'pen' && !atkOff(x)) add(x, 2, c.n);
     if (c.g.includes('ap') && !c.g.includes('ad')) add('ap', 1, c.n);
     if (c.g.includes('ad') && !c.g.includes('ap')) add('ad', 1, c.n);
     if (c.n === 'No Mana, No Problem') add('mana', 3, c.n);
@@ -254,11 +291,13 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (teams.magic >= 3 && ar > 0) { add('mr', ar * 0.5, 'enemy magic damage'); D.armor = ar * 0.5; }
     else if (teams.magic <= 1 && mr > 0) { add('armor', mr * 0.5, 'enemy physical damage'); D.mr = mr * 0.5; }
   }
+  // T561: a heal paid in mana spent is no heal for a champion who spends none; the same test scores the item, accepts it for a card and picks it for one
+  const gives = (n: string, x: string): boolean => ALT_ITEMS[n].includes(x) && !((x === 'heal_self' || x === 'heal_ally') && MANA_HEAL.has(n) && !has.has('mana_spend'));
   const score = (n: string): Pick => {
     const t = ALT_ITEMS[n];
     let sc = 0, used = false, card = !H.length;
     // an attack proc that grows with health only is no attack damage for a damage dealer's attack cards (owner 12-20 games, Nocturne took Heartsteel first)
-    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
+    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && gives(n, k) && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
     if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
     if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
@@ -414,8 +453,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   // also a trigger with choices (heal or shield an ally): one item that gives any of them (review 8, Enchanting Butterflies)
   for (const c of H) for (const alt of c.h) {
     const xs = alt.filter((x) => x !== 'pen' && ITEM_CAN.has(x));
-    if (!xs.length || alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => tags(p).includes(x)))) continue;
-    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => ALT_ITEMS[n].includes(x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
+    if (!xs.length || alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => gives(p.n, x)))) continue;
+    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => gives(n, x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
     const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
     if (!it || i < 0) continue;
     picked[i] = { ...it, used: true, card: true };

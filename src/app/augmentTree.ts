@@ -11,13 +11,14 @@ import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
 import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { altBuild, altFit, altTeam, type AltTeams } from './altTree.js';
+import { altBuild, altFit, altSimShift, altTeam, type AltTeams } from './altTree.js';
 import { ALT_CARDS, ALT_CARD_AT, ALT_CHAMPS, ALT_CRIT_AMP, ALT_ITEMS, ALT_PEN_PCT } from '../ai/altTreeData.js';
 import { DISTANCE_ITEMS } from '../ai/distanceItemsData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
 import { OWN_CARD } from '../ai/ownCardData.js';
 import { ITEM_WIN } from '../ai/itemWinData.js';
 import { RARE_ITEMS } from '../ai/rareItemsData.js';
+import { CARD_RARE_ITEMS } from '../ai/cardRareItemsData.js';
 import { NEED_BUY } from '../ai/needBuyData.js';
 import { COUNTER_BUY } from '../ai/counterBuyData.js';
 import { PAIR_BUY } from '../ai/pairBuyData.js';
@@ -127,8 +128,10 @@ const stylesOf = (id: number) => (AUGMENT_TAGS[id]?.tags ?? []).filter((t) => t.
 
 /** Owner 2026-11-27 «نعم، أصلحها»: crit chance stops at 100%. The build line's crit items (25% each) plus the held cards' crit (their text)
  *  is what he will have; the part of an offered card's crit above 100% is lost, CRIT_CAP_STEP per 25 points, and it no longer counts as
- *  stacking crit. Champions whose kit changes crit (Yasuo, Yone) are not modelled. */
-export const CRIT_CAP_STEP = 10;
+ *  stacking crit. Champions whose kit changes crit (Yasuo, Yone) are not modelled.
+ *  Owner 2026-12-23 «ايوه نزّله»: in Mayhem the crit over 100% is not lost whole: each 1% gives 0.75 adaptive force (League wiki, in the mode since
+ *  V25.24), about two thirds of its gold value, so the step is 4, not 10. Not confirmed on the current patch (knowledge/sources/lol-wiki/RULES.md). */
+export const CRIT_CAP_STEP = 4;
 // Item crit comes from the game item text (ITEM_CRIT, made by bundle-trees.mjs), not a hand list.
 const critOf = (id: number) => AUGMENT_CRIT[String(id)] ?? 0;
 export const critHeld = (tree: CompactTree, held: number[]) => (buildLine(tree, held)?.items.reduce((s, i) => s + (ITEM_CRIT[i] ?? 0), 0) ?? 0) + held.reduce((s, h) => s + critOf(h), 0);
@@ -217,10 +220,15 @@ const championOf = (tree: CompactTree): number | undefined => (altChampByTree ??
 /** The alternate tree's numbers for an offer, in fitOffer's shape. */
 function altOffer(tree: CompactTree, offered: number[], held: number[], enemy?: EnemyCounts, ability?: AbilityPick): TreeFit[] {
   const champion = championOf(tree);
+  // T557: on a first offer, among the cards the simulator knows, its order replaces the text's; it moves the champion's part of the number.
+  const sim = altSimShift(champion, offered, held, ability?.keys);
   const rows = offered.map((id): TreeFit => {
     const a = altFit(champion, id, held, ability?.keys[id]), team = a.dead ? [] : altTeam(id, enemy);
+    // a moved card shows exactly its place number: the champion part takes what is left after the other parts. Its words stay the TEXTS' judgement
+    // of the card on this champion (a.champion), never the card's place among the offered ones.
+    const mine = a.dead || !sim.has(id) ? a.champion : Math.max(0, Math.min(100, a.fit + sim.get(id)!)) - 50 - a.crit - a.link - (a.ahead ?? 0);
     const linkName = a.linked.map((h) => LINK_NAME[String(h)]).find((w) => !!w);
-    const parts: FitPart[] = [{ n: 50, t: 'أساس الشجرة لبطلك' }, { n: a.champion, t: a.dead ? 'شرطها لا تحققه مهارات بطلك' : a.champion < 0 ? 'لا تناسب مهارات بطلك' : 'تناسب مهارات بطلك' }, { n: a.crit, t: 'ضربة حرجة فوق 100% تضيع' }, { n: a.link, t: 'يرتبط بتعزيز عندك' }, { n: a.ahead ?? 0, t: a.aheadNote ?? 'اتجاه بلدك' }, { n: team.reduce((s, r) => s + r.n, 0), t: 'تشكيلة الفريقين' }].filter((x, i) => i === 0 || x.n !== 0);
+    const parts: FitPart[] = [{ n: 50, t: 'أساس الشجرة لبطلك' }, { n: mine, t: a.dead ? 'شرطها لا تحققه مهارات بطلك' : a.champion < 0 ? 'لا تناسب مهارات بطلك' : 'تناسب مهارات بطلك' }, { n: a.crit, t: 'ضربة حرجة فوق 100% تضيع' }, { n: a.link, t: 'يرتبط بتعزيز عندك' }, { n: a.ahead ?? 0, t: a.aheadNote ?? 'اتجاه بلدك' }, { n: team.reduce((s, r) => s + r.n, 0), t: 'تشكيلة الفريقين' }].filter((x, i) => i === 0 || x.n !== 0);
     return { id, base: 50, parts, fit: parts.reduce((s, p) => s + p.n, 0), pct: 0, because: [...(a.note ? [a.note + '.'] : []), ...(a.aheadNote ? [a.aheadNote + '.'] : []), ...team.map((r) => r.t + '.'), ...(a.link > 0 ? [linkName ? `يتركب مع ${linkName}.` : 'يتركب مع بطاقة عندك.'] : [])], lines: [] };
   });
   if (!rows.length) return rows;
@@ -893,8 +901,8 @@ export const RARE_STEP = { on: true };
 const buys = (row: { in: string[] }, champion: number | undefined): readonly string[] => { const r = RARE_STEP.on && champion !== undefined ? RARE_ITEMS[String(champion)] : undefined; return r ? [...row.in, ...r.filter((x) => !row.in.includes(x))] : row.in; };
 /** A rare item, or any swap in a build that already took one, never removes the build's only magic-resist item or only armor item (item
  *  texts): defence against both kinds stays. */
-const rareBlocked = (row: { in: string[] }, champion: number | undefined, out: readonly string[], i: number, it: string): boolean => {
-  const rare = (x: string) => !row.in.includes(x) && buys(row, champion).includes(x);
+const rareBlocked = (row: { in: string[] }, champion: number | undefined, out: readonly string[], i: number, it: string, more: readonly string[] = []): boolean => {
+  const rare = (x: string) => !row.in.includes(x) && (buys(row, champion).includes(x) || more.includes(x));
   if (!rare(it) && !out.some(rare)) return false;
   return ['mr', 'armor'].some((t) => !!ALT_ITEMS[out[i]]?.includes(t) && !ALT_ITEMS[it]?.includes(t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && !!ALT_ITEMS[x]?.includes(t)));
 };
@@ -998,6 +1006,8 @@ const badSwap = (out: readonly string[], i: number, it: string): boolean => {
 export const T516 = { on: true };
 const mixesSupport = (it: string): boolean => T516.on && swapRoute !== undefined && ITEM_ROUTE[it] !== undefined && (ITEM_ROUTE[it] === 'supp') !== (swapRoute === 'supp');
 export const CARD_SWAP = { swaps: 2, min: 2, veto: true };
+/** T553 (owner 2026-12-23 «ايوه»): a held card may bring in an item that is rare on the champion when the pair's win lead held on separate game sets. */
+export const CARD_RARE = { on: true };
 // T455 (Codex T454 P2): a card under two ids (Deft 22 / 1022) is one card: rows are read under the canonical id (twins averaged).
 let cardWinCanon: Map<number, Record<string, number>> | undefined;
 const cardWinRow = (id: number) => {
@@ -1011,16 +1021,20 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
   const out = [...items], swaps: ItemSwap[] = [];
   if (!row || !held.length || CARD_SWAP.swaps <= 0) return { items: out, swaps };
   const hs = [...new Set(held.map(oneId))];
-  const val = (it: string) => hs.reduce((s, id) => s + (winAt(cardWinRow(id), it) ?? 0), 0);
+  // T553: a held card may bring in an item rare on this champion that wins clearly more with the card, on the champions whose players hold both (src/ai/cardRareItemsData.ts)
+  const pulls = (id: number) => (CARD_RARE.on ? CARD_RARE_ITEMS[String(id)] : undefined);
+  const pull = (id: number, it: string) => { const p = pulls(id)?.[it]; return p && champion !== undefined && p.on.includes(champion) ? p.v : undefined; };
+  const more = [...new Set(hs.flatMap((id) => Object.keys(pulls(id) ?? {}).filter((it) => pull(id, it) !== undefined)))].filter((x) => !buys(row, champion).includes(x));
+  const val = (it: string) => hs.reduce((s, id) => s + ((more.includes(it) ? pull(id, it) : undefined) ?? winAt(cardWinRow(id), it) ?? 0), 0);
   for (let k = 0; k < CARD_SWAP.swaps; k++) {
     let best: { i: number; it: string; c: number } | undefined;
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       const now = val(cur);
-      for (const it of buys(row, champion)) {
+      for (const it of [...buys(row, champion), ...more]) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
-        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it)) best = { i, it, c };
+        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it, more)) best = { i, it, c };
       }
     });
     if (!best) break;

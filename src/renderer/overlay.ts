@@ -874,13 +874,16 @@ function renderOfferSection(): HTMLElement {
       // T463 (owner «اعتمد»): the estimated win chance against the other offered cards; «الأفضل» when the top two show the same number
       const shownPct = offerFits.map((f) => Math.max(0, Math.min(100, Math.round(f.fit))));
       const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
+      // T576 (owner 2026-12-24 «كان هناك بار يظهر الفرق اريده موجود عند تصوير الشاشة»): the faint shade of T503 on the offered round too:
+      // where each offered card stood before his cards, on the same scale as the number shown (tree and games together, nothing held).
+      const shownWas = held.length ? new Map(hybridOffer(d.champion?.id, fitOffer(tree, cards.map((c) => c.id), [], foes, ability), []).map((f) => [f.id, Math.max(0, Math.min(100, Math.round(f.fit)))])) : undefined;
       for (const f of offerFits) {
         const a = cardOf.get(f.id)!;
         const r = el('div', 'ov-adapted-row');
         const txt = el('div', 'ov-name');
         const head = el('div', 'ov-tree-head');
         const strong = strongEl(strongTag(tree, f.id, held)); if (strong.length) anyStrong = true;
-        head.append(el('b', '', shownName(a)), fitBar(shownPct[offerFits.indexOf(f)]), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
+        head.append(el('b', '', shownName(a)), fitBar(shownPct[offerFits.indexOf(f)], shownWas?.get(f.id)), ...(f.id === bestId ? [el('small', 'fit-best', 'الأفضل')] : []), ...winTag(a), ...strong);
         txt.append(head);
         if (isChosenAbility(f.id)) {
           const row = el('div', 'ov-ability-fit');
