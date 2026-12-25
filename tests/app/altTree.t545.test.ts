@@ -143,7 +143,7 @@ describe('the alternate tree chosen in the settings (T545)', () => {
   it('ultimate cards ask for the items that bring the ultimate back sooner', () => {
     const t = altBuild(champ('Tristana'), [idOf('Ultimate Revolution'), idOf('Ultimate Recursion')])!.items;
     expect(t).toContain('Experimental Hexplate');
-    expect(t).toContain('Axiom Arc');
+    expect(t).toContain('Fiendhunter Bolts');
     expect(altBuild(champ('Tristana'))!.items).not.toContain('Axiom Arc');
   });
   it('reads the game numbers: AP cards need AP ratios, doubled crit needs half the crit items', () => {

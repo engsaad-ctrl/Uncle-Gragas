@@ -91,7 +91,7 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   return { fit: Math.max(0, Math.min(100, Math.round(v + crit + link))), dead: false, champion: v - 50, crit, link, linked: links.filter(([, p]) => p > 0).map(([h]) => h), note };
 }
 
-export interface AltBuild { side: 'AP' | 'AD'; items: string[]; tank: boolean; noDefence: boolean; freed: number }
+export interface AltBuild { side: 'AP' | 'AD'; items: string[]; tank: boolean; noDefence: boolean; freed: number; /** T579: for the items asked about, how each scores for him now and the least of the items he buys. */ worth?: { item: string; s: number }[]; last?: number }
 /** The items for this champion with these cards: every item has a card or the champion using it; merge pieces first, then one stacking item,
  *  then boots; crit with the cards never passes 100%; one Spellblade item; one Tear item; two magic-penetration items at most. */
 // ---- Flexible builds (owner 2026-12-19 «اعتمدها كلها»): the card's number also asks where the build is going.
@@ -122,12 +122,33 @@ const linkAt = (a: number, b: number): number => {
 };
 const BASE = new Map<string, AltFit>();
 /** The card's number on this champion with these cards held, and where it takes the build. */
+/** T579: the most a card loses when the item it needs gives this champion nothing (the size the tree uses for the wrong way of dealing damage). */
+export const ALT_FOREIGN = 12;
+/** At this share of his least own item, or above, the item is his: the card loses nothing. The item scores rank a build; between near items they are not exact, so only an item that gives him next to nothing counts. */
+export const ALT_FOREIGN_SHARE = 0.25;
+const FOREIGN = new Map<string, number>();   // by the hand in its own order: the builder reads it in that order
+/** 0 when the card's item is worth at least ALT_FOREIGN_SHARE of the least item he buys with these cards, 1 when it is worth nothing to him; the mean over a quest's items, the best of a choice. */
+function foreignItem(champion: number, c: AltCard, held: readonly number[]): number {
+  const all = ALT_QUEST[c.n], one = ALT_QUEST_ONE[c.n], ask = all ?? one;
+  if (!ask) return 0;
+  const key = `${champion}:${c.n}:${held.join()}`, was = FOREIGN.get(key);
+  if (was !== undefined) return was;
+  const b = altBuild(champion, held, undefined, ask, c), last = b?.last ?? 0;
+  const lack = (b?.worth ?? []).map((w) => b!.items.includes(w.item) || !(last > 0) || !Number.isFinite(last) ? 0 : 1 - Math.max(0, Math.min(1, w.s / (ALT_FOREIGN_SHARE * last))));
+  const v = !lack.length ? 0 : all ? lack.reduce((t, x) => t + x, 0) / lack.length : Math.min(...lack);
+  if (FOREIGN.size > 20000) FOREIGN.clear();
+  FOREIGN.set(key, v);
+  return v;
+}
 export function altFit(champion: number | undefined, id: number, held: readonly number[] = [], key?: 'Q' | 'W' | 'E'): AltFit {
   held = [...new Map(held.map((h) => [ALT_CARD_AT[String(h)] ?? h, h])).values()];   // one card held twice counts once
   const r = altFitCore(champion, id, held, key), c = cardOf(id), ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
   if (r.dead || !ch || !c) return r;
   const H = heldCards(held.filter((h) => h !== id)).filter((h) => h.c !== c), has = new Set(ch.has);
   let v = r.fit, ahead: string | undefined;
+  // T579: a card that works only through an item it makes him buy costs what that item is short of the least item of his own build
+  const short = foreignItem(champion!, c, H.map((h) => h.id));   // H leaves out the card itself and its twin ids
+  if (short > 0) { v -= ALT_FOREIGN * short; if (short >= 0.5) ahead = 'غرضها لا يناسب بلدك'; }
   // 1) two held cards one way: a card that only goes another way loses; same for the other damage side
   const n: Record<string, number> = {};
   for (const h of H) for (const g of new Set(h.c.r.map(grp).filter((x): x is string => !!x))) n[g] = (n[g] ?? 0) + 1;
@@ -198,7 +219,9 @@ export function altSimShift(champion: number | undefined, offered: readonly numb
 
 /** One card leans a little, two cards turn the build (T546: with ONE odd card the best players kept their own build). */
 const lean = (n: number): number => n >= 2 ? 1 : 0.25 * n;
-export function altBuild(champion: number | undefined, held: readonly number[] = [], teams?: AltTeams): AltBuild | undefined {
+/** T587: two items with the same score are a tie; the table's order decides it, not the rounding of a sum. */
+const BY_SCORE = (a: { s: number }, b: { s: number }): number => Math.abs(b.s - a.s) < 1e-9 ? 0 : b.s - a.s;
+export function altBuild(champion: number | undefined, held: readonly number[] = [], teams?: AltTeams, ask?: readonly string[], asker?: AltCard): AltBuild | undefined {
   held = held.filter((h) => !altFitCore(champion, h, []).dead);   // a card that cannot work on this champion does not steer his items
   const ch = champion === undefined ? undefined : ALT_CHAMPS[String(champion)];
   if (!ch) return undefined;
@@ -282,7 +305,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (open.includes('enchanter') && ch.roles[0] === 'support' && !H.length) D.mpen = 0;
   const ench = (open.includes('enchanter') && off('enchanter') < 1) || H.some((c) => c.r.includes('enchanter') && (ch.roles.includes('support') || ['heal_ally', 'shield_ally', 'buff_ally'].some((x) => has.has(x) || c.d.includes(x) || c.g.includes(x))));   // 12-21: an enchanter card makes no enchanter of a damage dealer with nothing for allies
   const hasAny = (...x: string[]) => x.some((y) => has.has(y) || H.some((c) => c.d.includes(y)));
-  type Pick = { n: string; s: number; used: boolean; card: boolean; quest?: boolean; merge?: boolean };
+  type Pick = { n: string; s: number; used: boolean; card: boolean; /** T589: the stats a held card (or the enemy team) asks of this item. */ asks?: string[]; quest?: boolean; merge?: boolean; /** T579: put in for a card's trigger whatever it scores: no measure of his own items. */ repair?: boolean };
   // a locked ultimate gives ultimate haste and ultimate-damage items nothing to work on
   const ultLocked = H.some((c) => c.e.includes('ult')); if (ultLocked) D.ult_haste = 0;
   // rule 8: the enemy changes defence only, never how much: the defence the build wants moves to their damage type
@@ -293,27 +316,31 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   }
   // T561: a heal paid in mana spent is no heal for a champion who spends none; the same test scores the item, accepts it for a card and picks it for one
   const gives = (n: string, x: string): boolean => ALT_ITEMS[n].includes(x) && !((x === 'heal_self' || x === 'heal_ally') && MANA_HEAL.has(n) && !has.has('mana_spend'));
-  const score = (n: string): Pick => {
-    const t = ALT_ITEMS[n];
-    let sc = 0, used = false, card = !H.length;
+  const uses = (y: string): boolean => ch.sc.includes(y) || ((y === 'ap' || y === 'ad') && STATCH[y](ch)) || (y === 'as' && ch.atk >= 2);   // the tree's own marks for a kit that grows with it
+  const turned = (x: string): string => { if (x !== 'ap' && x !== 'ad') return x; return ['ap', 'ad', 'as'].find((y) => y !== x && H.some((c) => c.e.includes(x) && c.g.includes(y)) && uses(y)) ?? x; };   // a held card turns this stat into another (its text: all AD becomes AP, or attack speed), and his kit grows with what it becomes: the card's own demand is no use for it
+  const onAbility = !!asker?.s.flat().includes('ability') && has.has('ability');
+  const scoreOf = (n: string, asked: boolean): Pick => {
+    const t = asked ? ALT_ITEMS[n].map(turned) : ALT_ITEMS[n];
+    let sc = 0, used = false, card = !H.length; const asks: string[] = [];
     // an attack proc that grows with health only is no attack damage for a damage dealer's attack cards (owner 12-20 games, Nocturne took Heartsteel first)
-    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && gives(n, k) && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) card = true; } } }
-    if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad')) sc = sc * 0.5 - 2;
+    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && (gives(n, k) || (asked && t.includes(k) && !ALT_ITEMS[n].includes(k))) && !(asked && (k === 'ad' || k === 'ap') && ALT_ITEMS[n].includes(k) && H.some((h) => h.e.includes(k))) && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) { card = true; asks.push(k); } } } }
+    if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad') && !(asked && t.some((x, i) => x !== ALT_ITEMS[n][i]))) sc = sc * 0.5 - 2;   // T579: a turned stat is judged by its own demand
     if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
     if ((ALT_ITEM_DEEP[n]?.nd ?? []).includes('long_fight') && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]) && !ch.sc.includes('hp') && sc > 0) sc *= 0.6;   // a long-fight item on a champion who fights from afar
     const dp = ALT_ITEM_DEEP[n];
     if ((t.includes('mana') || dp?.mana) && !has.has('mana') && !(H.some((c) => c.e.includes('mana')) && !ALT_TEAR.includes(n))) sc -= 6;   // unless a card converts item mana (review 8, No Mana, No Problem); a tear still needs mana spent
     if (t.includes('hsp') && !dp?.sup && !ench && !has.has('heal_self') && !has.has('shield_self') && !H.some((c) => c.d.includes('heal_self') || c.d.includes('shield_self')) && sc > 0) sc *= 0.4;
-    if (dp?.sup && !ench) sc = -9;
-    if (t.includes('onhit') && !(D.onhit > 0) && ch.atk < 3 && sc > 0) sc *= 0.5;
-    if (t.includes('onhit') && ch.kc?.fixedAS && sc > 0) sc *= 0.5;   // a fixed attack speed fires on-hit effects few times (owner 12-20 games, Jhin)
+    if (dp?.sup && !ench && !asked) sc = -9;
+    if (dp?.sup && !asked && !ch.roles.includes('support') && !ALT_ITEMS[n].some((x) => ['hsp', 'heal_ally', 'shield_ally', 'ap'].includes(x)) && ALT_ITEMS[n].some((x) => ['hp', 'armor', 'mr'].includes(x))) sc = -9;   // T587   // T579: an item a card makes him buy is measured by what it gives him
+    if (t.includes('onhit') && !(D.onhit > 0) && ch.atk < 3 && sc > 0 && !(asked && onAbility)) sc *= 0.5;
+    if (t.includes('onhit') && ch.kc?.fixedAS && sc > 0 && !(asked && onAbility)) sc *= 0.5;   // a fixed attack speed fires on-hit effects few times (owner 12-20 games, Jhin)
     if (dp && sc > 0) {
       const nd = dp.nd;
-      if (nd.includes('attack') && ch.atk <= 1 && !H.some((c) => c.r.some((x) => ['attack', 'onhit', 'crit', 'hybrid'].includes(x)))) sc = sc * 0.4 - 2;
+      if (nd.includes('attack') && ch.atk <= 1 && !(asked && onAbility) && !H.some((c) => c.r.some((x) => ['attack', 'onhit', 'crit', 'hybrid'].includes(x)))) sc = sc * 0.4 - 2;
       if (nd.includes('ability') && ch.abl <= 1) sc *= 0.6;
       if (nd.includes('ranged') && has.has('melee')) sc = -9;
-      if (nd.includes('melee_range') && has.has('ranged')) sc = sc * 0.5 - 1;
+      if (nd.includes('melee_range') && has.has('ranged') && !(asked && onAbility)) sc = sc * 0.5 - 1;   // T579: the card fires it from ability hits, at any range
       if (nd.includes('heal_or_shield_ally') && !hasAny('heal_ally', 'shield_ally')) sc = -9;
       if (nd.includes('ult_damage') && (ultLocked || !has.has('ult_damage'))) sc = -9;
       if (nd.includes('cc_or_slow') && sc > 0) sc += hasAny('cc', 'slow') ? 1.5 : -1.5;
@@ -324,21 +351,22 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
     if (teams && (teams.healers ?? 0) >= 2 && sc > 0 && ALT_GRIEV.includes(n) && ALT_ITEMS[n].some((x) => ['apen', 'mpen', 'armor', 'mr'].includes(x))) sc += 1.5;   // enemy healers: the healing-cut version of a defence or penetration piece (review 8; approved rule 8)
     if (teams && teams.tanks >= 3 && sc > 0) { if (ALT_PEN_PCT.includes(n)) sc += 1.5; else if (ALT_PEN_FLAT.includes(n)) sc -= 1.5; }   // enemy tanks: percent penetration over flat
-    return { n, s: sc, used, card };
+    return { n, s: sc, used, card, asks };
   };
+  const score = (n: string): Pick => scoreOf(n, false);   // one argument: it is handed to map()
   const mergeItems = new Set(H.filter((c) => ALT_FREED[c.n]).flatMap((c) => ALT_QUEST[c.n] ?? []));
   const picked: Pick[] = must.map((n) => ({ ...score(n), quest: true, merge: mergeItems.has(n) }));
   const tags = (p: Pick) => ALT_ITEMS[p.n], tearSet = new Set(ALT_TEAR);
   let critPts = picked.reduce((t, p) => t + (ALT_CRITPCT[p.n] ?? 0) * cx, 0), manaN = 0, blade = picked.some((p) => tags(p).includes('spellblade')), pen = 0, tear = picked.some((p) => tearSet.has(p.n));
   const groups = new Set(picked.map((p) => ALT_ITEM_DEEP[p.n]?.g).filter((g) => !!g));
   // sort is stable, and the table's order is the tie-break, as in items.mjs
-  const ranked = Object.keys(ALT_ITEMS).map(score).sort((a, b) => b.s - a.s);
-  const boots = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('boots')).map(score).sort((a, b) => b.s - a.s)[0];
+  const ranked = Object.keys(ALT_ITEMS).map(score).sort(BY_SCORE);
+  const boots = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('boots')).map(score).sort(BY_SCORE)[0];
   if (boots) picked.push(boots);
   // a card that upgrades a Spellblade needs one: the best Spellblade item is bought with the quest items
-  if (!blade && H.some((c) => ALT_BLADE_CARDS.includes(c.n))) { const b = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('spellblade')).map(score).sort((x, y) => y.s - x.s)[0]; if (b) { picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); blade = true; critPts += (ALT_CRITPCT[b.n] ?? 0) * cx; } }
+  if (!blade && H.some((c) => ALT_BLADE_CARDS.includes(c.n))) { const b = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('spellblade')).map(score).sort(BY_SCORE)[0]; if (b) { picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); blade = true; critPts += (ALT_CRITPCT[b.n] ?? 0) * cx; } }
   // an upgrade that works on either item of a family buys the better one
-  for (const c of H) { const opts = ALT_QUEST_ONE[c.n]; if (!opts || picked.some((p) => opts.includes(p.n))) continue; const b = opts.filter((n) => ALT_ITEMS[n]).map(score).sort((x, y) => y.s - x.s)[0]; if (!b) continue; picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); const gr = ALT_ITEM_DEEP[b.n]?.g; if (gr) groups.add(gr); }
+  for (const c of H) { const opts = ALT_QUEST_ONE[c.n]; if (!opts || picked.some((p) => opts.includes(p.n))) continue; const b = opts.filter((n) => ALT_ITEMS[n]).map(score).sort(BY_SCORE)[0]; if (!b) continue; picked.splice(boots ? picked.length - 1 : picked.length, 0, { ...b, used: true, card: true, quest: true }); const gr = ALT_ITEM_DEEP[b.n]?.g; if (gr) groups.add(gr); }
   for (const c of ranked) {
     if (picked.length >= slots) break;
     const t = ALT_ITEMS[c.n];
@@ -362,7 +390,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     const k = ap ? 'ap' : 'ad', amp = ALT_AMP.find((n) => (ALT_ITEMS[n] ?? []).includes(k)), sideN = picked.filter((p) => tags(p).includes(k)).length;
     if (amp && !ench && !(tankTurn > 0) && (D[k] || 0) > 0 && sideN >= 3 && !picked.some((p) => p.n === amp)) {
       const a = score(amp); a.s += 0.3 * sideN * D[k];
-      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && tags(p).includes(k) && !tags(p).includes('stacking') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && tags(p).includes(k) && !tags(p).includes('stacking') && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
       if (i >= 0 && a.s > picked[i].s) picked[i] = { ...a, used: true };
     }
   }
@@ -375,9 +403,17 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (!n || picked.some((p) => p.n === n)) return;
       const fits = (i: number) => cardCrit + picked.reduce((s, p, j) => s + (j === i ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100;
       const gr = ALT_ITEM_DEEP[n]?.g;
-      const order = picked.map((_, j) => j).filter((j) => free(picked[j]) && !ALT_CRIT_AMP.includes(picked[j].n))
-        .sort((a, b) => (Number(tags(picked[a]).includes('crit')) - Number(tags(picked[b]).includes('crit'))) || picked[a].s - picked[b].s);
-      for (const i of order) {
+      // T589: an item a held card asks for may give its place when the incoming item gives every stat asked of it (free items still go first), or, with a crit card held,
+      // when it is a crit item no card asks for on-hit and the rest of the build still gives each of those stats twice over. The incoming item must not clash in the shop with one that stays.
+      const unmet = (p: Pick) => (p.asks ?? []).filter((g) => !ALT_ITEMS[n].includes(g));
+      const met = (p: Pick) => !p.quest && !tags(p).includes('boots') && !unmet(p).length;
+      const order = picked.map((_, j) => j).filter((j) => (free(picked[j]) || met(picked[j])) && !ALT_CRIT_AMP.includes(picked[j].n))
+        .sort((a, b) => (Number(free(picked[b])) - Number(free(picked[a]))) || (Number(tags(picked[a]).includes('crit')) - Number(tags(picked[b]).includes('crit'))) || (Math.abs(picked[a].s - picked[b].s) < 1e-9 ? b - a : picked[a].s - picked[b].s));
+      const kept = (i: number) => H.some((c) => c.cr > 0) && !unmet(picked[i]).includes('onhit') && !picked[i].quest && !tags(picked[i]).includes('boots') && (ALT_CRITPCT[picked[i].n] ?? 0) > 0 && !ALT_CRIT_AMP.includes(picked[i].n)
+        && !(ALT_PEN_PCT.includes(picked[i].n) && tags(picked[i]).includes('crit')) && unmet(picked[i]).every((g) => picked.filter((q, j) => j !== i && ALT_ITEMS[q.n].includes(g)).length >= 2);
+      const order2 = picked.map((_, j) => j).filter((j) => !order.includes(j) && kept(j)).sort((a, b) => Math.abs(picked[a].s - picked[b].s) < 1e-9 ? b - a : picked[a].s - picked[b].s);
+      for (const i of [...order, ...order2]) {
+        if ((order2.includes(i) || !free(picked[i])) && picked.some((p, j) => j !== i && ITEM_GROUPS.some((g) => g.includes(n) && g.includes(p.n)))) continue;
         if (gr && picked.some((p, j) => j !== i && ALT_ITEM_DEEP[p.n]?.g === gr)) continue;
         if (!fits(i)) continue;
         picked[i] = { ...score(n), used: true };
@@ -387,23 +423,23 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       if (gr) {
         const i = picked.findIndex((p) => ALT_ITEM_DEEP[p.n]?.g === gr && free(p));
         if (i >= 0) {
-          const k = picked.map((_, j) => j).filter((j) => j !== i && free(picked[j]) && !ALT_CRIT_AMP.includes(picked[j].n) && (ALT_CRITPCT[picked[j].n] ?? 0) > 0).sort((x, y) => picked[x].s - picked[y].s)
+          const k = picked.map((_, j) => j).filter((j) => j !== i && free(picked[j]) && !ALT_CRIT_AMP.includes(picked[j].n) && (ALT_CRITPCT[picked[j].n] ?? 0) > 0).sort((x, y) => Math.abs(picked[x].s - picked[y].s) < 1e-9 ? y - x : picked[x].s - picked[y].s)
             .find((j) => cardCrit + picked.reduce((s, p, q) => s + (q === i || q === j ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100);
           if (k !== undefined) {
             const sd = ap ? 'ap' : 'ad';
-            const rep = Object.keys(ALT_ITEMS).filter((m) => ALT_ITEMS[m].includes(sd) && !ALT_ITEMS[m].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[m].includes('crit') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && m !== n && !picked.some((p) => p.n === m) && !ALT_ITEM_DEEP[m]?.g).map(score).filter((x) => x.s > 0).sort((x, y) => y.s - x.s)[0];
+            const rep = Object.keys(ALT_ITEMS).filter((m) => ALT_ITEMS[m].includes(sd) && !ALT_ITEMS[m].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[m].includes('crit') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && m !== n && !picked.some((p) => p.n === m) && !ALT_ITEM_DEEP[m]?.g).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
             if (rep) { picked[i] = { ...score(n), used: true }; picked[k] = rep; }
           }
         }
       }
     };
     if (crB()) put(ALT_CRIT_AMP[0]);
-    if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort((x, y) => y.s - x.s)[0]?.n);
+    if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort(BY_SCORE)[0]?.n);
     // a crit build fills crit to 100: one crit item takes the place that lands it on 95 to 100, giving up the least (owner 12-20, Olaf + Soul Siphon at 85%)
     if (crB()) {
       const tot = cardCrit + picked.reduce((s, p) => s + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
       if (tot < 100) {
-        let best: { i: number; a: Pick; cost: number } | undefined;
+        let best: { i: number; a: Pick; cost: number; tier: number } | undefined;
         for (const n of Object.keys(ALT_ITEMS).filter((m) => (ALT_CRITPCT[m] ?? 0) > 0 && ALT_ITEMS[m].includes('ad') && !ALT_ITEMS[m].includes('ap') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && !picked.some((p) => p.n === m))) {
           const a = score(n); if (!(a.s > 0)) continue;
           const gr = ALT_ITEM_DEEP[n]?.g;
@@ -415,7 +451,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
             const t2 = tot + ((ALT_CRITPCT[n] ?? 0) - (ALT_CRITPCT[p.n] ?? 0)) * cx;
             if (t2 < 95 || t2 > 100) continue;
             const cost = p.s - a.s + (100 - t2) * 0.1;
-            if (!best || cost < best.cost) best = { i, a, cost };
+            const tier = free(p) ? 0 : 1;   // T592: a place no card asks for gives way first
+            if (!best || tier < best.tier || (tier === best.tier && cost < best.cost - 1e-9)) best = { i, a, cost, tier };
           }
         }
         if (best) picked[best.i] = { ...best.a, used: true };
@@ -426,8 +463,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   {
     const k = ap ? 'ap' : 'ad';
     if (!['tank', 'support'].includes(ch.roles[0]) && !(tankTurn > 0) && !ench) while (picked.filter((p) => tags(p).includes(k)).length < 2) {
-      const c = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(k) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort((x, y) => y.s - x.s)[0];
-      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !tags(p).includes(k) && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+      const c = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(k) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
+      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !tags(p).includes(k) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
@@ -436,17 +473,17 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (ch.roles[0] === 'tank' && !dmgN) {
     const df = (n: string) => ['armor', 'mr', 'hp'].some((x) => ALT_ITEMS[n].includes(x)) && !ALT_ITEMS[n].includes('boots');
     while (picked.filter((p) => df(p.n)).length < 2) {
-      const c = Object.keys(ALT_ITEMS).filter((n) => df(n) && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort((x, y) => y.s - x.s)[0];
-      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !df(p.n) && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+      const c = Object.keys(ALT_ITEMS).filter((n) => df(n) && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
+      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !df(p.n) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
   }
   // a kit whose damage grows with mana keeps one mana item, whatever the cards weigh (owner 12-20 games, Ryze lost Archangel's Staff)
   if (ch.sc.includes('mana') && !picked.some((p) => tags(p).includes('mana'))) {   // only his damage side, never a second item of a one-of group (sweep 12-21)
-    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
     const gr = (n: string) => { const g = ALT_ITEM_DEEP[n]?.g; return g ?? null; };
-    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('mana') && !ALT_ITEMS[n].includes('boots') && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !picked.some((p) => p.n === n) && !(gr(n) && picked.some((p, j) => j !== i && gr(p.n) === gr(n)))).map(score).sort((a, b) => b.s - a.s)[0];
+    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('mana') && !ALT_ITEMS[n].includes('boots') && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !picked.some((p) => p.n === n) && !(gr(n) && picked.some((p, j) => j !== i && gr(p.n) === gr(n)))).map(score).sort(BY_SCORE)[0];
     if (it && i >= 0) picked[i] = { ...it, used: true };
   }
   // a card whose trigger only an item can give gets that item: the best one takes the weakest free slot (review 7, Ice Cold with no slow in the build)
@@ -454,30 +491,31 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   for (const c of H) for (const alt of c.h) {
     const xs = alt.filter((x) => x !== 'pen' && ITEM_CAN.has(x));
     if (!xs.length || alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => gives(p.n, x)))) continue;
-    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => gives(n, x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort((a, b) => b.s - a.s)[0];
-    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s) ? j : w, -1);
+    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => gives(n, x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort(BY_SCORE)[0];
+    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
     if (!it || i < 0) continue;
-    picked[i] = { ...it, used: true, card: true };
+    picked[i] = { ...it, used: true, card: true, repair: true };
   }
   // review 10: two items of one shop group cannot be owned together; the weaker one no card asked for is swapped for the best item that clashes with none
   { const clash = (a: string, b: string) => ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b));
     for (let it = 0; it < 12; it++) {
       let hit = -1;
-      for (let i = 0; i < picked.length && hit < 0; i++) for (let j = i + 1; j < picked.length; j++) { const a = picked[i], b = picked[j]; if (!clash(a.n, b.n) || (a.quest && b.quest)) continue; hit = a.quest ? j : b.quest ? i : a.s < b.s ? i : j; break; }
+      for (let i = 0; i < picked.length && hit < 0; i++) for (let j = i + 1; j < picked.length; j++) { const a = picked[i], b = picked[j]; if (!clash(a.n, b.n) || (a.quest && b.quest)) continue; hit = a.quest ? j : b.quest ? i : a.s < b.s - 1e-9 ? i : j; break; }
       if (hit < 0) break;
-      const rep = Object.keys(ALT_ITEMS).filter((n) => !ALT_ITEMS[n].includes('boots') && !ALT_TEAR.includes(n) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !(ALT_CRITPCT[n] ?? 0) && !picked.some((p, k) => k !== hit && (p.n === n || clash(p.n, n) || (!!ALT_ITEM_DEEP[n]?.g && ALT_ITEM_DEEP[p.n]?.g === ALT_ITEM_DEEP[n]?.g)))).map(score).sort((a, b) => b.s - a.s)[0];
+      const rep = Object.keys(ALT_ITEMS).filter((n) => !ALT_ITEMS[n].includes('boots') && !ALT_TEAR.includes(n) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !(ALT_CRITPCT[n] ?? 0) && !picked.some((p, k) => k !== hit && (p.n === n || clash(p.n, n) || (!!ALT_ITEM_DEEP[n]?.g && ALT_ITEM_DEEP[p.n]?.g === ALT_ITEM_DEEP[n]?.g)))).map(score).sort(BY_SCORE)[0];
       if (!rep) break;
       picked[hit] = { ...rep, used: true };
     } }
   const rank = (p: Pick) => (p.merge ? -1 : p.quest ? 0 : tags(p).includes('stacking') && p.card ? 1 : has.has('mana') && ap && tags(p).includes('mana') ? 2 : 3);
-  const order = [...picked].sort((a, b) => rank(a) - rank(b) || b.s - a.s);
+  const order = [...picked].sort((a, b) => rank(a) - rank(b) || BY_SCORE(a, b));
   { const later = (n: string) => [...ALT_AMP, ...ALT_CRIT_AMP].includes(n) || (ALT_PEN_PCT.includes(n) && !ALT_SHRED.includes(n)); if (order.length > 1 && later(order[0].n) && !order[0].quest) { const j = order.findIndex((p) => !later(p.n) && !p.quest && !(ALT_ITEMS[p.n] ?? '').includes('boots')); if (j > 0) { const [x] = order.splice(j, 1); order.unshift(x); } } }   // a multiplier or a penetration item needs a damage item before it
   const bi = order.findIndex((p) => tags(p).includes('boots'));
   const after = Math.max(1, order.filter((p) => p.merge).length + (order.some((p) => !p.merge && tags(p).includes('stacking') && p.card) ? 1 : 0));
   if (bi >= 0 && bi !== after) { const [b] = order.splice(bi, 1); order.splice(Math.min(after, order.length), 0, b); }
   // a tank build: three or more items that give defence and no damage stat
   const defence = order.filter((p) => !tags(p).includes('boots') && !tags(p).includes('ap') && !tags(p).includes('ad') && ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))).length;
-  return { side: ap ? 'AP' : 'AD', items: order.map((p) => p.n), tank: defence >= 3, noDefence: !order.some((p) => ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))), freed };
+  return { side: ap ? 'AP' : 'AD', items: order.map((p) => p.n), tank: defence >= 3, noDefence: !order.some((p) => ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))), freed,
+    ...(ask ? { worth: ask.filter((n) => ALT_ITEMS[n]).map((n) => ({ item: n, s: scoreOf(n, true).s })), last: Math.min(...order.filter((p) => !p.quest && !p.repair && p.s > 0 && !tags(p).includes('boots')).map((p) => p.s)) } : {}) };
 }
 
 /** The two teams as the app counts them from the kits: of the five enemies, how many are frontline tanks, rely on crowd control, deal magic damage or heal; the same for his four teammates. */
