@@ -50,6 +50,8 @@ declare global {
       readCardsMini(): Promise<Reply<{ read: number; fresh: number; total: number; ms: number }>>;
       /** The round of read cards for the running match and champion, or null. */
       cardRound(): Promise<import('../app/cardRound.js').CardRound | null>;
+      /** F7 took a card from the offer it shows: main drops its read round, so the next read starts a new one (owner 2026-12-26). Absent on the phone page. */
+      endCardRound?(): Promise<Reply<null>>;
       /** He picked: the round is over. */
       /** «اخترتها» on the cards page: main marks the card and saves the round, only for the round state `rev` names. */
       pickCard(rev: number | undefined, id: number, fit: { id: number; pct: number }[], logVersion: number | null): Promise<Reply<{ saved: boolean; retrying: boolean; key: string }>>;

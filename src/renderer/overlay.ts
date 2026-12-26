@@ -647,13 +647,17 @@ function chooseOffered(pickedId: number) {
   for (const id of offer) if (id !== pickedId && !picked.has(id)) delete abilityTargets[id];
   offerGen++; // a read still running belongs to the offer just ended (Codex review 11)
   offer.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; void toggleMark(pickedId).then(() => saveOffer(round)); redrawBuild();
+  // Owner 2026-12-26 («تتراكم البطايق جميع الجولات»): main's read round ends on this pick even when the pick log refused the mark (no active
+  // match seen yet) and the mark stayed local; otherwise the next read would add its cards to this offer.
+  try { void window.lolh.endCardRound?.().catch(() => undefined); } catch { /* the phone page has no round */ }
 }
 
 /** T404 (owner 2026-12-04 «ابني قارئ البطايق بتصوير الشاشة … سريع ويحتوي على 8 خانات … ويكون زر قراءة»):
  *  one press takes a picture of the game's screen, reads the cards' names and puts them in the offer, left to right. */
 const cardRead = cardReadAction();
 let readNote = '';
-/** Owner 2026-12-26: after a pick the cards list (button and slots) is off the page until F7 is shrunk, a new round is read, or a new match. */
+/** Owner 2026-12-26: after a pick the cards list (slots and cards) is off the page until F7 is shrunk, a new round is read, or a new match.
+ *  Same day («اذا فتحت اف سبعه اختفى زر المسح»): the read button and its hint stay, so the next offer can be read from the window. */
 let readerHidden = false;
 /** Bumped when a card taken on the app's cards page ends the offer: a read started before it is dropped (Codex review 10). */
 let offerGen = 0;
@@ -693,7 +697,8 @@ function renderReaderSection(): HTMLElement {
   const head = el('div', 'ov-reader-head');
   const btn = pill(cardRead.busy ? 'جاري القراءة…' : 'اقرأ البطاقات', () => void readCardsNow(), 'pill ov-read');
   btn.disabled = cardRead.busy;
-  head.append(btn, el('small', 'hint', readNote || (offer.size ? 'اضغط البطاقة التي اخترتها' : 'اضغط والبطاقات ظاهرة في اللعبة')));
+  head.append(btn, el('small', 'hint', readNote || (offer.size ? 'اضغط البطاقة التي اخترتها' : readerHidden ? 'اخترت بطاقة؛ اقرأ العرض التالي عند ظهوره' : 'اضغط والبطاقات ظاهرة في اللعبة')));
+  if (readerHidden) { box.append(head); return box; } // the list left with the pick; the button alone stays
   const tree = d.champion ? AUGMENT_TREES[String(d.champion.id)] : undefined;
   const ids = [...offer], held = [...picked];
   const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
@@ -1446,8 +1451,8 @@ function renderBuild(p?: ChampionPage) {
     out.push(section('ترتيب المهارات', prio, order));
   }
   // Owner 2026-11-27 «مابي تشتت»: with a tree, its one build is the only build shown (no AI or site build beside it).
-  // Owner 2026-12-26: after a pick the cards list stays off the page (readerHidden) and the build alone is shown.
-  if (mayhem && data?.champion) out.push(...(readerHidden ? [] : [readerSection()]), ...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
+  // Owner 2026-12-26: after a pick the cards list stays off the page (readerHidden: the reader shows its button alone) and the build is shown.
+  if (mayhem && data?.champion) out.push(readerSection(), ...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
   if (p?.buildError) out.push(el('p', mayhem ? 'hint' : 'missing', mayhem ? `بناء الموقع غير متاح: ${p.buildError}` : p.buildError));
   else if (p) {
     const stats = p.stats && el('p', 'en', `نسبة الفوز ${pct(p.stats.winRate)} · ${p.stats.games.toLocaleString('en')} مباراة`);

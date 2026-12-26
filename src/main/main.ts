@@ -226,6 +226,9 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   // Error reports (owner 12-05 «اداه ترصد الاخطاء»): the start of a match and a client lost in one are written to the log, so a report
   // shows whether the app knew the match (no names: known or unknown only).
   if (started) logError('game', `match started: mode ${state.mode ?? lastPick?.mode ?? 'unknown'}, champion ${lastPick ? 'known' : 'unknown'}`);
+  // Owner 2026-12-26 (five games whose first picks reached main before the client said InProgress): every phase change is written, so the
+  // log shows when the client reports a match against when the picks come. Phase names only, no identities.
+  else if (state.phase !== lastPhase) logError('game', `phase ${lastPhase} -> ${state.phase}`);
   if (lastPhase === 'InProgress' && state.phase === 'Disconnected') logError('game', 'client lost during a match');
   // A match just ended (not a lost connection): his number from 100 for it, once the client's history has it.
   if (lastPhase === 'InProgress' && state.phase !== 'InProgress' && state.phase !== 'Disconnected') {
@@ -390,6 +393,10 @@ handle('cards:mini', () => reply(async () => {
   } finally { roundBusy = undefined; }
 }));
 handle('cards:round', () => liveRound());
+// Owner 2026-12-26 «لما امسح البطايق واختار، يبقى المسح للجولة الثانية … تتراكم البطايق»: a pick in F7 that the pick log could not take
+// (no active match seen yet at the first offer, so the mark stayed local) left the round in main, and the next read added to it. F7 now
+// says it took a card from the offer; the round ends here on that word alone, and the next read starts a new one.
+handle('cards:end', () => reply(async () => { if (liveRound()) publishRound(undefined); return null; }));
 // Owner 2026-12-05 «اذا جاني اختيار بطاقة عشوائية، التصوير مايظهر البطاقة، هل يمكنني اضافتها يدويا؟», preview «اعتمد»: a card the read missed,
 // added by hand on the cards page; it joins the round (and F7) like a read card, marked as hand-added in the offer log.
 handle('cards:add', (_e, rev: unknown, id: unknown) => reply(async () => {

@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('lolh', {
   readCards: () => ipcRenderer.invoke('cards:read'),
   readCardsMini: () => ipcRenderer.invoke('cards:mini'),
   cardRound: () => ipcRenderer.invoke('cards:round'),
+  endCardRound: () => ipcRenderer.invoke('cards:end'),
   pickCard: (rev, id, fit, logVersion) => ipcRenderer.invoke('cards:pick', rev, id, fit, logVersion),
   onCardRound: (callback) => ipcRenderer.on('cards:round', (_event, round) => callback(round ?? null)),
   onCardSaved: (callback) => ipcRenderer.on('cards:saved', (_event, note) => callback(note)),
