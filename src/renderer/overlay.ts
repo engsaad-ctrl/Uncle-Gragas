@@ -228,7 +228,7 @@ async function refreshFit() {
 
 function resetRun() {
   picked.clear(); offer.clear(); owned.length = 0; path = undefined; buildStyle = undefined; stacks = undefined; manualLevel = undefined; tearCharged = false;
-  comparePartialOffer = false;
+  comparePartialOffer = false; readerHidden = false;
   for (const id of Object.keys(acquiredLevels)) delete acquiredLevels[Number(id)];
   for (const id of Object.keys(abilityTargets)) delete abilityTargets[Number(id)];
   questsDone.clear();
@@ -640,18 +640,21 @@ function saveOffer(round: OfferRound | undefined) {
   try { void window.lolh.offerLog(round).catch(() => undefined); } catch { /* the phone page or a closed bridge: nothing to save */ }
 }
 
-/** He took this card from the offer: the round is saved and the offer cleared. */
+/** He took this card from the offer: the round is saved and the offer cleared. Owner 2026-12-26 «اذا اخترت بطاقة خل القائمة اقرا البطاقات تروح
+ *  ويبقى البلد بس الين اصغرها»: the cards list leaves the page too, and only the build stays, until he shrinks F7 or a new round is read. */
 function chooseOffered(pickedId: number) {
   const round = offerRound(pickedId);
   for (const id of offer) if (id !== pickedId && !picked.has(id)) delete abilityTargets[id];
   offerGen++; // a read still running belongs to the offer just ended (Codex review 11)
-  offer.clear(); comparePartialOffer = false; readNote = ''; void toggleMark(pickedId).then(() => saveOffer(round)); redrawBuild();
+  offer.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; void toggleMark(pickedId).then(() => saveOffer(round)); redrawBuild();
 }
 
 /** T404 (owner 2026-12-04 «ابني قارئ البطايق بتصوير الشاشة … سريع ويحتوي على 8 خانات … ويكون زر قراءة»):
  *  one press takes a picture of the game's screen, reads the cards' names and puts them in the offer, left to right. */
 const cardRead = cardReadAction();
 let readNote = '';
+/** Owner 2026-12-26: after a pick the cards list (button and slots) is off the page until F7 is shrunk, a new round is read, or a new match. */
+let readerHidden = false;
 /** Bumped when a card taken on the app's cards page ends the offer: a read started before it is dropped (Codex review 10). */
 let offerGen = 0;
 function readCardsNow() {
@@ -671,7 +674,7 @@ function readCardsNow() {
     for (const id of offer) if (!picked.has(id)) delete abilityTargets[id];
     offer.clear(); comparePartialOffer = false;
     for (const h of hits) offer.add(h.id);
-    readNote = `قرأت ${hits.length} في ${secs}ث`;
+    readNote = `قرأت ${hits.length} في ${secs}ث`; readerHidden = false;
     openFolds.add('offer');
     void refreshCardMath().catch(() => undefined);
   }, redrawBuild, () => { readNote = 'تعذّرت قراءة البطاقات. أعد المحاولة.'; });
@@ -1428,8 +1431,23 @@ function renderBuild(p?: ChampionPage) {
   const out: HTMLElement[] = [];
   const mayhem = data?.mode === 'mayhem';
   const treeBuild = mayhem && data?.champion ? treeBuildSection() : null;
+  // Owner 2026-12-26 «ترتيب المهارات حسب البلد اخر الصفحة اجعله اول الصفحة»: the skill order opens the page (it was last).
+  if (p && !p.buildError && (p.skillPriority.length || p.skillOrder.length)) {
+    const prio = el('div', 'ov-skills');
+    prio.dir = 'ltr';
+    prio.append(...p.skillPriority.flatMap((k, i) => [...(i ? [el('span', 'arrow', '›')] : []), el('b', `k-${k}`, k)]));
+    const order = el('div', 'ov-order');
+    order.dir = 'ltr';
+    order.append(...p.skillOrder.slice(0, 18).map((k, i) => {
+      const n = el('span', `k-${k}`, k);
+      n.title = `مستوى ${i + 1}`;
+      return n;
+    }));
+    out.push(section('ترتيب المهارات', prio, order));
+  }
   // Owner 2026-11-27 «مابي تشتت»: with a tree, its one build is the only build shown (no AI or site build beside it).
-  if (mayhem && data?.champion) out.push(readerSection(), ...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
+  // Owner 2026-12-26: after a pick the cards list stays off the page (readerHidden) and the build alone is shown.
+  if (mayhem && data?.champion) out.push(...(readerHidden ? [] : [readerSection()]), ...(treeBuild ? [treeBuild] : [...adaptedSection(), fold('ai', 'بناء الذكاء الاصطناعي (اختياري)', aiSection())]));
   if (p?.buildError) out.push(el('p', mayhem ? 'hint' : 'missing', mayhem ? `بناء الموقع غير متاح: ${p.buildError}` : p.buildError));
   else if (p) {
     const stats = p.stats && el('p', 'en', `نسبة الفوز ${pct(p.stats.winRate)} · ${p.stats.games.toLocaleString('en')} مباراة`);
@@ -1440,19 +1458,6 @@ function renderBuild(p?: ChampionPage) {
         el('p', 'hint', p.siteBuild ? 'ما يشتريه لاعبو البطل عادةً، ولا يتغير بتعزيزاتك؛ ليس حساب المحرك.' : 'لا يتوفر بناء خاص بهذا الطور الآن، فهذا أقرب بناء متاح، وليس حساب المحرك.'),
         ...(stats ? [stats] : []), ...(items ? [items] : [])));
     } else if (stats) out.push(stats);
-    if (p.skillPriority.length || p.skillOrder.length) {
-      const prio = el('div', 'ov-skills');
-      prio.dir = 'ltr';
-      prio.append(...p.skillPriority.flatMap((k, i) => [...(i ? [el('span', 'arrow', '›')] : []), el('b', `k-${k}`, k)]));
-      const order = el('div', 'ov-order');
-      order.dir = 'ltr';
-      order.append(...p.skillOrder.slice(0, 18).map((k, i) => {
-        const n = el('span', `k-${k}`, k);
-        n.title = `مستوى ${i + 1}`;
-        return n;
-      }));
-      out.push(section('ترتيب المهارات', prio, order));
-    }
     if (p.runes?.primary) {
       const chosen = (t: NonNullable<typeof p.runes>['primary']) => (t?.rows ?? []).flatMap((r) => r.options.filter((o) => o.selected));
       const runes = el('div', 'ov-runes');
@@ -1593,7 +1598,7 @@ if (document.documentElement.classList.contains('web')) {
   addEventListener('keydown', (e) => e.key === 'Escape' && !document.body.classList.contains('mini') && void window.lolh.setOverlayMini(true));
   byId('ov-expand').addEventListener('click', () => void window.lolh.setOverlayMini(false));
   // T404 mini read: the scan button on the small bar; the app's window and F7 show the round. The button says how many it read, then
-  // turns back to its scan mark. T405 (owner «اعتمد زر المسح»): the same scan in the large window's header, which also says why a scan failed.
+  // turns back to its scan mark. T405's copy in the window's header is gone (owner 2026-12-26 «اختصرها بواحد»): the window has «اقرأ البطاقات» only.
   const scanButton = (b: HTMLButtonElement, idleTitle: string, longText: boolean) => {
     const idle = [...b.childNodes].map((n) => n.cloneNode(true));
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1616,8 +1621,8 @@ if (document.documentElement.classList.contains('web')) {
     });
   };
   scanButton(byId<HTMLButtonElement>('ov-mini-read'), 'مسح البطاقات', false);
-  scanButton(byId<HTMLButtonElement>('ov-scan'), 'مسح البطاقات', true);
-  window.lolh.onOverlayMini((on) => document.body.classList.toggle('mini', on));
+  // Owner 2026-12-26 «اذا اخترت بطاقة خل القائمة اقرا البطاقات تروح ويبقى البلد بس الين اصغرها»: the cards list hidden by a pick comes back once he shrinks F7.
+  window.lolh.onOverlayMini((on) => { document.body.classList.toggle('mini', on); if (on && readerHidden) { readerHidden = false; redrawBuild(); } });
 }
 window.lolh.onOverlayShow((t) => {
   void window.lolh.warmCards().catch(() => undefined); // T404: the reader opens while he looks, so the first read is quick
@@ -1637,7 +1642,7 @@ window.lolh.onOverlayPicks((snap) => {
   if (!data || data.champion?.id !== snap.championId || data.game !== snap.game) return;
   offerGen++;
   applyPicks(snap);
-  if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); comparePartialOffer = false; readNote = ''; }
+  if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; }
   afterMarks();
 });
 // T404 mini read (owner 2026-12-04 «اذا قريت البطاقات الشاشة f7 ماتتحدث عشان اختار منها»): the cards read on the small button fill
@@ -1650,7 +1655,7 @@ window.lolh.onCardRound((round) => {
   offer.clear(); comparePartialOffer = false;
   for (const id of round.ids.slice(0, MAX_OFFER)) offer.add(id);
   const added = round.fresh.length < round.ids.length ? round.fresh.length : 0;
-  readNote = added ? `أضاف الرول ${added} بطاقات` : `قرأت ${round.ids.length}`;
+  readNote = added ? `أضاف الرول ${added} بطاقات` : `قرأت ${round.ids.length}`; readerHidden = false;
   openFolds.add('offer');
   void refreshCardMath().catch(() => undefined);
   redrawBuild();

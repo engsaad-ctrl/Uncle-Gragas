@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
     }
   },
   screen: {
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
     getDisplayNearestPoint: (p: { x: number }) => ({ workArea: p.x > 1920 ? { x: 1920, y: 0, width: 2560, height: 1400 } : { x: 0, y: 0, width: 1920, height: 1040 } }),
   },
 }));
@@ -31,7 +31,7 @@ describe('the F7 guard button', () => {
     expect(w.setAlwaysOnTop).toHaveBeenLastCalledWith(true, 'screen-saver');
     expect(w.show).toHaveBeenCalled();
     expect(w.focus).toHaveBeenCalled();
-    expect(w.setBounds.mock.calls.at(-1)![0]).toMatchObject({ x: 1920 + 2560 - WINDOW.width - 20, ...WINDOW });
+    expect(w.setBounds.mock.calls.at(-1)![0]).toMatchObject({ x: 1920 + 20, ...WINDOW }); // the LEFT side of the game's screen (owner 2026-12-26)
     expect(w.webContents.send).toHaveBeenCalledWith('overlay:mini', false);
   });
   it('makes the window again when the old one crashed', () => {

@@ -19,14 +19,15 @@ export const KEEP_MS = 4000;
 type Point = { x: number; y: number };
 type Area = { x: number; y: number; width: number; height: number };
 
-/** Where each size goes on the screen's work area: the window at the right side, the button where he last dragged it
- *  when that spot is still on this screen, else the top-left corner (clear of the game's score at the top right). */
+/** Where each size goes on the screen's work area: both at the LEFT side (owner 2026-12-26 «خلي صفحة f7 تفتح على اليسار على طول الكبيرة والصغيرة»).
+ *  The window 20 px from the left edge, 70 px down; the button at the left edge too, at the height he last dragged it to when that height is still
+ *  on this screen, else near the top (clear of the game's score at the top right). Before: the window opened at the right side and the button wherever it was dragged. */
 export function overlayBounds(mini: boolean, workArea: Area, miniAt?: Point): Area {
   if (mini) {
-    const inside = !!miniAt && miniAt.x >= workArea.x && miniAt.y >= workArea.y && miniAt.x + MINI.width <= workArea.x + workArea.width && miniAt.y + MINI.height <= workArea.y + workArea.height;
-    return { x: inside ? miniAt!.x : workArea.x + 14, y: inside ? miniAt!.y : workArea.y + 10, ...MINI };
+    const inside = !!miniAt && miniAt.y >= workArea.y && miniAt.y + MINI.height <= workArea.y + workArea.height;
+    return { x: workArea.x + 14, y: inside ? miniAt!.y : workArea.y + 10, ...MINI };
   }
-  return { x: workArea.x + workArea.width - WINDOW.width - 20, y: workArea.y + 70, ...WINDOW };
+  return { x: workArea.x + 20, y: workArea.y + 70, ...WINDOW };
 }
 
 export function overlayWindow(root: string, dataDir?: string) {
@@ -48,10 +49,11 @@ export function overlayWindow(root: string, dataDir?: string) {
     w.setAlwaysOnTop(false);
     w.setAlwaysOnTop(true, 'screen-saver');
   };
-  // On the game's screen, wherever the mouse is; before the game is found, on the screen the mouse is on.
+  // On the game's screen while its window is known; before that, on the MAIN screen (owner 2026-12-26 «خلها تشتغل على الشاشة الرئيسية اللي فيها
+  // اللعبة مو الثانوية»: it opened on the screen the mouse was on, his second one). The mouse's screen is no longer used.
   const place = (w: BrowserWindow) => {
-    const at = game ? { x: game.x + game.width / 2, y: game.y + game.height / 2 } : screen.getCursorScreenPoint();
-    w.setBounds(overlayBounds(mini, screen.getDisplayNearestPoint(at).workArea, miniAt));
+    const area = game ? screen.getDisplayNearestPoint({ x: game.x + game.width / 2, y: game.y + game.height / 2 }).workArea : screen.getPrimaryDisplay().workArea;
+    w.setBounds(overlayBounds(mini, area, miniAt));
   };
   const create = () => {
     const w = new BrowserWindow({

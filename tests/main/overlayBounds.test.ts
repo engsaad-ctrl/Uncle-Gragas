@@ -8,7 +8,7 @@ const win = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   BrowserWindow: class { constructor() { return win; } },
   screen: {
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
     getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
   },
 }));
@@ -17,15 +17,16 @@ const { MINI, WINDOW, overlayBounds, overlayWindow } = await import('../../src/m
 // T403 (owner 2026-12-04): F7 has two sizes, the side window and a small data-free button; no large window.
 describe('F7 sizes (T403)', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
-  it('the window keeps the old side size and spot', () => {
-    expect(overlayBounds(false, area)).toEqual({ x: 1920 - WINDOW.width - 20, y: 70, ...WINDOW });
+  it('the window keeps the old side size and opens at the LEFT side (owner 2026-12-26)', () => {
+    expect(overlayBounds(false, area)).toEqual({ x: 20, y: 70, ...WINDOW });
+    expect(overlayBounds(false, { x: 1920, y: 0, width: 1280, height: 1000 })).toEqual({ x: 1940, y: 70, ...WINDOW }); // another screen: its left side
     expect(WINDOW.width).toBeLessThan(area.width / 3); // never the large centred window
   });
-  it('the button goes to the top-left corner, or where he dragged it while that spot is on this screen', () => {
+  it('the button goes to the left edge, at the height he dragged it to while that height is on this screen', () => {
     expect(overlayBounds(true, area)).toEqual({ x: 14, y: 10, ...MINI });
-    expect(overlayBounds(true, area, { x: 900, y: 500 })).toEqual({ x: 900, y: 500, ...MINI });
-    expect(overlayBounds(true, area, { x: 1900, y: 500 })).toEqual({ x: 14, y: 10, ...MINI }); // off this screen: back to the corner
-    expect(overlayBounds(true, { x: 1920, y: 0, width: 1280, height: 1000 }, { x: 900, y: 500 })).toEqual({ x: 1934, y: 10, ...MINI }); // another screen
+    expect(overlayBounds(true, area, { x: 900, y: 500 })).toEqual({ x: 14, y: 500, ...MINI }); // his height, the left edge
+    expect(overlayBounds(true, area, { x: 1900, y: 1200 })).toEqual({ x: 14, y: 10, ...MINI }); // off this screen: back near the top
+    expect(overlayBounds(true, { x: 1920, y: 0, width: 1280, height: 1000 }, { x: 900, y: 500 })).toEqual({ x: 1934, y: 500, ...MINI }); // another screen
   });
 });
 

@@ -414,11 +414,6 @@ body.overlay.mini .ov-mini { display: flex; align-items: center; gap: 4px; heigh
 /* T405 (owner «اعتمد زر المسح», scan-icon-preview): a scan mark on the small button, and the same gold scan in the large window's header. */
 #ov-mini-read { display: flex; align-items: center; justify-content: center; min-height: 30px; }
 #ov-mini-read svg, #ov-scan svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#ov-scan svg { width: 18px; height: 18px; }
-body.overlay .ov-head #ov-scan { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-weight: 700; color: #14110a; background: #c8a24a; border-color: #c8a24a; }
-body.overlay .ov-head #ov-scan:hover { border-color: #e0bd66; }
-html:not(.web) body.overlay .ov-head #ov-scan ~ #ov-size { margin-inline-start: 0; }
-html.web #ov-scan { display: none !important; }
 /* T404 mini read: the round of read cards in the app's own window (approved preview 2026-12-04, mini-read-preview-6). */
 .cards-page { max-width: 640px; }
 .cards-page .cr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
