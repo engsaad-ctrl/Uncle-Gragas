@@ -396,8 +396,13 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   }
   // owner 12-19 «الانفنتي ايدج» «Ldr»: a crit build carries the crit multiplier and a crit item with percent armor penetration,
   // each in place of the weakest item that gives no crit, else of the weakest crit item that keeps crit at 100 or under
-  {
-    const crB = () => !ap && (D.crit || 0) > 0 && picked.filter((p) => tags(p).includes('crit')).length >= 2;
+  // T617: what a later step may not take (a card's trigger item, the last two damage items of a damage dealer, a tank's last two defence items, a mana kit's only mana item). hold617(i, n): place i may go to item n
+  const side617 = ap ? 'ap' : 'ad', dmgFloor617 = !['tank', 'support'].includes(ch.roles[0]) && !(tankTurn > 0) && !ench, df617 = (n: string) => ['armor', 'mr', 'hp'].some((x) => ALT_ITEMS[n].includes(x)) && !ALT_ITEMS[n].includes('boots'), tankFloor617 = ch.roles[0] === 'tank' && !dmgN;
+  const trig617 = (i: number, n?: string) => H.some((c) => c.h.some((alt) => alt.some((x) => x !== 'pen' && ITEM_CAN.has(x)) && alt.some((x) => gives(picked[i].n, x)) && !(n && alt.some((x) => gives(n, x))) && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((q, j) => j !== i && gives(q.n, x)))));   // review 1: the only item that meets a held card's trigger (flagged or not)
+  const keep618 = (i: number, n?: string) => { const p = picked[i], cnt = (f: (x: string) => boolean) => picked.filter((q) => f(q.n)).length, last = (f: (x: string) => boolean, m: number) => f(p.n) && !(n && f(n)) && cnt(f) <= m; return !trig617(i, n) && !(dmgFloor617 && last((x) => ALT_ITEMS[x].includes(side617), 2)) && !(tankFloor617 && last(df617, 2)) && !(ch.sc.includes('mana') && last((x) => ALT_ITEMS[x].includes('mana'), 1)); }, hold617 = (i: number, n?: string) => !picked[i].repair && keep618(i, n);
+  // T615: the crit cap (100% with the cards counted) holds in the late steps too: the place the item takes is left out of the count
+  const cap615 = (n: string, i: number) => !(ALT_CRITPCT[n] ?? 0) || cardCrit + picked.reduce((q, p, j) => q + (j === i ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100, tot617 = () => cardCrit + picked.reduce((q, p) => q + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
+    const crB = () => !ap && (D.crit || 0) > 0 && picked.filter((p) => tags(p).includes('crit')).length * cx >= 2;   // T616: a kit that doubles crit is a crit build with one crit item
     const free = (p: Pick) => !p.quest && !tags(p).includes('boots') && !(H.length > 0 && p.card);   // an item a held card asks for stays
     const put = (n: string | undefined) => {
       if (!n || picked.some((p) => p.n === n)) return;
@@ -436,7 +441,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (crB()) put(ALT_CRIT_AMP[0]);
     if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort(BY_SCORE)[0]?.n);
     // a crit build fills crit to 100: one crit item takes the place that lands it on 95 to 100, giving up the least (owner 12-20, Olaf + Soul Siphon at 85%)
-    if (crB()) {
+    const fill617 = (again?: boolean) => { if (again || crB()) {
       const tot = cardCrit + picked.reduce((s, p) => s + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
       if (tot < 100) {
         let best: { i: number; a: Pick; cost: number; tier: number } | undefined;
@@ -446,6 +451,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
           for (let i = 0; i < picked.length; i++) {
             const p = picked[i];
             if (p.quest || tags(p).includes('boots') || ALT_CRIT_AMP.includes(p.n) || (ALT_PEN_PCT.includes(p.n) && tags(p).includes('crit'))) continue;
+            if (!hold617(i, n)) continue;
+            if (picked.some((q, j) => j !== i && ITEM_GROUPS.some((g) => g.includes(n) && g.includes(q.n)))) continue;   // review 1: no crit item that cannot be owned with what stays
             if (gr && picked.some((q, j) => j !== i && ALT_ITEM_DEEP[q.n]?.g === gr)) continue;
             if (ALT_ITEMS[n].includes('spellblade') && picked.some((q, j) => j !== i && tags(q).includes('spellblade'))) continue;
             const t2 = tot + ((ALT_CRITPCT[n] ?? 0) - (ALT_CRITPCT[p.n] ?? 0)) * cx;
@@ -457,14 +464,21 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
         }
         if (best) picked[best.i] = { ...best.a, used: true };
       }
-    }
-  }
+    } };
+  fill617();
+  const filled617 = tot617(), wasCr617 = crB();
+  // T617: the mana step and the card-trigger step take the weakest place that is held by none of the rules above and is not, in a crit build, the multiplier or the crit penetration item
+  const guard617 = (j: number) => crB() && (ALT_CRIT_AMP.includes(picked[j].n) || (ALT_PEN_PCT.includes(picked[j].n) && tags(picked[j]).includes('crit')));
+  const weak617 = () => { const f = (ok: (j: number) => boolean) => picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && ok(j) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1), i = f((j) => hold617(j) && !guard617(j)); return i >= 0 ? i : f(() => true); };
+  // T618 D: the two floor steps below take the weakest place the holds allow (not the multiplier or the crit penetration item of a crit build, not an only-trigger item, not a mana kit's only mana item)
+  const place618 = (f: (j: number) => boolean) => { const g = (ok: (j: number) => boolean) => picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && f(j) && ok(j) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1), i = g((j) => hold617(j) && !guard617(j)); return i >= 0 ? i : g(() => true); };
   // a champion who does not open as a tank or support keeps at least two damage items
   {
     const k = ap ? 'ap' : 'ad';
     if (!['tank', 'support'].includes(ch.roles[0]) && !(tankTurn > 0) && !ench) while (picked.filter((p) => tags(p).includes(k)).length < 2) {
-      const c = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes(k) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
-      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !tags(p).includes(k) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
+      const i0 = place618((j) => !tags(picked[j]).includes(k));   // T618 D
+      const c = Object.keys(ALT_ITEMS).filter((n) => cap615(n, i0) && ALT_ITEMS[n].includes(k) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
+      const i = i0;
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
@@ -473,17 +487,18 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (ch.roles[0] === 'tank' && !dmgN) {
     const df = (n: string) => ['armor', 'mr', 'hp'].some((x) => ALT_ITEMS[n].includes(x)) && !ALT_ITEMS[n].includes('boots');
     while (picked.filter((p) => df(p.n)).length < 2) {
-      const c = Object.keys(ALT_ITEMS).filter((n) => df(n) && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
-      const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && !df(p.n) && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
+      const i0 = place618((j) => !df(picked[j].n));   // T618 D
+      const c = Object.keys(ALT_ITEMS).filter((n) => cap615(n, i0) && df(n) && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).filter((x) => x.s > 0).sort(BY_SCORE)[0];
+      const i = i0;
       if (!c || i < 0) break;
       picked[i] = { ...c, used: true };
     }
   }
   // a kit whose damage grows with mana keeps one mana item, whatever the cards weigh (owner 12-20 games, Ryze lost Archangel's Staff)
   if (ch.sc.includes('mana') && !picked.some((p) => tags(p).includes('mana'))) {   // only his damage side, never a second item of a one-of group (sweep 12-21)
-    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
+    const i = weak617();
     const gr = (n: string) => { const g = ALT_ITEM_DEEP[n]?.g; return g ?? null; };
-    const it = Object.keys(ALT_ITEMS).filter((n) => ALT_ITEMS[n].includes('mana') && !ALT_ITEMS[n].includes('boots') && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !picked.some((p) => p.n === n) && !(gr(n) && picked.some((p, j) => j !== i && gr(p.n) === gr(n)))).map(score).sort(BY_SCORE)[0];
+    const it = Object.keys(ALT_ITEMS).filter((n) => cap615(n, i) && ALT_ITEMS[n].includes('mana') && !ALT_ITEMS[n].includes('boots') && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !picked.some((p) => p.n === n) && !(gr(n) && picked.some((p, j) => j !== i && gr(p.n) === gr(n)))).map(score).sort(BY_SCORE)[0];
     if (it && i >= 0) picked[i] = { ...it, used: true };
   }
   // a card whose trigger only an item can give gets that item: the best one takes the weakest free slot (review 7, Ice Cold with no slow in the build)
@@ -491,18 +506,21 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   for (const c of H) for (const alt of c.h) {
     const xs = alt.filter((x) => x !== 'pen' && ITEM_CAN.has(x));
     if (!xs.length || alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((p) => gives(p.n, x)))) continue;
-    const it = Object.keys(ALT_ITEMS).filter((n) => xs.some((x) => gives(n, x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort(BY_SCORE)[0];
-    const i = picked.reduce((w, p, j) => !p.quest && !tags(p).includes('boots') && (w < 0 || p.s < picked[w].s - 1e-9) ? j : w, -1);
+    const i0 = weak617();
+    const it = Object.keys(ALT_ITEMS).filter((n) => cap615(n, i0) && xs.some((x) => gives(n, x)) && !(ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[n].includes(ap ? 'ap' : 'ad')) && !ALT_ITEMS[n].includes('boots') && !tearSet.has(n) && !picked.some((p) => p.n === n) && !(ALT_ITEM_DEEP[n]?.g && groups.has(ALT_ITEM_DEEP[n]!.g!))).map(score).sort(BY_SCORE)[0];
+    const i = weak617();
     if (!it || i < 0) continue;
     picked[i] = { ...it, used: true, card: true, repair: true };
   }
-  // review 10: two items of one shop group cannot be owned together; the weaker one no card asked for is swapped for the best item that clashes with none
+  if (wasCr617 && tot617() < filled617) fill617(true);   // T617: the mana or trigger step took a crit item's place (review 1: even the last one): the fill step runs once more
+  // review 10: two items of one shop group cannot be owned together (T617: a card's trigger item stays); the weaker one no card asked for is swapped for the best item that clashes with none
   { const clash = (a: string, b: string) => ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b));
     for (let it = 0; it < 12; it++) {
       let hit = -1;
-      for (let i = 0; i < picked.length && hit < 0; i++) for (let j = i + 1; j < picked.length; j++) { const a = picked[i], b = picked[j]; if (!clash(a.n, b.n) || (a.quest && b.quest)) continue; hit = a.quest ? j : b.quest ? i : a.s < b.s - 1e-9 ? i : j; break; }
+      for (let i = 0; i < picked.length && hit < 0; i++) for (let j = i + 1; j < picked.length; j++) { const a = picked[i], b = picked[j]; if (!clash(a.n, b.n) || (a.quest && b.quest)) continue; { const pr = (x: number) => !!picked[x].repair || trig617(x);   /* T618 A */ hit = a.quest ? j : b.quest ? i : pr(i) !== pr(j) ? (pr(i) ? j : i) : a.s < b.s - 1e-9 ? i : j; } break; }
       if (hit < 0) break;
-      const rep = Object.keys(ALT_ITEMS).filter((n) => !ALT_ITEMS[n].includes('boots') && !ALT_TEAR.includes(n) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !(ALT_CRITPCT[n] ?? 0) && !picked.some((p, k) => k !== hit && (p.n === n || clash(p.n, n) || (!!ALT_ITEM_DEEP[n]?.g && ALT_ITEM_DEEP[p.n]?.g === ALT_ITEM_DEEP[n]?.g)))).map(score).sort(BY_SCORE)[0];
+      const all618 = Object.keys(ALT_ITEMS).filter((n) => !ALT_ITEMS[n].includes('boots') && !ALT_TEAR.includes(n) && !ALT_ITEMS[n].includes(ap ? 'ad' : 'ap') && !(ALT_CRITPCT[n] ?? 0) && !picked.some((p, k) => k !== hit && (p.n === n || clash(p.n, n) || (!!ALT_ITEM_DEEP[n]?.g && ALT_ITEM_DEEP[p.n]?.g === ALT_ITEM_DEEP[n]?.g)))).map(score).sort(BY_SCORE);
+      const rep = all618.find((a) => keep618(hit, a.n)) ?? all618[0];   // T618 B: one of the last two damage items, a tank's defence item, a mana kit's mana item or an only-trigger item is replaced by one of its kind
       if (!rep) break;
       picked[hit] = { ...rep, used: true };
     } }
