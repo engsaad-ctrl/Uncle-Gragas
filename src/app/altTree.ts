@@ -122,6 +122,8 @@ const linkAt = (a: number, b: number): number => {
 };
 const BASE = new Map<string, AltFit>();
 /** The card's number on this champion with these cards held, and where it takes the build. */
+/** T661: a held card that turns one damage stat into the other (toward the build's side) turns every item's stat; false (default, the owner's choice 12-27): only together with a card that lets abilities crit. */
+export const ALT_T661 = { turnAll: false };
 /** T579: the most a card loses when the item it needs gives this champion nothing (the size the tree uses for the wrong way of dealing damage). */
 export const ALT_FOREIGN = 12;
 /** At this share of his least own item, or above, the item is his: the card loses nothing. The item scores rank a build; between near items they are not exact, so only an item that gives him next to nothing counts. */
@@ -255,13 +257,31 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   // a magic caster who rarely attacks and grows with no attack stat takes a card's crit, not its attack road nor items for its attacks (owner 12-20, Veigar)
   const noAtk = ch.atk <= 1 && ch.magic && ['mage', 'support'].includes(ch.roles[0]) && !ch.sc.some((s) => ['as', 'crit', 'onhit'].includes(s));
   // a card that lets abilities apply on-hit keeps on-hit items for a caster (review 8, creators on Ethereal Weapon)
-  const spellOn = H.some((c) => c.r.includes('onhit') && [...c.h, ...c.s].flat().includes('ability')), atkOff = (k: string) => noAtk && ['attack', 'crit', 'as', 'onhit'].includes(k) && !(k === 'onhit' && spellOn);
+  // T661 (creators 12-27; texts: ADAPt «تحوّل ضرر الهجوم الإضافي إلى قوة قدرة», escAPADe the reverse): a held card that turns one damage stat into the other, on a kit that grows with what it becomes,
+  // turns every item's stat toward the build's side (not only the asked items'); with a card that lets abilities crit held too, crit is his own stat: a crit item is an item of his side,
+  // the crit multiplier comes in, crit fills to 100. turned661: the AD↔AP turn only (Tickle Monster's AD → attack speed keeps the asked-items rule of T579)
+  const uses = (y: string): boolean => ch.sc.includes(y) || ((y === 'ap' || y === 'ad') && STATCH[y](ch)) || (y === 'as' && ch.atk >= 2);   // the tree's own marks for a kit that grows with it
+  const turned = (x: string): string => { if (x !== 'ap' && x !== 'ad') return x; return ['ap', 'ad', 'as'].find((y) => y !== x && H.some((c) => c.e.includes(x) && c.g.includes(y)) && uses(y)) ?? x; };   // a held card turns this stat into another (its text: all AD becomes AP, or attack speed), and his kit grows with what it becomes: the card's own demand is no use for it
+  const turned661 = (x: string): string => { const y = turned(x); return y === 'ad' || y === 'ap' ? y : x; };
+  const spellCrit661 = H.some((c) => c.r.includes('crit') && [...c.h, ...c.s].flat().includes('ability'));
+  let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0) - (has.has('crit') && ch.kad !== undefined && ch.kad >= (ch.kap ?? 0) ? (ch.ans.crit || 0) : 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
+  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) sideScore += 1.5; if (all.includes('ad') && !all.includes('ap')) sideScore -= 1.5; }
+  { const uN = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (uN && ch.ur) sideScore += ch.ur * 1.5 * Math.min(2, uN); }
+  { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
+  let vote = 0;
+  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.includes('lethality') || (c.r.includes('crit') && !all.includes('ability') && !c.r.some((x) => x === 'onhit' || x === 'caster'))) vote--; } }   // a crit card that crits abilities or repeats on-hit effects is no physical vote (review 7)
+  // two cards more on one damage side than the other decide the side outright, whatever the champion is; his own stats of the other side step back
+  const ap = Math.abs(vote) >= 2 ? vote > 0 : sideScore >= 0;
+  // T661: the turn counts when what the stat becomes is the build's side (ADAPt on an AP build, escAPADe on an AD build); crit is his own with an ability-crit card
+  const conv661 = turned661(ap ? 'ad' : 'ap') === (ap ? 'ap' : 'ad') && (ALT_T661.turnAll || spellCrit661), critOwn661 = conv661 && spellCrit661;
+  const tagsOf661 = (n: string): string[] => (conv661 ? ALT_ITEMS[n].map((x) => (x === (ap ? 'ad' : 'ap') ? (ap ? 'ap' : 'ad') : x)) : ALT_ITEMS[n]);   // only the off-side stat turns into the side
+  const spellOn = H.some((c) => c.r.includes('onhit') && [...c.h, ...c.s].flat().includes('ability')), atkOff = (k: string) => noAtk && ['attack', 'crit', 'as', 'onhit'].includes(k) && !(k === 'onhit' && spellOn) && !(k === 'crit' && critOwn661);
   // a champion who deals damage and holds a damage card takes a tank card's road at half: the card brings its own defence (owner 12-20 games, Yasuo)
   const tankHalf = !['tank', 'support'].includes(ch.roles[0]) && H.some((c) => c.r.some((x) => DMG.includes(x)));
   // a card's road against the champion's own role counts half until two such cards are held (sweep 12-21: Evelynn full tank, Dr. Mundo full marksman)
   const offRole = (r: string) => !['tank', 'support'].includes(ch.roles[0]) ? r === 'tank' : ch.roles[0] === 'tank' ? !['tank', 'bruiser', 'enchanter'].includes(r) : false, offN = H.filter((c) => c.r.some(offRole)).length;
   for (const c of H) {
-    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && atkOff(r))) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) add(k, offRole(r) && (offN < 2 || tankHalf) ? v / 2 : v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road
+    for (const r of c.r) if (!(['tank', 'bruiser'].includes(r) && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0])) && !(['crit', 'attack', 'onhit'].includes(r) && atkOff(r))) for (const [k, v] of Object.entries(ALT_ROUTE[r] ?? {})) if (!(r === 'crit' && critOwn661 && noAtk && k === 'as')) add(k, offRole(r) && (offN < 2 || tankHalf) ? v / 2 : v, c.n);   // a ranged damage dealer takes a card's damage, not its tank or bruiser road; T661: his abilities crit, his attacks still don't
     for (const alt of c.s) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !atkOff(x)) add(x, 2, c.n);
     for (const alt of c.h) for (const x of alt) if (x !== 'pen' && alt.length === 1 && !atkOff(x)) add(x, 3, c.n);
     // an item powers what nothing else gives this card
@@ -282,15 +302,8 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (!ch.sc.includes('crit') && !ch.kc?.kit && !H.some((c) => c.g.includes('crit') || [...c.h, ...c.s].flat().includes('crit') || c.r.includes('crit'))) D.crit = 0;
   if (ch.kc?.noDmg && D.crit > 0) D.crit *= 0.5;
   if (ch.kc?.fixedAS && D.as > 0) D.as *= 0.4;
-  let sideScore = ((ch.ans.ap || 0) - (ch.ans.ad || 0) - (has.has('crit') && ch.kad !== undefined && ch.kad >= (ch.kap ?? 0) ? (ch.ans.crit || 0) : 0)) / 8 + (ch.sc.includes('ap') && !ch.sc.includes('ad') ? 2 : 0) - (ch.sc.includes('ad') && !ch.sc.includes('ap') ? 2 : 0);
-  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) sideScore += 1.5; if (all.includes('ad') && !all.includes('ap')) sideScore -= 1.5; }
-  { const uN = H.filter((c) => [...c.h, ...c.s].flat().includes('ult') || c.g.includes('ult_haste')).length; if (uN && ch.ur) sideScore += ch.ur * 1.5 * Math.min(2, uN); }
-  { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
-  let vote = 0;
-  for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.includes('lethality') || (c.r.includes('crit') && !all.includes('ability') && !c.r.some((x) => x === 'onhit' || x === 'caster'))) vote--; } }   // a crit card that crits abilities or repeats on-hit effects is no physical vote (review 7)
-  // two cards more on one damage side than the other decide the side outright, whatever the champion is; his own stats of the other side step back
-  const ap = Math.abs(vote) >= 2 ? vote > 0 : sideScore >= 0;
-  if (Math.abs(vote) >= 2 && (sideScore - 1.5 * vote >= 0) !== ap) for (const k of ap ? ['ad', 'crit', 'apen', 'onhit'] : ['ap', 'mpen']) if (D[k] > 0) D[k] *= 0.3;
+  // T661: the side (sideScore, vote, ap) is decided above, before the roads; two cards more on one side decide it outright and his own stats of the other side step back
+  if (Math.abs(vote) >= 2 && (sideScore - 1.5 * vote >= 0) !== ap) for (const k of ap ? ['ad', 'crit', 'apen', 'onhit'].filter((x) => !(x === 'crit' && critOwn661)) : ['ap', 'mpen']) if (D[k] > 0) D[k] *= 0.3;
   if (turn > 0) add(ap ? 'ap' : 'ad', 2 * turn, 'your cards');
   if (tankTurn > 0) { for (const k of ['ap', 'ad', 'mpen', 'apen', 'crit', 'as', 'haste']) if (D[k] > 0) D[k] *= 1 - 0.7 * tankTurn; add('hp', 2 * tankTurn, 'your cards'); add('armor', tankTurn, 'your cards'); add('mr', tankTurn, 'your cards'); }
   if (spdN) add('ms', 1.5 * Math.min(2, spdN), 'your cards');
@@ -316,16 +329,14 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   }
   // T561: a heal paid in mana spent is no heal for a champion who spends none; the same test scores the item, accepts it for a card and picks it for one
   const gives = (n: string, x: string): boolean => ALT_ITEMS[n].includes(x) && !((x === 'heal_self' || x === 'heal_ally') && MANA_HEAL.has(n) && !has.has('mana_spend'));
-  const uses = (y: string): boolean => ch.sc.includes(y) || ((y === 'ap' || y === 'ad') && STATCH[y](ch)) || (y === 'as' && ch.atk >= 2);   // the tree's own marks for a kit that grows with it
-  const turned = (x: string): string => { if (x !== 'ap' && x !== 'ad') return x; return ['ap', 'ad', 'as'].find((y) => y !== x && H.some((c) => c.e.includes(x) && c.g.includes(y)) && uses(y)) ?? x; };   // a held card turns this stat into another (its text: all AD becomes AP, or attack speed), and his kit grows with what it becomes: the card's own demand is no use for it
   const onAbility = !!asker?.s.flat().includes('ability') && has.has('ability');
   const scoreOf = (n: string, asked: boolean): Pick => {
-    const t = asked ? ALT_ITEMS[n].map(turned) : ALT_ITEMS[n];
+    const t = asked ? ALT_ITEMS[n].map(turned) : tagsOf661(n);   // T661: a turning card turns every item toward his side
     let sc = 0, used = false, card = !H.length; const asks: string[] = [];
     // an attack proc that grows with health only is no attack damage for a damage dealer's attack cards (owner 12-20 games, Nocturne took Heartsteel first)
-    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && (gives(n, k) || (asked && t.includes(k) && !ALT_ITEMS[n].includes(k))) && !(asked && (k === 'ad' || k === 'ap') && ALT_ITEMS[n].includes(k) && H.some((h) => h.e.includes(k))) && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) { card = true; asks.push(k); } } } }
-    if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad') && !(asked && t.some((x, i) => x !== ALT_ITEMS[n][i]))) sc = sc * 0.5 - 2;   // T579: a turned stat is judged by its own demand
-    if (ap && t.includes('crit') && !t.includes('ap') && sc > 0) sc *= 0.5;   // crit grows only physical hits
+    for (const k of new Set(t)) { const m = t.filter((x) => x === k).length; if (D[k] > 0 && (gives(n, k) || ((asked || conv661) && t.includes(k) && !ALT_ITEMS[n].includes(k))) && !((asked || conv661) && (k === 'ad' || k === 'ap') && ALT_ITEMS[n].includes(k) && H.some((h) => h.e.includes(k))) && !(k === 'attack' && dd && !t.some((x) => ['ad', 'as', 'ap', 'crit', 'onhit', 'lethality'].includes(x)))) { sc += D[k] * (1 + 0.6 * (m - 1)); if (src[k]?.size) { used = true; if ([...src[k]].some((w) => !w.startsWith('the champion'))) { card = true; asks.push(k); } } } }
+    if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad') && !((asked || conv661) && t.some((x, i) => x !== ALT_ITEMS[n][i]))) sc = sc * 0.5 - 2;   // T579: a turned stat is judged by its own demand
+    if (ap && t.includes('crit') && !t.includes('ap') && sc > 0 && !critOwn661) sc *= 0.5;   // crit grows only physical hits (T661: unless his abilities crit and the crit items' other stat turns into his)
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
     if ((ALT_ITEM_DEEP[n]?.nd ?? []).includes('long_fight') && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]) && !ch.sc.includes('hp') && sc > 0) sc *= 0.6;   // a long-fight item on a champion who fights from afar
     const dp = ALT_ITEM_DEEP[n];
@@ -399,10 +410,10 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   // T617: what a later step may not take (a card's trigger item, the last two damage items of a damage dealer, a tank's last two defence items, a mana kit's only mana item). hold617(i, n): place i may go to item n
   const side617 = ap ? 'ap' : 'ad', dmgFloor617 = !['tank', 'support'].includes(ch.roles[0]) && !(tankTurn > 0) && !ench, df617 = (n: string) => ['armor', 'mr', 'hp'].some((x) => ALT_ITEMS[n].includes(x)) && !ALT_ITEMS[n].includes('boots'), tankFloor617 = ch.roles[0] === 'tank' && !dmgN;
   const trig617 = (i: number, n?: string) => H.some((c) => c.h.some((alt) => alt.some((x) => x !== 'pen' && ITEM_CAN.has(x)) && alt.some((x) => gives(picked[i].n, x)) && !(n && alt.some((x) => gives(n, x))) && !alt.some((x) => has.has(x) || H.some((h) => h.d.includes(x)) || picked.some((q, j) => j !== i && gives(q.n, x)))));   // review 1: the only item that meets a held card's trigger (flagged or not)
-  const keep618 = (i: number, n?: string) => { const p = picked[i], cnt = (f: (x: string) => boolean) => picked.filter((q) => f(q.n)).length, last = (f: (x: string) => boolean, m: number) => f(p.n) && !(n && f(n)) && cnt(f) <= m; return !trig617(i, n) && !(dmgFloor617 && last((x) => ALT_ITEMS[x].includes(side617), 2)) && !(tankFloor617 && last(df617, 2)) && !(ch.sc.includes('mana') && last((x) => ALT_ITEMS[x].includes('mana'), 1)); }, hold617 = (i: number, n?: string) => !picked[i].repair && keep618(i, n);
+  const keep618 = (i: number, n?: string) => { const p = picked[i], cnt = (f: (x: string) => boolean) => picked.filter((q) => f(q.n)).length, last = (f: (x: string) => boolean, m: number) => f(p.n) && !(n && f(n)) && cnt(f) <= m; return !trig617(i, n) && !(dmgFloor617 && last((x) => tagsOf661(x).includes(side617), 2)) && !(tankFloor617 && last(df617, 2)) && !(ch.sc.includes('mana') && last((x) => ALT_ITEMS[x].includes('mana'), 1)); }, hold617 = (i: number, n?: string) => !picked[i].repair && keep618(i, n);
   // T615: the crit cap (100% with the cards counted) holds in the late steps too: the place the item takes is left out of the count
   const cap615 = (n: string, i: number) => !(ALT_CRITPCT[n] ?? 0) || cardCrit + picked.reduce((q, p, j) => q + (j === i ? 0 : (ALT_CRITPCT[p.n] ?? 0) * cx), 0) + (ALT_CRITPCT[n] ?? 0) * cx <= 100, tot617 = () => cardCrit + picked.reduce((q, p) => q + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
-    const crB = () => !ap && (D.crit || 0) > 0 && picked.filter((p) => tags(p).includes('crit')).length * cx >= 2;   // T616: a kit that doubles crit is a crit build with one crit item
+    const crB = () => (D.crit || 0) > 0 && (critOwn661 || (!ap && picked.filter((p) => tags(p).includes('crit')).length * cx >= 2));   // T661: crit his own (abilities crit, the crit items' other stat turned into his)   // T616: a kit that doubles crit is a crit build with one crit item
     const free = (p: Pick) => !p.quest && !tags(p).includes('boots') && !(H.length > 0 && p.card);   // an item a held card asks for stays
     const put = (n: string | undefined) => {
       if (!n || picked.some((p) => p.n === n)) return;
@@ -410,12 +421,12 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       const gr = ALT_ITEM_DEEP[n]?.g;
       // T589: an item a held card asks for may give its place when the incoming item gives every stat asked of it (free items still go first), or, with a crit card held,
       // when it is a crit item no card asks for on-hit and the rest of the build still gives each of those stats twice over. The incoming item must not clash in the shop with one that stays.
-      const unmet = (p: Pick) => (p.asks ?? []).filter((g) => !ALT_ITEMS[n].includes(g));
+      const unmet = (p: Pick) => (p.asks ?? []).filter((g) => !tagsOf661(n).includes(g));   // T661: the incoming item's turned stat counts as given
       const met = (p: Pick) => !p.quest && !tags(p).includes('boots') && !unmet(p).length;
       const order = picked.map((_, j) => j).filter((j) => (free(picked[j]) || met(picked[j])) && !ALT_CRIT_AMP.includes(picked[j].n))
         .sort((a, b) => (Number(free(picked[b])) - Number(free(picked[a]))) || (Number(tags(picked[a]).includes('crit')) - Number(tags(picked[b]).includes('crit'))) || (Math.abs(picked[a].s - picked[b].s) < 1e-9 ? b - a : picked[a].s - picked[b].s));
       const kept = (i: number) => H.some((c) => c.cr > 0) && !unmet(picked[i]).includes('onhit') && !picked[i].quest && !tags(picked[i]).includes('boots') && (ALT_CRITPCT[picked[i].n] ?? 0) > 0 && !ALT_CRIT_AMP.includes(picked[i].n)
-        && !(ALT_PEN_PCT.includes(picked[i].n) && tags(picked[i]).includes('crit')) && unmet(picked[i]).every((g) => picked.filter((q, j) => j !== i && ALT_ITEMS[q.n].includes(g)).length >= 2);
+        && !(ALT_PEN_PCT.includes(picked[i].n) && tags(picked[i]).includes('crit')) && unmet(picked[i]).every((g) => picked.filter((q, j) => j !== i && tagsOf661(q.n).includes(g)).length >= 2);
       const order2 = picked.map((_, j) => j).filter((j) => !order.includes(j) && kept(j)).sort((a, b) => Math.abs(picked[a].s - picked[b].s) < 1e-9 ? b - a : picked[a].s - picked[b].s);
       for (const i of [...order, ...order2]) {
         if ((order2.includes(i) || !free(picked[i])) && picked.some((p, j) => j !== i && ITEM_GROUPS.some((g) => g.includes(n) && g.includes(p.n)))) continue;
@@ -439,13 +450,13 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       }
     };
     if (crB()) put(ALT_CRIT_AMP[0]);
-    if (crB() && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort(BY_SCORE)[0]?.n);
+    if (crB() && !ap && !picked.some((p) => tags(p).includes('crit') && ALT_PEN_PCT.includes(p.n))) put(ALT_PEN_PCT.filter((n) => (ALT_ITEMS[n] ?? []).includes('crit') && (ALT_ITEMS[n] ?? []).includes('ad')).map(score).sort(BY_SCORE)[0]?.n);
     // a crit build fills crit to 100: one crit item takes the place that lands it on 95 to 100, giving up the least (owner 12-20, Olaf + Soul Siphon at 85%)
     const fill617 = (again?: boolean) => { if (again || crB()) {
       const tot = cardCrit + picked.reduce((s, p) => s + (ALT_CRITPCT[p.n] ?? 0) * cx, 0);
       if (tot < 100) {
         let best: { i: number; a: Pick; cost: number; tier: number } | undefined;
-        for (const n of Object.keys(ALT_ITEMS).filter((m) => (ALT_CRITPCT[m] ?? 0) > 0 && ALT_ITEMS[m].includes('ad') && !ALT_ITEMS[m].includes('ap') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && !picked.some((p) => p.n === m))) {
+        for (const n of Object.keys(ALT_ITEMS).filter((m) => (ALT_CRITPCT[m] ?? 0) > 0 && tagsOf661(m).includes(side617) && !tagsOf661(m).includes(ap ? 'ad' : 'ap') && !ALT_ITEMS[m].includes('boots') && !tearSet.has(m) && !picked.some((p) => p.n === m))) {   // T661: an item of his side, the turned stat counted
           const a = score(n); if (!(a.s > 0)) continue;
           const gr = ALT_ITEM_DEEP[n]?.g;
           for (let i = 0; i < picked.length; i++) {
@@ -456,7 +467,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
             if (gr && picked.some((q, j) => j !== i && ALT_ITEM_DEEP[q.n]?.g === gr)) continue;
             if (ALT_ITEMS[n].includes('spellblade') && picked.some((q, j) => j !== i && tags(q).includes('spellblade'))) continue;
             const t2 = tot + ((ALT_CRITPCT[n] ?? 0) - (ALT_CRITPCT[p.n] ?? 0)) * cx;
-            if (t2 < 95 || t2 > 100) continue;
+            if (t2 > 100 || (t2 < 95 && !(critOwn661 && t2 > tot))) continue;   // T661: in his own crit build a swap that raises crit may land under 95, the next swap completes it
             const cost = p.s - a.s + (100 - t2) * 0.1;
             const tier = free(p) ? 0 : 1;   // T592: a place no card asks for gives way first
             if (!best || tier < best.tier || (tier === best.tier && cost < best.cost - 1e-9)) best = { i, a, cost, tier };
@@ -466,6 +477,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
       }
     } };
   fill617();
+  if (critOwn661) for (let k = 0; k < 2 && tot617() < 95; k++) fill617(true);   // T661: up to two more swaps
   const filled617 = tot617(), wasCr617 = crB();
   // T617: the mana step and the card-trigger step take the weakest place that is held by none of the rules above and is not, in a crit build, the multiplier or the crit penetration item
   const guard617 = (j: number) => crB() && (ALT_CRIT_AMP.includes(picked[j].n) || (ALT_PEN_PCT.includes(picked[j].n) && tags(picked[j]).includes('crit')));
