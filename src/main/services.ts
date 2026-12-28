@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { adviseBuild, namedItems, type Advice, type GeminiPost } from '../ai/advisor.js';
 import { blockedItems, itemPart, lineItems, NEEDS_ONE_OF } from '../ai/lines.js';
 import { explainLink, linksWith } from '../ai/mechanics.js';
@@ -31,7 +32,7 @@ import type { RawProfile } from '../lcu/profile.js';
 import { uniqueGames } from '../lcu/gameShape.js';
 import { readMayhemGames, type MayhemGame } from '../lcu/mayhemGames.js';
 import { augmentItemSynergy, augmentPairs, latestPatch, mayhemStats } from '../app/mayhemStats.js';
-import { augmentEffects, bootstrapWeights, fitTeamModel, fullGames, strength, type TeamModel } from '../app/teamModel.js';
+import { augmentEffects, fitTeamModel, fullGames, strength, type TeamModel } from '../app/teamModel.js';
 import { boughtAs, buildFor, synergyAcrossChampions } from '../app/buildEngine.js';
 import { RECIPES_PATCH } from '../app/creatorRecipes.js';
 import { recipeFor, shiftedBuild, worthShowing } from '../app/experimentalBuild.js';
@@ -575,12 +576,16 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
   }
 
   // The current patch's stored games, for every statistic: an older patch's numbers say little about this one.
-  // Read at most once a minute: F7 asks on every mark.
-  let gamesRead: { at: number; games: Promise<MayhemGame[]> } | undefined;
-  const storedGames = () => {
-    if (!gamesRead || Date.now() - gamesRead.at > 60_000) gamesRead = { at: Date.now(), games: readMayhemGames(mayhemFile).then((g) => latestPatch(uniqueGames(g)), () => []) };
+  // T831 (owner 2026-12-28 «why is so slow f7»): read again only when the file changed (it was read again after any minute: 192 MB on the owner's PC, and
+  // the whole app stood still while it was read). Only the current patch's games are kept.
+  let gamesRead: { key: string; games: Promise<MayhemGame[]> } | undefined;
+  const storedGames = async () => {
+    const key = await stat(mayhemFile).then((s) => `${s.mtimeMs}|${s.size}`, () => 'none');
+    if (gamesRead?.key !== key) gamesRead = { key, games: readMayhemGames(mayhemFile).then((g) => latestPatch(uniqueGames(g)), () => []) };
     return gamesRead.games;
   };
+  /** The games and the team model made ready while no match is on, so F7 never waits for them. */
+  const warmGames = () => teamModel().then(() => undefined, () => undefined);
 
   /** How well every other augment went with the ones marked, in real games of every champion (see augmentPairs). */
   async function augmentFit(augmentIds: number[]): Promise<{ id: number; games: number; lift: number }[]> {
@@ -594,30 +599,19 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
     });
   }
 
-  // The team model on the current patch's games (src/app/teamModel.ts), refitted when they change (about 0.1 s); then 50
-  // bootstrap refits in the background, one per tick, say how sure each augment's effect is.
-  let model: { count: number; fit: TeamModel; boot: TeamModel[] } | undefined;
+  // The team model on the current patch's games (src/app/teamModel.ts), refitted when they change (about 0.1 s). T831: its 50 background refits are
+  // gone: they gave a low and a high mark that no page shows, for 5 s of the main process after every match.
+  let model: { count: number; fit: TeamModel } | undefined;
   async function teamModel() {
     const games = fullGames(await storedGames());
-    if (model?.count !== games.length) {
-      const m = { count: games.length, fit: fitTeamModel(games), boot: [] as TeamModel[] };
-      model = m;
-      void (async () => {
-        let seed = 7;
-        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        for (let i = 0; i < 50 && model === m; i++) {
-          await new Promise((done) => setTimeout(done, 0));
-          m.boot.push(fitTeamModel(games, bootstrapWeights(games.length, rand)));
-        }
-      })();
-    }
+    if (model?.count !== games.length) model = { count: games.length, fit: fitTeamModel(games) };
     return model;
   }
 
   /** Every augment's effect on its team's win chance in points, from the team model, by the app's augment id. */
   async function augmentEffect(): Promise<AugmentEffect[]> {
     const [m, all, games] = await Promise.all([teamModel(), augments(), storedGames()]);
-    const effects = augmentEffects(m.fit, m.boot);
+    const effects = augmentEffects(m.fit, []);
     const taken = new Map<number, number>();
     for (const g of games) for (const p of g.players) for (const a of new Set(p.augments)) taken.set(a, (taken.get(a) ?? 0) + 1);
     return all.augments.flatMap((a) => {
@@ -1245,5 +1239,5 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
     return { side: diff > 0.15 ? 'stronger' : diff < -0.15 ? 'weaker' : 'even', magic: { mine: magic(mine), enemy: magic(enemy) } };
   }
 
-  return { cardPartners, augments, champions, championPage, items, tierList, suggestions, profilePage, overlayData, aiBuild, mayhemFile, augmentFit, augmentEffect, engineBuild, mathBuild, decisionAt, projectBuild, stackBase, buildStyles, cardValues, experimentalBuild, championStrengths, openAugments, teamSummary, warm };
+  return { cardPartners, augments, champions, championPage, items, tierList, suggestions, profilePage, overlayData, aiBuild, mayhemFile, augmentFit, augmentEffect, engineBuild, mathBuild, decisionAt, projectBuild, stackBase, buildStyles, cardValues, experimentalBuild, championStrengths, openAugments, teamSummary, warm, warmGames };
 }

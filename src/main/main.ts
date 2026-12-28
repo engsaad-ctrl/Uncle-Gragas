@@ -72,7 +72,8 @@ const reply = async <T>(work: () => Promise<T>) => {
   try {
     return await work();
   } catch (err) {
-    logError('ipc', err);
+    // T831: no match running yet is an answer, not an error (27 such lines in one day of the owner's log).
+    if (!(err instanceof Error && err.message.startsWith('pick-unavailable'))) logError('ipc', err);
     return { error: err instanceof Error ? err.message : String(err) };
   }
 };
@@ -216,7 +217,7 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
             (err) => (logError('share', err), watcher.note(`shared offers: ${err instanceof Error ? err.message : String(err)}`)),
           );
         });
-      }),
+      }).then(() => (lastPhase === 'InProgress' ? undefined : services.warmGames())), // T831: read while no match is on, not when F7 opens
     );
   }
   // The loading screen of every game (not Arena, whose teams of two the session lists differently): open F7 on both
@@ -882,6 +883,7 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
   services.warm();
+  setTimeout(() => { if (lastPhase !== 'InProgress') void services.warmGames(); }, 4_000).unref(); // T831
   watcher.start();
   setInterval(retryGameChampion, 3_000); // T408: a game's champion is looked for again until found
   void liveStatsWanted().then((wanted) => { if (wanted) setInterval(() => void liveStats.tick(), LIVE_STATS.everyMs); });

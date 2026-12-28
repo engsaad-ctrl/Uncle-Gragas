@@ -30,7 +30,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
-import { setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
+import { altTreeOn, setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -124,6 +124,7 @@ let cardMathLoading = false;
 /** The state the card values are asked for; an answer for another one is stale (T014: no plan comparison from it). */
 const cardContext = () => `${loadId}|${data?.game}|${data?.champion?.id}|${[...picked].join()}|${(data?.live?.items ?? owned).join()}|${JSON.stringify(progress())}|${buildStyle ?? ''}|${stacks ?? ''}`;
 async function refreshCardMath() {
+  if (!engineDrawn()) return;
   const champion = data?.champion;
   const held = data?.live?.items ?? owned;
   // T408: more than four cards read: the best-fitting four on his tree get full plans; every card still gets its value.
@@ -148,6 +149,10 @@ async function refreshCardMath() {
   render();
   redrawBuild();
 }
+/** T831 (owner 2026-12-28 «why is so slow f7»): with a tree only its build and numbers are drawn (owner 2026-11-27), yet every opening, read, pick and
+ *  purchase still asked the engine for card values, a build and pair results: seconds of work in the main process, which also holds the F7 key and the
+ *  card reader. They are asked only when they are drawn. */
+const engineDrawn = () => { const tree = treeFor(AUGMENT_TREES, data?.mode, data?.champion?.id); return !tree || !buildLine(tree, [...picked]); };
 const signed = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(100 * x)}%`;
 const mathValue = (id: number) => cardMath.get(id)?.value;
 const mathWords = (id: number) => { const m = cardMath.get(id); return m ? `الآن: ضرر ${signed(m.damage)}، تحمّل ${signed(m.health)} · متوسط أثر القتال للمستويات ${m.level}–${m.untilLevel}: ${signed(m.value)}${m.estimatedLevel ? ' · مستوى افتراضي' : ''}${m.estimatedHistory ? ' · توقيت الاختيارات السابقة مقدّر' : ''}${m.certain ? '' : ' (تقديري)'}${m.missing ? ` · ${m.missing}` : ''}` : cardMathLoading ? 'جاري حساب الحالة الحالية…' : 'لا يُحسب'; };
@@ -187,6 +192,7 @@ let experimental: { key: string; build: ExperimentalBuild | null } | undefined;
 let path: BuildPath | undefined;
 /** The engine's build for the known champion, from the first opening: no mark or purchase needed (T036, the owner: the engine is the main page). */
 async function refreshEngine() {
+  if (!engineDrawn()) return;
   const key = engineKey();
   const champion = data?.champion;
   if (!champion || data?.mode !== 'mayhem' || engineAsked === key) return;
@@ -217,6 +223,7 @@ async function refreshExperimental() {
 }
 
 async function refreshFit() {
+  if (!engineDrawn()) return;
   const key = [...picked].sort((a, b) => a - b).join('-');
   if (key === fitFor) return;
   fitFor = key;
@@ -382,8 +389,21 @@ function afterMarks() {
   void refreshFit();
 }
 
+/** T831: the cards list left undrawn while its tab was not on screen; opening the tab draws it. */
+let listStale = false;
+/** T831: each card's fit for one champion, hand and enemy team: worked out once, not three times on every redraw. */
+let fitCache: { key: string; foes: typeof foes; now: Map<number, number>; before: Map<number, number> } | undefined;
+function cachedFit(tree: NonNullable<ReturnType<typeof treeFor>>, id: number, held: number[]): { now: number; before?: number } {
+  const key = `${data?.champion?.id}|${held.join()}|${altTreeOn()}`;
+  if (fitCache?.key !== key || fitCache.foes !== foes) fitCache = { key, foes, now: new Map(), before: new Map() };
+  const c = fitCache, of = (m: Map<number, number>, h: number[]) => { let v = m.get(id); if (v === undefined) m.set(id, v = fitRaw(tree, id, h, foes)); return v; };
+  return { now: of(c.now, held), before: held.length ? of(c.before, []) : undefined };
+}
+const clampFit = (n: number) => Math.max(0, Math.min(100, n));
 function render() {
   if (!data) return;
+  if (augBox.hidden) { listStale = true; return; }
+  listStale = false;
   // Grouped by type (prismatic, gold, silver, special) like the champion page; in each group this champion's rated
   // augments first in the recommended order (#1 = best), then the rest by name. With augments marked, the ones that
   // went best with them in real games come first.
@@ -404,9 +424,8 @@ function render() {
   // letter and reasons stay in the tooltip.
   const tree = treeFor(AUGMENT_TREES, data.mode, data.champion?.id);
   const held = [...picked];
-  const treeFit = (a: OverlayData['augments'][number]) => (tree ? fitPercent(tree, a.id, held, foes) : 0);
   // T340: the order uses the unclamped fit, so cards past 100 keep their order; the bar stays 0-100.
-  const fits = (a: OverlayData['augments'][number]) => (picked.has(a.id) ? Infinity : tree ? fitRaw(tree, a.id, held, foes) : score(a));
+  const fits = (a: OverlayData['augments'][number]) => (picked.has(a.id) ? Infinity : tree ? cachedFit(tree, a.id, held).now : score(a));
   // T524: a typed name searches every card; the plain list leaves out those the game never gives this champion
   const played = data.mode === 'mayhem' ? playedOnly(data.augments, effects, picked) : data.augments;
   const pool = data.mode === 'mayhem' && !search.value.trim() ? offeredTo(played, data.champion?.id, picked) : played;
@@ -471,7 +490,7 @@ function render() {
       grade.title = why.join('\n');
       if (tree) {
         // T503: the faint shade shows where this card's fit stood before his cards (no cards held: nothing to compare)
-        const bar = fitBar(treeFit(a), held.length ? fitPercent(tree, a.id, [], foes) : undefined);
+        const f0 = cachedFit(tree, a.id, held), bar = fitBar(clampFit(f0.now), f0.before === undefined ? undefined : clampFit(f0.before));
         // Owner 2026-11-27 «فقط يظهر لي الشجرة المرنه»: the tree's reason alone; the engine's letter, reasons and badges are not shown.
         bar.title = tree.a[a.id]?.[1] ?? 'بلا ملاحظة خاصة ببطلك: تبدأ من 50 وتعدّلها نتائج المباريات.';
         tags.append(...winTag(a), bar);
@@ -519,6 +538,7 @@ function showTab(t: typeof tab) {
   buildBox.hidden = t !== 'build';
   augBox.hidden = t !== 'augments' && !(both && t === 'build');
   teamsBox.hidden = t !== 'teams';
+  if (listStale && !augBox.hidden) render();
   if (t === 'teams') void renderTeams();
   for (const b of tabs.querySelectorAll<HTMLButtonElement>('button')) {
     b.classList.toggle('active', b.dataset.tab === t);
