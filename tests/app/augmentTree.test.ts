@@ -184,8 +184,9 @@ describe('enemy rules', () => {
   const kits = [1, 2, 3, 4, 5].map((id) => ({ id, traits: id <= 3 ? ['frontline'] : [], relies: id >= 4 ? ['crowd_control'] : [] }));
   const t: CompactTree = { lines: [], a: { 3150: [50, 'storm', []], 1001: [50, 'titan', []], 9: [50, 'plain', []] }, after: [] };
   it('counts tanks and crowd control from the enemy kits', () => {
-    expect(enemyCounts(kits, [1, 2, 3, 4, 5])).toEqual({ tanks: 3, cc: 2, magic: 0, healers: 0 });
-    expect(enemyCounts(kits, [1, 99])).toEqual({ tanks: 1, cc: 0, magic: 0, healers: 0 });
+    // T791: the counts also carry what the counter items read (healing, shields, divers, physical damage)
+    expect(enemyCounts(kits, [1, 2, 3, 4, 5])).toMatchObject({ tanks: 3, cc: 2, magic: 0, healers: 0 });
+    expect(enemyCounts(kits, [1, 99])).toMatchObject({ tanks: 1, cc: 0, magic: 0, healers: 0 });
   });
   it('moves a card measured against tanks only against 3+ tanks, both ways, and says why (T336)', () => {
     // 1345 Spiritual Purification: measured stronger against tanky teams; 3150 Upgrade Stormsurge: measured weaker (the old hand list had it up).

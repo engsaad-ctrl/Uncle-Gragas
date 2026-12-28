@@ -91,7 +91,28 @@ function altFitCore(champion: number | undefined, id: number, held: readonly num
   return { fit: Math.max(0, Math.min(100, Math.round(v + crit + link))), dead: false, champion: v - 50, crit, link, linked: links.filter(([, p]) => p > 0).map(([h]) => h), note };
 }
 
-export interface AltBuild { side: 'AP' | 'AD'; items: string[]; tank: boolean; noDefence: boolean; freed: number; /** T579: for the items asked about, how each scores for him now and the least of the items he buys. */ worth?: { item: string; s: number }[]; last?: number }
+/** T791 (owner 2026-12-28 «ابي الشجرة تركب لي ايتمات كور وايتمات المساعده ضد العدو»): the first `core` items are the build's own; after them up to `most`
+ *  items answer what the enemy team has. From the item texts, never from games. */
+export const ALT_COUNTER = { core: 3, most: 2 };
+/** Shop items that are bought for the enemy only, with the tags of their live texts (12-28). */
+const COUNTER_TAGS: Record<string, string[]> = { "Serpent's Fang": ['ad', 'apen'], 'Chempunk Chainsword': ['ad', 'hp', 'haste'] };
+export type FoeNeed = 'tanks' | 'heal' | 'shield' | 'dive' | 'magic';
+export interface AltCounter { item: string; need: FoeNeed; /** it took the place of an item of its own shop group */ group?: boolean; /** the build had it anyway */ had?: boolean }
+/** What the enemy team has a lot of, the most pressing first: two tanks (as the burn cards read it), one strong healer or shielder (Soraka, Karma) or three
+ *  lesser ones, three who dive or deal physical damage, three who deal magic damage. */
+export const foeNeeds = (t: AltTeams): FoeNeed[] => {
+  const all: [FoeNeed, number][] = [['tanks', t.tanks / 2], ['heal', (t.heal ?? 0) / 3], ['shield', (t.shield ?? 0) / 3], ['dive', Math.max(t.dive ?? 0, t.physical ?? 0) / 3], ['magic', (t.magic ?? 0) / 3]];
+  return all.filter(([, r]) => r >= 1).sort((a, b) => Number(a[0] === 'magic') - Number(b[0] === 'magic') || b[1] - a[1]).map(([k]) => k);   // plain magic damage comes last: magic resist boots and items answer it already
+};
+/** The items whose own text answers each need, by the kind of build: health-percent damage for tanks, a healing cut, a shield cut, a stasis or armor for divers, a magic shield. */
+const COUNTERS: Record<FoeNeed, Partial<Record<'ap' | 'crit' | 'hits' | 'ad' | 'tank', string[]>>> = {
+  tanks: { ap: ["Liandry's Torment"], hits: ['Blade of The Ruined King'], crit: ["Lord Dominik's Regards", 'Mortal Reminder'], ad: ['Black Cleaver', "Serylda's Grudge"] },
+  heal: { ap: ['Morellonomicon'], crit: ['Mortal Reminder'], hits: ['Chempunk Chainsword'], ad: ['Chempunk Chainsword'], tank: ['Thornmail'] },
+  shield: { crit: ["Serpent's Fang"], hits: ["Serpent's Fang"], ad: ["Serpent's Fang"] },
+  dive: { ap: ["Zhonya's Hourglass"], crit: ['Immortal Shieldbow'], ad: ["Death's Dance"] },
+  magic: { ap: ["Banshee's Veil"], hits: ["Wit's End"], ad: ['Maw of Malmortius'] },
+};
+export interface AltBuild { side: 'AP' | 'AD'; items: string[]; tank: boolean; noDefence: boolean; freed: number; /** T579: for the items asked about, how each scores for him now and the least of the items he buys. */ worth?: { item: string; s: number }[]; last?: number; /** T791: the items that answer the enemy team, with what they answer. */ counters?: AltCounter[] }
 /** The items for this champion with these cards: every item has a card or the champion using it; merge pieces first, then one stacking item,
  *  then boots; crit with the cards never passes 100%; one Spellblade item; one Tear item; two magic-penetration items at most. */
 // ---- Flexible builds (owner 2026-12-19 «اعتمدها كلها»): the card's number also asks where the build is going.
@@ -362,6 +383,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (ALT_PEN_FLAT.includes(n) && !ap && ch.sc.includes('crit') && !ch.sc.includes('lethality') && sc > 0 && !(H.length && card)) sc *= 0.5;   // a crit carry's damage grows with crit, not lethality
     if (teams && (teams.healers ?? 0) >= 2 && sc > 0 && ALT_GRIEV.includes(n) && ALT_ITEMS[n].some((x) => ['apen', 'mpen', 'armor', 'mr'].includes(x))) sc += 1.5;   // enemy healers: the healing-cut version of a defence or penetration piece (review 8; approved rule 8)
     if (teams && teams.tanks >= 3 && sc > 0) { if (ALT_PEN_PCT.includes(n)) sc += 1.5; else if (ALT_PEN_FLAT.includes(n)) sc -= 1.5; }   // enemy tanks: percent penetration over flat
+    if (teams && teams.tanks >= 2 && ap && sc > 0 && COUNTERS.tanks.ap!.includes(n)) sc += 1.5;   // T791: and the burn on their health, for a mage
     return { n, s: sc, used, card, asks };
   };
   const score = (n: string): Pick => scoreOf(n, false);   // one argument: it is handed to map()
@@ -542,14 +564,46 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   const bi = order.findIndex((p) => tags(p).includes('boots'));
   const after = Math.max(1, order.filter((p) => p.merge).length + (order.some((p) => !p.merge && tags(p).includes('stacking') && p.card) ? 1 : 0));
   if (bi >= 0 && bi !== after) { const [b] = order.splice(bi, 1); order.splice(Math.min(after, order.length), 0, b); }
+  // T791: what a counter item gives; the two the core table leaves out are known here only
+  const tags791 = (n: string): string[] => ALT_ITEMS[n] ?? COUNTER_TAGS[n] ?? [];
+  // an item a held card needs stays, unless the rest of the build or the incoming item gives the same
+  const trig791 = (p: Pick, n: string) => (H.length > 0 && !!p.repair) || (p.asks ?? []).some((g) => !tags791(n).includes(g) && !order.some((q) => q !== p && tags791(q.n).includes(g))) || (picked.includes(p) && trig617(picked.indexOf(p), ALT_ITEMS[n] ? n : undefined));
   // a tank build: three or more items that give defence and no damage stat
   const defence = order.filter((p) => !tags(p).includes('boots') && !tags(p).includes('ap') && !tags(p).includes('ad') && ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))).length;
-  return { side: ap ? 'AP' : 'AD', items: order.map((p) => p.n), tank: defence >= 3, noDefence: !order.some((p) => ['hp', 'armor', 'mr'].some((k) => tags(p).includes(k))), freed,
-    ...(ask ? { worth: ask.filter((n) => ALT_ITEMS[n]).map((n) => ({ item: n, s: scoreOf(n, true).s })), last: Math.min(...order.filter((p) => !p.quest && !p.repair && p.s > 0 && !tags(p).includes('boots')).map((p) => p.s)) } : {}) };
+  const counters: AltCounter[] = [];
+  if (teams && !ench) {
+    const kind = defence >= 3 ? 'tank' as const : ap ? 'ap' as const : crB() ? 'crit' as const : ch.atk >= 3 && ((D.as || 0) > 0 || (D.onhit || 0) > 0) ? 'hits' as const : 'ad' as const;
+    const needs = foeNeeds(teams), answers = needs.flatMap((k) => COUNTERS[k][kind] ?? []), critOf791 = (n: string) => (ALT_CRITPCT[n] ?? 0) * cx;
+    const shut = (a: string, b: string) => ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b)) || (!!ALT_ITEM_DEEP[a]?.g && ALT_ITEM_DEEP[a]?.g === ALT_ITEM_DEEP[b]?.g);
+    // no crit past 100, and a crit build keeps what it has
+    const critFits = (was: number, now: number) => (now <= 100 || now <= was) && !(kind === 'crit' && now < Math.min(100, was));
+    // the healing cut works through the damage its holder deals: magic damage for Morellonomicon, attacks on him for Thornmail
+    const listOf = (k: FoeNeed): string[] => (k === 'heal' && kind === 'ap' && !ch.magic ? COUNTERS.heal.ad : k === 'heal' && kind === 'tank' && (teams.physical ?? 0) < 2 ? [] : COUNTERS[k][kind]) ?? [];
+    for (const need of needs) {
+      if (counters.filter((c) => !c.had).length >= ALT_COUNTER.most) break;
+      const list = listOf(need);
+      const here = order.find((p) => list.includes(p.n) || (need === 'heal' && ALT_GRIEV.includes(p.n)));
+      if (!list.length || (here && !counters.some((c) => c.item === here.n))) { if (here) counters.push({ item: here.n, need, had: true }); continue; }   // the build has it already
+      const legend = order.filter((p) => !tags791(p.n).includes('boots')), late = new Set(legend.slice(ALT_COUNTER.core)), total = cardCrit + order.reduce((s, p) => s + critOf791(p.n), 0);
+      const fits = (p: Pick, n: string, own: boolean) => !p.quest && !p.merge && !counters.some((c) => c.item === p.n && !(own && (COUNTERS[c.need][kind] ?? []).includes(n))) && (own || (late.has(p) && !answers.includes(p.n) && !ALT_AMP.includes(p.n) && !ALT_CRIT_AMP.includes(p.n) && !((needs.includes('tanks') || kind === 'crit') && ALT_PEN_PCT.includes(p.n))))
+        && !trig791(p, n) && critFits(total, total - critOf791(p.n) + critOf791(n)) && !order.some((q) => q !== p && shut(q.n, n));
+      let done = false;
+      for (const n of list) {
+        const own = order.find((p) => shut(p.n, n));   // an item of its own shop group gives its place, wherever it stands
+        const p = own ? (fits(own, n, true) ? own : undefined) : [...legend].reverse().find((q) => fits(q, n, false));
+        if (!p) continue;
+        for (const c of counters) if (c.item === p.n) { c.item = n; c.had = true; }
+        order[order.indexOf(p)] = { n, s: p.s, used: true, card: false }; counters.push({ item: n, need, ...(own ? { group: true } : {}) }); done = true; break;
+      }
+      if (done) continue;
+    }
+  }
+  return { side: ap ? 'AP' : 'AD', items: order.map((p) => p.n), ...(teams ? { counters } : {}), tank: defence >= 3, noDefence: !order.some((p) => ['hp', 'armor', 'mr'].some((k) => tags791(p.n).includes(k))), freed,
+    ...(ask ? { worth: ask.filter((n) => ALT_ITEMS[n]).map((n) => ({ item: n, s: scoreOf(n, true).s })), last: Math.min(...order.filter((p) => !p.quest && !p.repair && p.s > 0 && !tags791(p.n).includes('boots')).map((p) => p.s)) } : {}) };
 }
 
 /** The two teams as the app counts them from the kits: of the five enemies, how many are frontline tanks, rely on crowd control, deal magic damage or heal; the same for his four teammates. */
-export interface AltTeams { tanks: number; cc: number; magic?: number; healers?: number; allies?: { tanks: number; cc: number; magic?: number; healers?: number } }
+export interface AltTeams { tanks: number; cc: number; magic?: number; healers?: number; heal?: number; shield?: number; dive?: number; physical?: number; allies?: { tanks: number; cc: number; magic?: number; healers?: number } }
 export const ALT_TEAM_STEP = 6;
 /** Owner 2026-12-19 «من جميع الاتجاهات ،الشخصية،التعزيزات،الايتمات،الفريق العدو ،الفريق الصديق»: what the two teams change for a card, read from its tags.
  *  Each row is one reason and its points; none comes from games. */

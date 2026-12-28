@@ -177,7 +177,8 @@ describe('the alternate tree chosen in the settings (T545)', () => {
     // rule 8: the enemy moves the defence to their damage type and changes nothing else
     const magic = altBuild(champ('Malphite'), [], { tanks: 1, cc: 2, magic: 5 })!.items, plain = altBuild(champ('Malphite'))!.items;
     expect(plain).toContain('Thornmail'); expect(magic).not.toContain('Thornmail'); expect(magic).toContain("Mercury's Treads");
-    expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items).toEqual(altBuild(champ('Garen'))!.items);
+    // T791 (owner 2026-12-28 «لكل ايتم له فايده ضد العدو»): the core stays and one late item answers five magic damage dealers (before: nothing changed)
+    expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items.slice(0, 4)).toEqual(altBuild(champ('Garen'))!.items.slice(0, 4)); expect(altBuild(champ('Garen'), [], { tanks: 1, cc: 2, magic: 5 })!.items).toContain('Maw of Malmortius');
     // against tanks percent penetration replaces flat
     expect(altBuild(champ('Riven'))!.items).not.toContain('Black Cleaver');
     expect(altBuild(champ('Riven'), [], { tanks: 4, cc: 2, magic: 2 })!.items.some((i) => ['Black Cleaver', 'Terminus', "Serylda's Grudge", "Lord Dominik's Regards"].includes(i))).toBe(true);   // review 10: one percent-penetration item of the shop group

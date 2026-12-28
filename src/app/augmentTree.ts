@@ -1,4 +1,5 @@
 import { ITEM_TAGS } from '../ai/cardStatData.js';
+import { FOE_SUSTAIN } from '../ai/foeSustainData.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
 import { CHAMPION_PAIRS, TARGET_PAIRS } from '../ai/targetPairsData.js';
@@ -11,7 +12,7 @@ import { AUG_LINKS, CARD_STRENGTH } from '../ai/augmentWeightData.js';
 import { REASONED_LINKS } from '../ai/reasonedLinkData.js';
 import { TOP_PLAYER_LINKS } from '../ai/topPlayerLinkData.js';
 import { ALT_LINKS } from '../ai/altLinkData.js';
-import { altBuild, altFit, altSimShift, altTeam, type AltTeams } from './altTree.js';
+import { altBuild, altFit, altSimShift, altTeam, type AltTeams, type AltCounter, type FoeNeed, ALT_COUNTER } from './altTree.js';
 import { ALT_CARDS, ALT_CARD_AT, ALT_CHAMPS, ALT_CRIT_AMP, ALT_ITEMS, ALT_PEN_PCT } from '../ai/altTreeData.js';
 import { DISTANCE_ITEMS } from '../ai/distanceItemsData.js';
 import { SITE_CARD } from '../ai/siteCardData.js';
@@ -84,10 +85,11 @@ export interface FitPart { n: number; t: string }
 
 /** The enemy team as the tree reads it (owner 2026-11-27 «قواعد من النص بوزن صغير»): how many of the five are frontline tanks and how many
  *  rely on crowd control, from their kits. */
-export interface EnemyCounts { tanks: number; cc: number; magic?: number; healers?: number; /** T337: the same counts for his 4 teammates. */ allies?: EnemyCounts }
+export interface EnemyCounts { tanks: number; cc: number; magic?: number; healers?: number; /** T791: strong healing and shielding on the team in points (FOE_SUSTAIN), and how many dive or deal physical damage. */ heal?: number; shield?: number; dive?: number; physical?: number; /** T337: the same counts for his 4 teammates. */ allies?: EnemyCounts }
 export const enemyCounts = (kits: readonly { id: number; traits: string[]; relies: string[] }[], foes: number[]): EnemyCounts => {
   const of = foes.map((id) => kits.find((k) => k.id === id)).filter((k): k is NonNullable<typeof k> => !!k);
-  return { tanks: of.filter((k) => k.traits.includes('frontline')).length, cc: of.filter((k) => k.relies.includes('crowd_control')).length, magic: of.filter((k) => (k as { damage?: string }).damage === 'magic').length, healers: of.filter((k) => k.relies.includes('healing')).length };
+  return { tanks: of.filter((k) => k.traits.includes('frontline')).length, cc: of.filter((k) => k.relies.includes('crowd_control')).length, magic: of.filter((k) => (k as { damage?: string }).damage === 'magic').length, healers: of.filter((k) => k.relies.includes('healing')).length,
+    heal: of.reduce((t, k) => t + (FOE_SUSTAIN[String(k.id)]?.[0] ?? 0), 0), shield: of.reduce((t, k) => t + (FOE_SUSTAIN[String(k.id)]?.[1] ?? 0), 0), dive: of.filter((k) => k.traits.includes('dive') || ALT_CHAMPS[String(k.id)]?.roles[0] === 'assassin').length, physical: of.filter((k) => (k as { damage?: string }).damage === 'physical').length };
 };
 /** Text-read card classes (knowledge/tree-trial/measure/enemy-classes.mjs, hand-checked): with 3+ such enemies each class gets ENEMY_STEP.
  *  A small weight by the owner's choice: the games show enemy effects are small (measure/enemy-rules.mjs), so this is an assumption to measure. */
@@ -241,13 +243,20 @@ function altOffer(tree: CompactTree, offered: number[], held: number[], enemy?: 
 /** Owner 12-20 (Olaf: Soul Siphon's crit fell to 70%, Upgrade Collector's item hard to find): the alternate tree's builds, shown as built. Its
  *  rule is reasoning from the texts only, so the shown step adds no win-measured swaps to them: it keeps a held card's items and what he bought. */
 const ALT_BUILT = new WeakSet<string[]>();
+/** T791: the answers to the enemy team in an alternate build, the most pressing first, and its line without them. */
+const ALT_ANSWERS = new WeakMap<readonly string[], { counters: AltCounter[]; plain: string }>();
+/** T791: what the items brought in for the enemy team answer, as the build's one line. */
+const FOE_WORD: Record<FoeNeed, string> = { tanks: 'للتانكات', heal: 'للهيل', shield: 'للشيلدات', dive: 'للي يدخلون عليك', magic: 'للضرر السحري' };
+const answersLine = (c: AltCounter[] | undefined): string | undefined => { const L = (c ?? []).filter((x) => !x.had); return L.length ? `ضد فريقهم: ${L.map((x) => `${x.item} ${FOE_WORD[x.need]}`).join('، ')}.` : undefined; };
 /** The alternate tree's items as a line. */
 function altLineView(tree: CompactTree, held: number[]): LineView | undefined {
   const b = altBuild(championOf(tree), held, altFoes);
   if (!b) return undefined;
   ALT_BUILT.add(b.items);
+  const plain = b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.';
+  if (b.counters?.length) ALT_ANSWERS.set(b.items, { counters: b.counters, plain });
   const name = (b.tank ? 'بلد تانك' : b.side === 'AP' ? 'بلد سحر' : 'بلد هجوم') + (held.length ? ' مع تعزيزاتك' : '');
-  return { name, why: b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.', items: b.items };
+  return { name, why: answersLine(b.counters) ?? plain, items: b.items };
 }
 /** Points the champion-free part gives an offered card, and the held cards it links to. */
 export function augmentPart(id: number, held: number[]): { strength: number; link: number; linked: number[] } {
@@ -1208,6 +1217,8 @@ export function buildName(name: string, shown: readonly string[]): string {
 }
 /** T519: «يبنيه 9% … (4 من 5 قطع) ويفوزون 53%» speaks of players who built 4 of the line's 5 items. When the shown build keeps fewer, the sentence says the share belongs to the original build and how many items changed. */
 export function buildWhy(line: { name: string; why: string; items: readonly string[] }, shown: readonly string[], tree?: CompactTree, held: readonly number[] = []): string {
+  const ans = ALT_ANSWERS.get(line.items);   // T791: only the answers still in the shown build
+  if (ans) return answersLine(ans.counters.filter((c) => shown.map(shopName).includes(shopName(c.item)))) ?? ans.plain;
   if (!/^يبنيه \d/.test(line.why)) return tree && !holdsLine(tree, held, line) ? `إذا جاءتك بطاقاته: ${line.why}` : line.why;
   const items = shown.map(shopName), core = line.items.map(shopName).filter((x) => !BOOTS.test(x)), kept = core.filter((x) => items.includes(x)).length;
   return kept >= 4 ? line.why : `أصله بلد ${line.why.replace(/\.$/, '')}، وتغيّر منه هنا ${core.length - kept} أغراض.`.replace('تغيّر منه هنا 2 أغراض', 'تغيّر منه هنا غرضان').replace('تغيّر منه هنا 1 أغراض', 'تغيّر منه هنا غرض');
@@ -1271,15 +1282,22 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
   const need = needAll.filter((n) => !n.soft), quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   questItems = quest;
   const out = [...items], hard = new Set<string>(), applied: ItemSwap[] = [];
-  let slot = out.length - 1;
+  // T791: the place an item from outside takes: from the end, an item that answers nothing (never one of the first three), then the least pressing answer, then from the end
+  const answers = (ALT_ANSWERS.get(items)?.counters ?? []).filter((c) => !c.had).map((c) => canonItem(c.item)), boots0 = items.filter((x) => BOOTS.test(x)).length;
+  const place = (ok: (k: number) => boolean): number => {
+    const free = out.map((_, k) => k).filter(ok).reverse();
+    if (!answers.length) return free[0] ?? -1;
+    const rank = (k: number) => answers.indexOf(canonItem(out[k]));
+    return free.find((k) => k >= ALT_COUNTER.core + boots0 && rank(k) < 0) ?? free.filter((k) => rank(k) >= 0).sort((a, b) => rank(b) - rank(a))[0] ?? free[0] ?? -1;
+  };
   for (const n of need) {
     for (const i of n.items) if (hasItem(out, i)) hard.add(out.find((x) => canonItem(x) === canonItem(i))!);
     const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items.find((i) => hasItem([...owned], i)) ?? buyable(n.items)[0]];
     for (const item of add) {
-      while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
+      const slot = place((k) => k >= 1 && !BOOTS.test(out[k]) && !hard.has(out[k]));
       if (slot < 1 || item === undefined) break;
       applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${(n.all ? n.items : buyable(n.items)).join(n.all ? ' و' : ' أو ')}.` });
-      out[slot] = item; hard.add(item); slot--;
+      out[slot] = item; hard.add(item);
     }
   }
   const mine = new Set<string>(), known = owned.map(tableName).filter((n) => BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
@@ -1288,7 +1306,7 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
     if (hasItem(out, it)) continue;
     const clash = out.findIndex((x) => !mine.has(x) && !hard.has(x) && clashes(x, it, quest));
     let at = clash;
-    if (at < 0) for (let k = out.length - 1; k >= 0; k--) if (!hard.has(out[k]) && !mine.has(out[k]) && BOOTS.test(out[k]) === BOOTS.test(it)) { at = k; break; }
+    if (at < 0) at = place((k) => !hard.has(out[k]) && !mine.has(out[k]) && BOOTS.test(out[k]) === BOOTS.test(it));
     if (at < 0) continue;
     out[at] = it; mine.add(it);
   }
