@@ -386,25 +386,21 @@ body.overlay.mini .ov-mini { display: flex; align-items: center; gap: 4px; heigh
 .ov-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 74px; padding: 6px 4px 5px; color: var(--text); font: inherit; background: var(--panel-2); border: 1px solid var(--line, #333); border-radius: 6px; cursor: pointer; }
 .ov-slot .ic { width: 30px; height: 30px; }
 .ov-slot-name { font-size: 11px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ov-slot-fit { position: absolute; top: 3px; inset-inline-start: 4px; font-size: 12px; color: var(--muted); }
+.ov-slot .fit-bar-box { flex-direction: column-reverse; gap: 4px; width: 100%; margin-top: auto; padding: 0 3px; }
+body.overlay .ov-slot .fit-bar { width: 100%; height: 8px; border-radius: 4px; }
+.ov-slot .fit-bar-box > b { font-size: 17px; line-height: 1; }
+.ov-slot .fit-bar-box > b { display: flex; align-items: baseline; gap: 4px; direction: ltr; }
+.ov-slot .fit-bar-box small { font-size: 11px; font-weight: 700; }
+body.overlay .ov-slot .fit-bar > u.mark { z-index: 3; width: 2px; margin-inline-start: -1px; border-radius: 0; background: #fff; }
+.ov-slot.rose .fit-bar-box small { color: var(--heal); }
+body.overlay .ov-slot.rose .fit-bar > i { background: var(--route-heal); }
+.ov-slot.fell .fit-bar-box > b { color: var(--status); }
+body.overlay .ov-slot.fell .fit-bar > i { background: var(--route-ad); }
+.ov-slot.fell .fit-bar > u.down { background: color-mix(in srgb, var(--route-ad) 35%, transparent); }
 .ov-slot.best { outline: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); }
-.ov-slot.best .ov-slot-fit { color: var(--text); }
 .ov-slot.empty { justify-content: center; color: var(--muted); font-size: 12px; background: transparent; border-style: dashed; cursor: default; opacity: .55; }
 .ov-slot:not(.empty):hover { border-color: var(--accent); }
 .ov-slot-name.en { direction: ltr; }
-.ov-card-info { margin-top: 8px; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line, #333); border-radius: 6px; }
-.ov-card-info.best { border-color: var(--accent); }
-.ov-card-top { display: flex; align-items: center; gap: 8px; }
-.ov-card-top .ic { width: 26px; height: 26px; flex: none; }
-.ov-card-top b { flex: 1; font-size: 14px; text-align: start; }
-.ov-card-fit { font-weight: 700; font-size: 15px; min-width: 2ch; text-align: center; }
-.ov-card-info.best .ov-card-fit { color: var(--accent); }
-.ov-card-desc { margin: 6px 0 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
-.ov-points { display: flex; flex-wrap: wrap; gap: 4px; }
-.ov-points .pt { padding: 1px 7px; font-size: 11px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 12%, transparent); }
-.ov-points .pt.plus { color: #7bd88f; background: color-mix(in srgb, #7bd88f 14%, transparent); }
-.ov-points .pt.minus { color: #ff7b7b; background: color-mix(in srgb, #ff7b7b 14%, transparent); }
-.ov-points .pt.total { font-weight: 700; }
 #ov-expand:hover { border-color: var(--accent); }
 /* T404 mini read: «اقرأ» on the small button, gold like the approved preview; it shows the count read, then turns back. */
 #ov-mini-read { flex: 1.2; -webkit-app-region: no-drag; font: inherit; font-size: 13px; font-weight: 700; color: #14110a; background: #c8a24a; border: 1px solid #c8a24a; border-radius: 7px; padding: 6px 0; cursor: pointer; }
@@ -486,6 +482,7 @@ body.overlay.mini .ov-mini { display: flex; align-items: center; gap: 4px; heigh
 .cr-chip.plus { color: #7bd88f; background: color-mix(in srgb, #7bd88f 14%, transparent); }
 .cr-chip.minus { color: #ff8a8a; background: color-mix(in srgb, #ff7b7b 14%, transparent); }
 .cr-chip.eq { color: #e9c46a; background: color-mix(in srgb, #c8a24a 14%, transparent); }
+.cr-desc { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .cr-line { font-size: 12px; color: var(--muted); }
 .cr-line b { color: var(--text); font-weight: 600; }
 .cr-items { display: flex; gap: 4px; }

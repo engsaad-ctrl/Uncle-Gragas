@@ -21,6 +21,31 @@ export interface CardRound {
   manual?: number[];
 }
 
+/** Main's words when it knows no running match to keep a round for: F7 then reads by itself. */
+export const NO_MATCH_READ = 'القراءة أثناء مباراة Mayhem فقط';
+
+/** What F7 shows for main's round: the cards only the window holds (`early`: read before main knew the match, or added by hand) stay in front of it,
+ *  and the cards he removed from this offer (`dropped`) stay out. */
+export const withEarly = (early: readonly number[], ids: readonly number[], held: readonly number[], dropped: readonly number[] = [], max = MAX_READ): number[] =>
+  [...new Set([...early, ...ids])].filter((id) => !held.includes(id) && !dropped.includes(id)).slice(0, max);
+
+interface OfferOf { game: number | undefined; championId: number | undefined }
+const differs = (a: number | undefined, b: number | undefined) => a !== undefined && b !== undefined && a !== b;
+/** The same match and champion, as far as both are known. */
+export const sameOffer = (a: OfferOf, b: OfferOf): boolean => !differs(a.game, b.game) && !differs(a.championId, b.championId);
+/** What became of a mark: kept (in main's log, or on the page when there is no log), refused, or lost (the page was redrawn or the match changed first). */
+export type MarkEnd = 'kept' | 'refused' | 'lost';
+/** F7 clears the offer on the press, before main answers. When the mark was not kept the cards come back, unless something newer (`gen`) or another match took their place. */
+export const offerReturns = (end: MarkEnd, at: OfferOf & { gen: number }, now: OfferOf & { gen: number }): boolean => end !== 'kept' && at.gen === now.gen && sameOffer(at, now);
+/** F7 took a card from the offer of `offer`; main is at `now` (unknown while the client connection is lost). `ends`: a read still running belongs to that
+ *  offer and is dropped. `clear`: the round main keeps is that offer, shown or hidden. An older match's window touches neither. */
+export const offerEnded = (round: CardRound | undefined, offer: OfferOf, now: OfferOf): { ends: boolean; clear: boolean } => {
+  return {
+    ends: sameOffer(offer, now),
+    clear: !!round && round.championId === offer.championId && !differs(offer.game, round.game),
+  };
+};
+
 /** The most reads one round keeps; the offer log accepts the same (one limit in both places, Codex review). */
 export const MAX_READS = 12;
 

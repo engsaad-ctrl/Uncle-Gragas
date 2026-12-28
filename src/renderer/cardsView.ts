@@ -149,7 +149,10 @@ export async function cardsView(root: HTMLElement, alive: () => boolean) {
       chips.append(chip);
     }
     const eq = el('span', 'cr-chip eq', '= '); eq.append(ltr(String(r.total))); chips.append(eq);
-    mid.append(name, chips);
+    // owner 12-28: the card's text moved here from F7
+    const text = aug.get(r.id)?.html, desc = el('p', 'cr-desc');
+    if (text) desc.innerHTML = text; // safe: produced by cleanText (escaped text, whitelisted tags only)
+    mid.append(name, ...(text ? [desc] : []), chips);
     if (r.line) { const line = el('div', 'cr-line', 'إذا أخذتها ← '); line.append(el('b', '', r.line)); mid.append(line); }
     const items = el('div', 'cr-items');
     for (const n of r.items) { const src = itemIcon.get(n); if (src) { const i = icon(src); i.title = n; items.append(i); } }

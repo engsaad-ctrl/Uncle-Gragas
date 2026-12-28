@@ -38,7 +38,9 @@ import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
-import { cardReadAction, orFallback, readCardsReply } from './cardReaderView.js';
+import { addRead, offerReturns, sameOffer, withEarly, type CardRound, type MarkEnd } from '../app/cardRound.js';
+import { cardReadAction, orFallback, readCardsReply, readForWindow } from './cardReaderView.js';
+import { fitShade } from './format.js';
 // Owner 2026-11-27 «نسبة الفوز للتعزيز بشكل عام»: the augment's win rate over every champion in our games, beside the fit bar.
 const winAll = (a: { id: number; ids?: number[] }) => [a.id, ...(a.ids ?? [])].map((i) => AUGMENT_WINS[i]).find(Boolean);
 const winTag = (a: { id: number; ids?: number[] }) => { const w = winAll(a); return w ? [el('small', 'fit-win', `${w[0]}% فوز`)] : []; };
@@ -227,7 +229,7 @@ async function refreshFit() {
 }
 
 function resetRun() {
-  picked.clear(); offer.clear(); owned.length = 0; path = undefined; buildStyle = undefined; stacks = undefined; manualLevel = undefined; tearCharged = false;
+  picked.clear(); offer.clear(); early = []; dropped.clear(); owned.length = 0; path = undefined; buildStyle = undefined; stacks = undefined; manualLevel = undefined; tearCharged = false;
   comparePartialOffer = false; readerHidden = false;
   for (const id of Object.keys(acquiredLevels)) delete acquiredLevels[Number(id)];
   for (const id of Object.keys(abilityTargets)) delete abilityTargets[Number(id)];
@@ -303,36 +305,41 @@ function markLocally(id: number, fresh: boolean) {
 // «خذ» lost the pick with the offer already cleared. A second press on a card still waiting is ignored (no on-then-off).
 let markChain: Promise<void> = Promise.resolve();
 const markWaiting = new Set<number>();
-function toggleMark(id: number): Promise<void> {
-  if (markWaiting.has(id)) return markChain;
+function toggleMark(id: number): Promise<MarkEnd> {
+  if (markWaiting.has(id)) return markChain.then(() => 'kept');
   markWaiting.add(id);
+  const at = { game: data?.game, championId: data?.champion?.id }; // as pressed: a press that waited is not for a newer match (Codex T784)
+  let end: MarkEnd = 'lost';
   markChain = markChain.then(async () => {
-    try { if (await markNow(id)) afterMarks(); }
-    finally { markWaiting.delete(id); }
+    try {
+      if (!sameOffer(at, { game: data?.game, championId: data?.champion?.id })) return;
+      end = await markNow(id);
+      if (end !== 'lost') afterMarks();
+    } finally { markWaiting.delete(id); }
   }).catch(() => undefined);
-  return markChain;
+  return markChain.then(() => end);
 }
-/** One mark, through main's log when there is one. False when the answer belongs to an earlier match or champion and nothing changed. */
-async function markNow(id: number): Promise<boolean> {
+/** One mark, through main's log when there is one. Lost when the answer belongs to an earlier match, champion or page and nothing changed. */
+async function markNow(id: number): Promise<MarkEnd> {
   const champion = data?.champion?.id;
   const generation = loadId, game = data?.game;
   const fresh = await refreshProgress(false, true);
   const same = () => data?.champion?.id === champion && generation === loadId && (game === undefined || game === data?.game);
-  if (!same()) return false;
+  if (!same()) return 'lost';
   const on = !picked.has(id);
-  if (on && picked.size >= MAX_PICKS) return false;
+  if (on && picked.size >= MAX_PICKS) { pickRefused = REFUSED[0]![1]; return 'refused'; }
   if (champion !== undefined && game !== undefined) {
     const r = await window.lolh.pickMark(game, champion, id, on);
-    if (!same()) return false;
-    if (!isError(r)) { applyPicks(r); return true; }
-    if (/^pick-stale/.test(r.error)) return false; // the match changed meanwhile: main refused it, and so does the page
+    if (!same()) return 'lost';
+    if (!isError(r)) { applyPicks(r); return 'kept'; }
+    if (/^pick-stale/.test(r.error)) return 'lost'; // the match changed meanwhile: main refused it, and so does the page
     // A refused mark in a running log: the log stays as main holds it, the mark isn't kept anywhere, and the page says why.
-    if (/^pick-rejected/.test(r.error)) { pickRefused = REFUSED.find(([re]) => re.test(r.error))?.[1] ?? 'رُفض الطلب'; return true; }
+    if (/^pick-rejected/.test(r.error)) { pickRefused = REFUSED.find(([re]) => re.test(r.error))?.[1] ?? 'رُفض الطلب'; return 'refused'; }
   }
   // No log here (no active match, the phone page, main unreachable): the marks stay on this page as before, said so.
   pickSnap = undefined; pickNote = PICK_LOG_OFF;
   markLocally(id, fresh);
-  return true;
+  return 'kept';
 }
 /** One bounded wait for marks main was still recording when this page loaded. */
 async function followPending(game: number, champion: number, generation: number) {
@@ -644,12 +651,24 @@ function saveOffer(round: OfferRound | undefined) {
  *  ويبقى البلد بس الين اصغرها»: the cards list leaves the page too, and only the build stays, until he shrinks F7 or a new round is read. */
 function chooseOffered(pickedId: number) {
   const round = offerRound(pickedId);
+  const was = { game: data?.game, championId: data?.champion?.id, cards: [...offer], dropped: [...dropped], keys: { ...abilityTargets } };
   for (const id of offer) if (id !== pickedId && !picked.has(id)) delete abilityTargets[id];
-  offerGen++; // a read still running belongs to the offer just ended (Codex review 11)
-  offer.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; void toggleMark(pickedId).then(() => saveOffer(round)); redrawBuild();
+  const gen = ++offerGen; // a read still running belongs to the offer just ended (Codex review 11)
+  offer.clear(); early = []; dropped.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; redrawBuild();
+  void toggleMark(pickedId).then((end) => {
+    saveOffer(round);
+    if (!offerReturns(end, { ...was, gen }, { game: data?.game, championId: data?.champion?.id, gen: offerGen }) || was.cards.some((id) => picked.has(id))) return;
+    // The mark was not kept: the cards come back to be pressed again. Main's round is over, so they are this page's own now and the next read joins them.
+    early = was.cards;
+    for (const id of was.cards) { offer.add(id); if (was.keys[id]) abilityTargets[id] = was.keys[id]; }
+    for (const id of was.dropped) dropped.add(id);
+    readNote = end === 'refused' && pickRefused ? `لم يُسجَّل الاختيار: ${pickRefused}.` : 'لم يُسجَّل الاختيار: اضغط البطاقة مرة ثانية.'; readerHidden = false;
+    void refreshCardMath().catch(() => undefined);
+    redrawBuild();
+  });
   // Owner 2026-12-26 («تتراكم البطايق جميع الجولات»): main's read round ends on this pick even when the pick log refused the mark (no active
   // match seen yet) and the mark stayed local; otherwise the next read would add its cards to this offer.
-  try { void window.lolh.endCardRound?.().catch(() => undefined); } catch { /* the phone page has no round */ }
+  try { void window.lolh.endCardRound?.(data?.game, data?.champion?.id).catch(() => undefined); } catch { /* the phone page has no round */ }
 }
 
 /** T404 (owner 2026-12-04 «ابني قارئ البطايق بتصوير الشاشة … سريع ويحتوي على 8 خانات … ويكون زر قراءة»):
@@ -661,24 +680,36 @@ let readNote = '';
 let readerHidden = false;
 /** Bumped when a card taken on the app's cards page ends the offer: a read started before it is dropped (Codex review 10). */
 let offerGen = 0;
+/** The cards of this offer only the window holds: read by itself before main knew the match, or added by hand here. */
+let early: number[] = [];
+/** The cards he removed from this offer (a wrong read): a roll does not bring them back. */
+const dropped = new Set<number>();
 function readCardsNow() {
   if (cardRead.busy || !data) return;
   const generation = loadId, gen = offerGen;
   readNote = '';
   return cardRead.run(async () => {
-    const r = await readCardsReply(window.lolh.readCards()).catch(() => ({
-      error: 'تعذّر إكمال قراءة البطاقات. أعد المحاولة.',
-    }));
+    const got = await readForWindow(() => readCardsReply(window.lolh.readCardsMini()), () => readCardsReply(window.lolh.readCards()))
+      .catch(() => ({ from: 'round' as const, reply: { error: 'تعذّر إكمال قراءة البطاقات. أعد المحاولة.' } }));
     if (generation !== loadId || !data) return;
+    if (got.from === 'round') { // main read into its round and sent it (onCardRound drew the offer): a roll's cards joined the ones before
+      const m = got.reply;
+      if ('error' in m) readNote = `تعذّرت القراءة: ${m.error}`;
+      else if (!m.read) readNote = `لم أجد بطاقات على الشاشة (${(m.ms / 1000).toFixed(2)}ث). اضغط وهي ظاهرة في اللعبة.`;
+      else if (gen === offerGen) { await load(); const round = await window.lolh.cardRound(); if (round && gen === offerGen) showRound(round); } // this page was drawn before the match was known
+      return;
+    }
+    const r = got.reply;
     if (gen !== offerGen) { readNote = 'أخذت بطاقة أثناء القراءة: اقرأ العرض التالي.'; return; }
     if (isError(r)) { readNote = `تعذّرت القراءة: ${r.error}`; return; }
     const secs = (r.ms.total / 1000).toFixed(2);
     const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).filter((h) => !picked.has(h.id));
     if (!hits.length) { readNote = `لم أجد بطاقات على الشاشة (${secs}ث). اضغط وهي ظاهرة في اللعبة.`; return; }
-    for (const id of offer) if (!picked.has(id)) delete abilityTargets[id];
+    const next = addRead({ game: 0, championId: 0, ids: [...offer], reads: [], fresh: [] }, 0, 0, hits.map((h) => h.id), [...picked, ...dropped]);
     offer.clear(); comparePartialOffer = false;
-    for (const h of hits) offer.add(h.id);
-    readNote = `قرأت ${hits.length} في ${secs}ث`; readerHidden = false;
+    early = next.ids;
+    for (const id of early) offer.add(id);
+    readNote = next.fresh.length < next.ids.length ? `أضاف الرول ${next.fresh.length} بطاقات` : `قرأت ${hits.length} في ${secs}ث`; readerHidden = false;
     openFolds.add('offer');
     void refreshCardMath().catch(() => undefined);
   }, redrawBuild, () => { readNote = 'تعذّرت قراءة البطاقات. أعد المحاولة.'; });
@@ -707,6 +738,8 @@ function renderReaderSection(): HTMLElement {
     () => null,
   );
   const fits = new Map(scores ?? []);
+  // T576 here too: where each scanned card stood before his cards, by the same count as the number shown
+  const before = orFallback(() => new Map(tree && ids.length && held.length ? hybridOffer(d.champion?.id, fitOffer(tree, ids, [], foes, { champion: d.champion?.id, keys }), []).map((f) => [f.id, shownParts(f.parts).total] as const) : []), () => new Map<number, number>());
   // T463: the estimated win chance against the other offered cards (owner «اعتمد»); the points below explain the order
   // owner 12-21: the fit out of 100 again (the win chance stayed near 50); the card that leads the order is lit, no extra word
   const bestId = ids.length > 1 && scores?.length ? scores[0][0] : undefined;
@@ -722,32 +755,25 @@ function renderReaderSection(): HTMLElement {
     s.title = `اخترت ${a.enName || a.name}`;
     const name = el('span', 'ov-slot-name en', a.enName || a.name);
     name.dir = 'ltr';
-    s.append(icon(a.iconUrl, 'ic'), name, ...(f ? [el('b', 'ov-slot-fit', String(f.total))] : []));
+    s.append(icon(a.iconUrl, 'ic'), name);
+    if (f) { // owner 12-28: the number and its bar sit in the scanned card itself. One solid bar up to the number, a mark where it stood before his cards, an arrow with the difference
+      const was = before.get(a.id), moved = fitShade(f.total, was), bar = fitBar(f.total), num = bar.lastElementChild!;
+      num.textContent = `${f.total}%`;
+      if (moved) {
+        s.classList.add(moved.rose ? 'rose' : 'fell');
+        num.append(el('small', '', `${moved.rose ? '▲' : '▼'}${moved.width}`));
+        const track = bar.querySelector('.fit-bar')!;
+        if (!moved.rose) { const lost = el('u', 'down'); lost.style.width = `${was}%`; track.append(lost); }
+        const mark = el('u', 'mark'); mark.style.insetInlineStart = `${was}%`; track.append(mark);
+      }
+      s.title += ` · ملاءمة ${f.total}/100${was !== undefined && was !== f.total ? `، وكانت ${was} قبل بطاقاتك` : ''}`;
+      s.append(bar);
+    }
     s.addEventListener('click', () => chooseOffered(a.id));
     slots.append(s);
   }
   box.append(head, slots);
-  for (const a of cards) {
-    const f = fits.get(a.id);
-    const card = el('div', `ov-card-info r-${a.rarity}${isBest(a.id) ? ' best' : ''}`);
-    const row = el('div', 'ov-card-top');
-    const name = el('b', 'en', a.enName || a.name);
-    name.dir = 'ltr';
-    row.append(icon(a.iconUrl, 'ic'), name, ...(f ? [fitBar(f.total)] : []), pill('اخترتها', () => chooseOffered(a.id)));
-    const desc = el('p', 'ov-card-desc');
-    if (a.html) desc.innerHTML = a.html; // safe: produced by cleanText (escaped text, whitelisted tags only)
-    else { desc.className = 'ov-card-desc missing'; desc.textContent = 'لا يوجد وصف.'; }
-    card.append(row, desc);
-    if (f) {
-      const pts = el('div', 'ov-points');
-      f.parts.forEach((p, i) => pts.append(el('span', i === 0 ? 'pt base' : p.n > 0 ? 'pt plus' : 'pt minus', `\u2066${i === 0 ? p.n : p.n > 0 ? `+${p.n}` : `−${-p.n}`}\u2069 ${p.t}`)));
-      pts.append(el('span', 'pt total', `= ${f.total} نقطة`));
-      card.append(pts);
-    }
-    box.append(card);
-  }
   if (!scores) box.append(cardFitUnavailable());
-  if (scores?.length) box.append(el('p', 'hint', 'النسبة: فرصة فوز تقديرية مقارنة بالبطاقات المعروضة معها (50% = متوسطها). النقاط تحتها تشرح الترتيب: أساس البطاقة لبطلك، ثم نقاط تزيده وعقوبات تنقصه.'));
   return box;
 }
 /** The cards on offer this round, typed in only when he wants them compared; nothing else on the page waits for it (T036). */
@@ -768,7 +794,7 @@ function renderOfferSection(): HTMLElement {
   const groups = new Set(cards.map(groupOf));
   let lastGroup: OfferGroup | undefined;
   const choose = (a: OverlayData['augments'][number]) => chooseOffered(a.id);
-  const drop = (a: OverlayData['augments'][number]) => { offer.delete(a.id); comparePartialOffer = false; delete abilityTargets[a.id]; void refreshCardMath(); redrawBuild(); };
+  const drop = (a: OverlayData['augments'][number]) => { offer.delete(a.id); early = early.filter((id) => id !== a.id); dropped.add(a.id); comparePartialOffer = false; delete abilityTargets[a.id]; void refreshCardMath(); redrawBuild(); };
   for (const a of cards) {
     const g = groupOf(a);
     if (g !== lastGroup && (groups.size > 1 || g !== 'settled')) rows.append(el('p', 'hint ov-offer-group', OFFER_GROUP_TITLE[g]));
@@ -828,7 +854,7 @@ function renderOfferSection(): HTMLElement {
   const findCard = finder('ov-offer-card', 'اكتب اسم بطاقة معروضة واضغط Enter عند ظهور نتيجة واحدة', (q) =>
     findOfferMatches(availableOffers, q).slice(0, 6).map((a) => pill(shownName(a), () => {
       if (offer.size >= MAX_OFFER) return;
-      offer.add(a.id); comparePartialOffer = false;
+      offer.add(a.id); early = [...early, a.id]; dropped.delete(a.id); comparePartialOffer = false;
       byId<HTMLInputElement>('ov-offer-card').value = '';
       void refreshCardMath(); redrawBuild();
       document.getElementById('ov-offer-card')?.focus();
@@ -1647,24 +1673,26 @@ window.lolh.onOverlayPicks((snap) => {
   if (!data || data.champion?.id !== snap.championId || data.game !== snap.game) return;
   offerGen++;
   applyPicks(snap);
-  if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; }
+  if ([...offer].some((id) => picked.has(id))) { for (const id of offer) if (!picked.has(id)) delete abilityTargets[id]; offer.clear(); early = []; dropped.clear(); comparePartialOffer = false; readNote = ''; readerHidden = true; }
   afterMarks();
 });
 // T404 mini read (owner 2026-12-04 «اذا قريت البطاقات الشاشة f7 ماتتحدث عشان اختار منها»): the cards read on the small button fill
 // this offer (a reroll's new cards added), for this match and champion only, so he can pick here as well as on the app's cards page.
-window.lolh.onCardRound((round) => {
+function showRound(round: CardRound | null) {
   if (!round || !data || data.champion?.id !== round.championId || data.game !== round.game) return;
   if (round.ids.some((id) => picked.has(id))) return; // a card of it is already taken: that offer is over
   offerGen++; // a read started here belongs to the offer this round replaces
-  for (const id of offer) if (!round.ids.includes(id)) delete abilityTargets[id];
+  const ids = withEarly(early, round.ids, [...picked], [...dropped].filter((id) => !round.manual?.includes(id)));
+  for (const id of offer) if (!ids.includes(id)) delete abilityTargets[id];
   offer.clear(); comparePartialOffer = false;
-  for (const id of round.ids.slice(0, MAX_OFFER)) offer.add(id);
-  const added = round.fresh.length < round.ids.length ? round.fresh.length : 0;
-  readNote = added ? `أضاف الرول ${added} بطاقات` : `قرأت ${round.ids.length}`; readerHidden = false;
+  for (const id of ids) offer.add(id);
+  const added = round.fresh.length < ids.length ? round.fresh.length : 0;
+  readNote = added ? `أضاف الرول ${added} بطاقات` : `قرأت ${ids.length}`; readerHidden = false;
   openFolds.add('offer');
   void refreshCardMath().catch(() => undefined);
   redrawBuild();
-});
+}
+window.lolh.onCardRound(showRound);
 window.lolh.onOverlayState((s) => {
   const same = (s.championId ?? undefined) === data?.champion?.id && (s.mode ?? undefined) === data?.mode && (s.game ?? undefined) === data?.game;
   if (same) return;

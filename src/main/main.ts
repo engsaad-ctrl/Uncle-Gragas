@@ -31,7 +31,7 @@ import { withTimeout } from './fetchTimeout.js';
 import { overlayWindow } from './overlay.js';
 import { cardReader } from './cardReader.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
-import { addManual, addRead, type CardRound } from '../app/cardRound.js';
+import { addManual, addRead, NO_MATCH_READ, offerEnded, type CardRound } from '../app/cardRound.js';
 import { isMayhemMatch, type LastPerformance } from '../app/performance.js';
 import { matchPerformance } from '../app/profilePage.js';
 import { appUpdater } from './updater.js';
@@ -343,6 +343,8 @@ app.on('will-quit', () => cards.close());
 let cardRound: CardRound | undefined;
 let roundStamp = 0;
 let roundBusy: 'read' | 'pick' | undefined;
+/** How many offers F7 ended: a read that started before the last one belongs to the offer that is over. */
+let roundEnds = 0;
 const liveRound = () => {
   const champion = lastPick?.championId, game = matchEpoch.value;
   return cardRound && activeMayhem() && cardRound.game === game && cardRound.championId === champion ? cardRound : null;
@@ -375,14 +377,16 @@ handle('cards:mini', () => reply(async () => {
   if (!activeMayhem() || champion === undefined || game === undefined) {
     // Error reports: why a read was refused (owner 12-05: his brother's reads said no cards).
     logError('cards', `read refused: phase ${watcher.state.phase}, mode ${watcher.state.mode ?? lastPick?.mode ?? 'unknown'}, champion ${champion === undefined ? 'unknown' : 'known'}, match ${game === undefined ? 'none' : 'yes'}`);
-    throw new Error('القراءة أثناء مباراة Mayhem فقط');
+    throw new Error(NO_MATCH_READ);
   }
   roundBusy = 'read';
+  const ends = roundEnds;
   retryUnsaved();
   try {
     const r = await cards.read(overlay.gameRect(), (on) => overlay.veil(on));
     const data = await services.overlayData({ ...lastPick!, mode: watcher.state.mode ?? lastPick!.mode });
     if (!sameMatch(game, champion) || data.champion?.id !== champion) throw new Error('تغيّرت المباراة أثناء القراءة');
+    if (ends !== roundEnds) throw new Error('أخذت بطاقة أثناء القراءة: اقرأ العرض التالي');
     const hits = matchCards(r.lines, data.augments, MAX_READ, r.layout).map((h) => h.id);
     if (!hits.length) logError('cards', `read found no cards: ${r.lines.length} lines, ${r.lines.reduce((n, l) => n + l.words.length, 0)} words, ${r.ms.total} ms, ${r.attempts > 1 ? 'screen copy tried' : 'one picture'}${r.kept ? ', first picture kept' : ''}, game ${r.game ? `${r.game.width}x${r.game.height} (${r.game.from})` : 'not found'}`);
     else if (r.attempts > 1) logError('cards', `screen copy read ${hits.length} cards after the first picture read none (${r.ms.total} ms${r.kept ? ', first one kept' : ''})`);
@@ -396,7 +400,14 @@ handle('cards:round', () => liveRound());
 // Owner 2026-12-26 «لما امسح البطايق واختار، يبقى المسح للجولة الثانية … تتراكم البطايق»: a pick in F7 that the pick log could not take
 // (no active match seen yet at the first offer, so the mark stayed local) left the round in main, and the next read added to it. F7 now
 // says it took a card from the offer; the round ends here on that word alone, and the next read starts a new one.
-handle('cards:end', () => reply(async () => { if (liveRound()) publishRound(undefined); return null; }));
+// It names the offer (match and champion) it was drawn from, so a round hidden by a lost connection ends too, and an older window ends nothing else (Codex T784).
+handle('cards:end', (_e, game: unknown, championId: unknown) => reply(async () => {
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  const { ends, clear } = offerEnded(cardRound, { game: num(game), championId: num(championId) }, { game: matchEpoch.value, championId: lastPick?.championId });
+  if (ends) roundEnds++;
+  if (clear) publishRound(undefined);
+  return null;
+}));
 // Owner 2026-12-05 «اذا جاني اختيار بطاقة عشوائية، التصوير مايظهر البطاقة، هل يمكنني اضافتها يدويا؟», preview «اعتمد»: a card the read missed,
 // added by hand on the cards page; it joins the round (and F7) like a read card, marked as hand-added in the offer log.
 handle('cards:add', (_e, rev: unknown, id: unknown) => reply(async () => {
@@ -612,7 +623,7 @@ const picks = createPickDesk({
 // any mark tells the page, which then asks for a Transmute's result.
 handle('picks:mark', (_e, game: unknown, championId: unknown, id: unknown, on: unknown) => reply(async () => {
   const marked = await picks.mark(game, championId, id, on);
-  if (on === true && typeof id === 'number' && liveRound()?.ids.includes(id)) publishRound(undefined);
+  if (on === true && typeof id === 'number' && liveRound()?.ids.includes(id)) { roundEnds++; publishRound(undefined); } // a read still running is of this offer
   mainWindow?.webContents.send('cards:held');
   return marked;
 }));
