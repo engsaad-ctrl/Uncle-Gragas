@@ -1,6 +1,7 @@
 // The over-the-game window: the picked champion's build (spells, runes, skills, items) and augments, with a quick search.
 
 import type { Advice } from '../ai/advisor.js';
+import { BOUGHT_AS, DISTINCT_ITEM_IDS } from '../ai/itemIdentity.js';
 import { EZREAL, MANAMUNE, MURAMANA, TEAR, ezrealNextItems, ezrealTearHint, ezrealTearStage } from '../app/ezrealPurchases.js';
 import { walkedPath, type BuildPath } from '../app/buildPath.js';
 import { MAX_PLANS, offerPlanIds, pathChange, pathChangeLine, planReason, rankOffer, walkItems } from '../app/walk.js';
@@ -30,7 +31,7 @@ import { GAME_LIFT } from '../ai/gameLift.js';
 import { FIXED_ABILITY_KEY, needsAbilityTarget, type TargetAbility } from '../ai/abilityTarget.js';
 import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
-import { altTreeOn, setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
+import { altTreeOn, beforeMerge, setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
 import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
@@ -742,6 +743,17 @@ const readerSection = () => orFallback(renderReaderSection, () =>
   section('قراءة البطاقات', el('p', 'hint', 'تعذّر عرض البطاقات. أعد المحاولة.'),
     pill('اقرأ البطاقات', () => void readCardsNow())));
 
+/** T877: the cards he took and the finished items he bought, small, while no card is on offer; nothing when he has neither. */
+function soFar(): HTMLElement[] {
+  const d = data!;
+  const cards = [...picked].flatMap((id) => d.augments.find((a) => a.id === id) ?? []);
+  const bought = itemsNow().filter((i) => i.enName !== 'Boots');
+  if (!cards.length && !bought.length) return [];
+  const row = el('div', 'ov-sofar');
+  row.append(el('small', 'hint', 'معك الحين'), ...cards.map(ic), ...(cards.length && bought.length ? [el('span', 'ov-sofar-gap')] : []), ...bought.map(ic));
+  return [row];
+}
+
 function renderReaderSection(): HTMLElement {
   const d = data!;
   const box = el('section', 'ov-sec wide ov-reader');
@@ -749,12 +761,13 @@ function renderReaderSection(): HTMLElement {
   const btn = pill(cardRead.busy ? 'جاري القراءة…' : 'اقرأ البطاقات', () => void readCardsNow(), 'pill ov-read');
   btn.disabled = cardRead.busy;
   head.append(btn, el('small', 'hint', readNote || (offer.size ? 'اضغط البطاقة التي اخترتها' : readerHidden ? 'اخترت بطاقة؛ اقرأ العرض التالي عند ظهوره' : 'اضغط والبطاقات ظاهرة في اللعبة')));
-  if (readerHidden) { box.append(head); return box; } // the list left with the pick; the button alone stays
+  // T877 (owner 2026-12-29 «المربعات الفاضيه تختفي حتى اسوي مسح»): no empty squares; with no card on offer, a small list of what he has so far
+  if (readerHidden || !offer.size) { box.append(head, ...soFar()); return box; }
   const tree = d.champion ? AUGMENT_TREES[String(d.champion.id)] : undefined;
   const ids = [...offer], held = [...picked];
   const keys = Object.fromEntries(Object.entries(abilityTargets).filter(([, k]) => k !== 'R')) as Partial<Record<number, AbilityKey3>>;
   const scores = orFallback(
-    () => { if (!tree || !ids.length) return []; const sl = held.length ? buildLine(tree, held) : undefined; const fo = hybridOffer(d.champion?.id, fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }, sl && shownTreeBuild(sl).items), held); const win = offerWinChance(fo, pickCount(held), hybridBeta()); return fo.map((f) => [f.id, { ...shownParts(f.parts), win: win.get(f.id)! }] as const); },
+    () => { if (!tree || !ids.length) return []; const sl = held.length ? buildLine(tree, held) : undefined; const fo = hybridOffer(d.champion?.id, fitOffer(tree, ids, held, foes, { champion: d.champion?.id, keys }, sl && scoredItems(sl)), held); const win = offerWinChance(fo, pickCount(held), hybridBeta()); return fo.map((f) => [f.id, { ...shownParts(f.parts), win: win.get(f.id)! }] as const); },
     () => null,
   );
   const fits = new Map(scores ?? []);
@@ -768,7 +781,7 @@ function renderReaderSection(): HTMLElement {
   const cards = ids.map((id) => d.augments.find((x) => x.id === id)).filter((a): a is OverlayData['augments'][number] => !!a);
   for (let i = 0; i < MAX_OFFER; i++) {
     const a = cards[i];
-    if (!a) { slots.append(el('div', 'ov-slot empty', String(i + 1))); continue; }
+    if (!a) break; // T877: only the cards read
     const f = fits.get(a.id);
     const s = el('button', `ov-slot r-${a.rarity}${isBest(a.id) ? ' best' : ''}`) as HTMLButtonElement;
     s.type = 'button';
@@ -924,7 +937,7 @@ function renderOfferSection(): HTMLElement {
       // T435 (owner 2026-12-09 «ايوه الافضل»): the bar stops at 100, so two offered cards can show the same top number; the first one
       // (fitOffer orders by the unclamped fit) is then marked «الأفضل». Not marked when the unclamped fits tie too.
       // T488: ordered by the tree and our games together (hybridOffer); the tree still gives the reasons, lines and items
-      const offerFits = hybridOffer(d.champion?.id, fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && shownTreeBuild(line).items), held);
+      const offerFits = hybridOffer(d.champion?.id, fitOffer(tree, cards.map((a) => a.id), held, foes, ability, line && scoredItems(line)), held);
       // T463 (owner «اعتمد»): the estimated win chance against the other offered cards; «الأفضل» when the top two show the same number
       const shownPct = offerFits.map((f) => Math.max(0, Math.min(100, Math.round(f.fit))));
       const bestId = offerFits.length > 1 && shownPct[0] === shownPct[1] && offerFits[0].fit > offerFits[1].fit ? offerFits[0].id : undefined;
@@ -1247,6 +1260,8 @@ const destinyHeld = (h: number[]) => {
 /** T441 (Codex A4): the legendary already bought, kept first by buyOrder when Weapon of Destiny comes 2nd or 3rd. */
 const destinyOwned = () => destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName)[0];
 /** T455 (Codex T454 P2): the build every overlay place shows, one calculation (the offer summary used the raw line). */
+/** T880: the build the card numbers are worked out on: without what a merge makes room for later (the first item he buys is never one of those). */
+const scoredItems = (line: { items: string[] }): string[] => beforeMerge(shownTreeBuild(line));
 function shownTreeBuild(line: { items: string[] }, bought: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   const d = data!;
   const kit = CHAMPION_KITS.find((k) => k.id === d.champion?.id);
@@ -1255,19 +1270,21 @@ function shownTreeBuild(line: { items: string[] }, bought: readonly string[] = [
 }
 /** T515: the finished items he bought, by the build's English names (a mode copy of an item reads as its base item). The card numbers keep the
  *  build without them: those were measured on it. */
-const ownedNames = (): string[] => { const pool = [...(data?.items ?? []), ...(data?.boots ?? [])]; return owned.flatMap((id) => (pool.find((i) => i.id === id) ?? pool.find((i) => i.id % 10000 === id % 10000))?.enName ?? []).map(shopName); };
+/** T877: the finished items in his inventory now. The list the engine counts (owned) leaves out what a quest made of them and what an item turned into. */
+const itemsNow = (): ItemEntry[] => { const pool = [...(data?.items ?? []), ...(data?.boots ?? []), ...(data?.made ?? [])]; return [...new Set((data?.live?.items ?? owned).flatMap((id) => pool.find((i) => i.id === id) ?? pool.find((i) => !DISTINCT_ITEM_IDS.has(id) && i.id % 10000 === (BOUGHT_AS[id % 10000] ?? id % 10000)) ?? []))]; };
+const ownedNames = (): string[] => itemsNow().map((i) => shopName(i.enName));
 function treeBuildSection(): HTMLElement | null {
   const d = data!;
   const tree = treeFor(AUGMENT_TREES, d.mode, d.champion?.id);
   const cardLine = tree && buildLine(tree, [...picked]);
   if (!cardLine) return null;
   const bought = ownedNames(), line = lineForOwned(tree, cardLine, bought);
-  const pool = [...(d.items ?? []), ...(d.boots ?? [])];
+  const pool = [...(d.items ?? []), ...(d.boots ?? []), ...(d.made ?? [])];
   const built = shownTreeBuild(line, bought), { items, swaps } = built;
   const row = el('div', 'ov-tree-items');
   // T429: the owner's buy order on the shown items only (the adapt above keeps the tree order as its priority)
   const order = (xs: string[]) => boughtFirst(buyOrder(xs, d.champion?.id, destinyHeld([...picked]), destinyOwned(), bought.map(shopName)), bought);
-  const iconFor = (n: string) => { const it = pool.find((i) => i.enName === n); return it ? ic(it) : el('span', 'missing', n); };
+  const iconFor = (n: string) => { const it = pool.find((i) => i.enName === n) ?? pool.find((i) => shopName(i.enName) === n); return it ? ic(it) : el('span', 'missing', n); };
   buildRow(row, built, order, iconFor); // T481: a merging quest's items in one frame, then the slots it frees
   const notes = [...mergeNotes(built).map((t) => el('p', 'hint q-note', t)), ...swaps.map((s) => el('p', 'hint', `${s.opt ? 'اختياري: ' : ''}${s.why} ${s.in} بدل ${s.out}.`))];
   // T441 (Codex A3, owner 2026-11-09 Ezreal rule): Tear of the Goddess alone first, the next items while it stacks, then Manamune.

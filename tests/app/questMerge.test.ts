@@ -10,14 +10,15 @@ const shown = (champ: number, held: { id: number; name: string }[], me = { damag
 };
 const WOOGLET = { id: 1156, name: "Wooglet's Witchcap" }, HYDRA = { id: 2141, name: 'Ultra Hydra' }, ICATHIA = { id: 1361, name: "Icathia's Fall" };
 describe('T481 quest merge', () => {
-  it('Lux with Wooglet\'s Witchcap: Rabadon\'s and Zhonya\'s merge, one slot freed and left empty; the items do not change', () => {
+  it('Lux with Wooglet\'s Witchcap: Rabadon\'s and Zhonya\'s merge, one slot freed, and it names the next item (T877)', () => {
     const on = shown(99, [WOOGLET]);
-    expect(on.merged).toEqual([{ card: "Wooglet's Witchcap", items: ["Rabadon's Deathcap", "Zhonya's Hourglass"], into: "Wooglet's Witchcap", slots: 1, freed: [] }]);
-    T481.on = false; try { const off = shown(99, [WOOGLET]); expect(on.items).toEqual(off.items); expect(off.merged).toBeUndefined(); } finally { T481.on = true; }
-    expect(T481.fill).toBe('none');
+    expect(on.merged).toEqual([{ card: "Wooglet's Witchcap", items: ["Rabadon's Deathcap", "Zhonya's Hourglass"], into: "Wooglet's Witchcap", slots: 1, freed: [on.items.at(-1)] }]);
+    T481.on = false; try { const off = shown(99, [WOOGLET]); expect(on.items.slice(0, -1)).toEqual(off.items); expect(off.items).not.toContain(on.items.at(-1)); expect(off.merged).toBeUndefined(); } finally { T481.on = true; }
+    expect(T481.fill).toBe('win');
   });
   it('Ultra Hydra frees two slots; Icathia\'s Fall merges into Void Immolation', () => {
-    expect(shown(23, [HYDRA], { damage: 'physical', frontline: false }).merged?.[0]).toMatchObject({ into: 'Ultra Hydra', slots: 2, freed: [] });
+    const hydra = shown(23, [HYDRA], { damage: 'physical', frontline: false });
+    expect(hydra.merged?.[0]).toMatchObject({ into: 'Ultra Hydra', slots: 2 }); expect(hydra.merged![0].freed).toHaveLength(2); expect(new Set(hydra.items).size).toBe(8);
     expect(shown(54, [ICATHIA], { damage: 'magic', frontline: true }).merged?.[0]).toMatchObject({ into: 'Void Immolation', items: ['Sunfire Aegis', 'Hollow Radiance'], slots: 1 });
   });
   it('the row groups the merge where its first item stands and puts the empty freed slots last', () => {
@@ -30,7 +31,7 @@ describe('T481 quest merge', () => {
   });
   it('the note says what merges and how many slots stay free', () => {
     expect(mergeNote({ card: 'W', items: ["Rabadon's Deathcap", "Zhonya's Hourglass"], into: "Wooglet's Witchcap", slots: 1, freed: [] })).toBe("المهمة تدمج Rabadon's Deathcap وZhonya's Hourglass في قطعة واحدة (Wooglet's Witchcap)، فتبقى لك خانة إضافية.");
-    expect(mergeNotes(shown(23, [HYDRA], { damage: 'physical', frontline: false }))[0]).toContain('خانتان إضافيتان');
+    expect(mergeNotes(shown(23, [HYDRA], { damage: 'physical', frontline: false }))[0]).toContain('Ultra Hydra');
     expect(mergeNotes({ items: [] })).toEqual([]);
   });
 });

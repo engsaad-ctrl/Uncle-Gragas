@@ -68,6 +68,9 @@ const NO_ARAM_BUILD: ChampionBuild = {
 };
 const POSITIONS: Position[] = ['top', 'jungle', 'mid', 'adc', 'support'];
 
+/** The finished items only a card gives: Wooglet's Witchcap and the ones counted when held (Void Immolation, Ultra Hydra, the Golden Spatula). */
+const MADE: ReadonlySet<number> = new Set([228002, ...OWNED_FINAL_ONLY]);
+
 export interface OverlayData {
   game?: number;
   /** Only level and inventory, read from the live client. No player identity is exposed. */
@@ -78,6 +81,8 @@ export interface OverlayData {
   rated: boolean;
   /** The picked champion's build page (runes, spells, skills, items) for the game's mode; null in Arena or with no pick. */
   build: ChampionPage | null;
+  /** T877: what a quest makes of his items (Ultra Hydra…): never bought, so not among `items`; for its name and picture. */
+  made?: ItemEntry[];
   /** Finished items on the map, for re-ranking the build after the player's chosen Mayhem augments. */
   items: ItemEntry[];
   /** Boots on the map: the AI build can pick other boots than the usual ones. */
@@ -463,7 +468,7 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
         const card = cardsOf(all, [a.id])[0];
         return card?.ops.length ? a : { ...a, unmeasuredReason: card?.not_modelled ?? 'لا توجد معادلات لهذا التعزيز' };
       });
-      return { champion, mode: 'mayhem', rated: rated.length > 0, build, items: pool, boots, augments: augmentsWithNotes };
+      return { champion, mode: 'mayhem', rated: rated.length > 0, build, items: pool, boots, made: list.filter((i) => MADE.has(i.id)), augments: augmentsWithNotes };
     }
     if (pick?.mode === 'arena') return { champion, mode: 'arena', rated: false, build: null, items: [], boots: [], augments: all.filter((a) => a.modes.includes('arena')) };
     return { champion, mode: pick?.mode ?? null, rated: false, build, items: [], boots: [], augments: all };

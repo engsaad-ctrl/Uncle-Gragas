@@ -249,8 +249,9 @@ const ALT_ANSWERS = new WeakMap<readonly string[], { counters: AltCounter[]; pla
 const FOE_WORD: Record<FoeNeed, string> = { tanks: 'للتانكات', heal: 'للهيل', shield: 'للشيلدات', dive: 'للي يدخلون عليك', magic: 'للضرر السحري' };
 const answersLine = (c: AltCounter[] | undefined): string | undefined => { const L = (c ?? []).filter((x) => !x.had); return L.length ? `ضد فريقهم: ${L.map((x) => `${x.item} ${FOE_WORD[x.need]}`).join('، ')}.` : undefined; };
 /** The alternate tree's items as a line. */
-function altLineView(tree: CompactTree, held: number[]): LineView | undefined {
-  const b = altBuild(championOf(tree), held, altFoes);
+const altLineView = (tree: CompactTree, held: number[]): LineView | undefined => altLineFor(championOf(tree), held);
+function altLineFor(champion: number | undefined, held: number[]): LineView | undefined {
+  const b = altBuild(champion, held, altFoes);
   if (!b) return undefined;
   ALT_BUILT.add(b.items);
   const plain = b.noDefence ? 'ضرر كامل بلا دفاع.' : 'كل غرض له بطاقة أو مهارة تستفيد منه.';
@@ -804,7 +805,8 @@ export const T480 = { alias: true, sheen: true, needRank: true, fillRank: false,
  *  shown items' +1.63; the best ITEM_WIN item with the cards +0.89 [-0.24, 2.02] (fill 'win', off until new games confirm it).
  *  Keyed by the quest tag's item list (src/ai/augmentTags.ts). */
 export const QUEST_MERGE: Record<string, string> = { "Rabadon's Deathcap|Zhonya's Hourglass": "Wooglet's Witchcap", 'Sunfire Aegis|Hollow Radiance': 'Void Immolation', 'Profane Hydra|Ravenous Hydra|Titanic Hydra': 'Ultra Hydra' };
-export const T481: { on: boolean; fill: 'none' | 'win' } = { on: true, fill: 'none' };
+/** T877 (owner 2026-12-29 «اذا توفرت مساحه بالانفنتوري مايعرضها»): the freed slots show the next items (fill 'win'). */
+export const T481: { on: boolean; fill: 'none' | 'win' } = { on: true, fill: 'win' };
 /** A quest's merge in the shown build: its items (all in the build), the item they become, how many slots it frees, and the items shown
  *  in them (none while fill is 'none'). */
 export interface QuestMerge { card: string; items: string[]; into: string; slots: number; freed: string[] }
@@ -1122,7 +1124,47 @@ export function winBoots(items: string[], champion: number | undefined, enemy: E
  *  10.6%), and following it goes with winning as much (r 0.0156 vs 0.0159). The screens pass ADAPT_FLEX.slots; the default keeps the old
  *  behavior for direct callers. */
 export const ADAPT_FLEX = { slots: 0 };
+type Need = { card: string; items: string[]; all?: boolean; soft?: boolean };
+/** T877: the merged items he holds (Wooglet's Witchcap, Void Immolation, Ultra Hydra), each with the items it was made of. */
+const mergedOwned = (owned: readonly string[]): { into: string; parts: string[] }[] => Object.entries(QUEST_MERGE).filter(([, into]) => owned.includes(into)).map(([k, into]) => ({ into, parts: k.split('|') }));
+const isQuest = (n: Need, m: { parts: string[] }): boolean => !!n.all && n.items.join('|') === m.parts.join('|');
+/** T880: the card each merged item comes from: holding the item says he has the card, added on the page or not. */
+const QUEST_CARD: Record<string, number> = { "Wooglet's Witchcap": 1156, 'Void Immolation': 1361, 'Ultra Hydra': 2141 };
+/** One item by two names: as the shop sells it or as the tables name it (Whispering Circlet, Diadem of Songs). */
+const sameItem = (a: string, b: string): boolean => canonItem(shopName(a)) === canonItem(shopName(b));
+/** T880: an optional swap still means something: its item is not in the build, the one it replaces is, and it can stand beside the rest. */
+const openSwap = (items: readonly string[], s: { in: string; out: string }, quest: ReadonlySet<string> = new Set()): boolean => !items.some((x) => sameItem(x, s.in)) && items.some((x) => sameItem(x, s.out)) && !items.some((x) => !sameItem(x, s.out) && clashes(tableName(x), tableName(s.in), quest));
+/** What he bought that is a finished item of the lists. T877: the basic pair is a part, not the boots of a build. */
+const knownItem = (n: string): boolean => n !== 'Boots' && (BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
+/** T880: the build without what a merge makes room for later: none of those can be the first item he buys. */
+export const beforeMerge = (b: { items: string[]; merged?: { freed: string[] }[] }): string[] => { const later = new Set((b.merged ?? []).flatMap((m) => m.freed)); return b.items.filter((x) => !later.has(x)); };
+/** T877: a merge already made: the build is worked out as if he held the parts, then they are one item again, his, and the places they left show what comes next. */
+function afterMerge(made: { into: string; parts: string[] }[], needAll: Need[], owned: readonly string[], spare: readonly string[], run: (need: Need[], own: string[]) => { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] }): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+  const need = [...needAll, ...made.filter((m) => !needAll.some((n) => isQuest(n, m))).map((m) => ({ card: m.into, items: m.parts, all: true }))];
+  const b = run(need, [...owned.filter((o) => !made.some((m) => m.into === o)), ...made.flatMap((m) => m.parts)]);
+  let items = b.items;
+  for (const m of made) { const at = items.findIndex((x) => m.parts.includes(x)); items = items.flatMap((x, i) => (i === at ? [m.into] : m.parts.includes(x) ? [] : [x])); if (at < 0) items = [m.into, ...items]; }
+  // T880: a full bag with the parts counted again is more than six, so a bought item may have lost its place: it takes one the merge freed
+  const his = (x: string) => made.some((m) => m.into === x) || owned.some((o) => sameItem(o, x));
+  const wanted = (x: string) => needAll.some((n) => !n.soft && n.items.some((i) => sameItem(i, x))), gone = new Map<string, string>();
+  const full = made.length + owned.map(tableName).filter((n) => knownItem(n) && !made.some((m) => m.into === n)).length >= 6; // six finished items, no boots among them: no place is left for boots
+  for (const it of owned.map(tableName).filter((n) => knownItem(n) && !made.some((m) => m.into === n) && !items.some((x) => sameItem(x, n)))) {
+    const free = items.filter((x) => !his(x) && (full || BOOTS.test(x) === BOOTS.test(it)));
+    const to = free.find((x) => clashes(tableName(x), it, new Set())) ?? free.filter((x) => !wanted(x)).pop() ?? free.pop();
+    if (to === undefined) continue;
+    items[items.indexOf(to)] = shopName(it); gone.set(to, shopName(it));
+  }
+  const merged = b.merged?.filter((q) => !made.some((m) => m.into === q.into) && q.items.every((i) => items.some((x) => sameItem(x, i)))).map((q) => ({ ...q, freed: q.freed.map((x) => gone.get(x) ?? x) }));
+  // two merges at once can leave the line short of six: the line's own items come back, then the usual ones of his damage
+  for (const it of spare) { if (items.length - (merged ?? []).reduce((t, q) => t + q.slots, 0) >= 6) break; if (!BOOTS.test(it) && !made.some((m) => m.parts.includes(it)) && !items.some((x) => clashes(tableName(x), it, new Set()) || sameItem(x, it))) items.push(shopName(it)); }
+  return { items, swaps: b.swaps.filter((s) => !made.some((m) => m.parts.includes(s.in)) && (s.opt ? openSwap(items, s) : items.some((x) => sameItem(x, s.in)))), ...(merged?.length ? { merged } : {}) };
+}
 export function adaptItems(items: string[], me: { damage: string; frontline: boolean }, enemy?: EnemyCounts, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[] = [], win?: { champion?: number; held: number[] }, flexSlots = Infinity, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
+  const made = mergedOwned(owned);
+  // T880: a merged item whose card he did not add: the alternate line is made again with that card, so it has room for the parts
+  const silent = made.filter((m) => !needAll.some((n) => isQuest(n, m)));
+  if (silent.length && win && ALT_BUILT.has(items)) items = altLineFor(win.champion, [...win.held, ...silent.map((m) => QUEST_CARD[m.into])])?.items ?? items;
+  if (made.length && (ALT_BUILT.has(items) || Number.isFinite(flexSlots))) return afterMerge(made, needAll, owned, [...items, ...FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical']].filter((x) => !unusedFor(win?.champion, win?.held ?? []).has(x)), (need, own) => adaptItems(items, me, enemy, need, win, flexSlots, own));
   if (ALT_BUILT.has(items)) return altShown(items, needAll, owned);
   if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win, owned);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
@@ -1232,7 +1274,7 @@ const tableName = (n: string): string => (n === 'Whispering Circlet' ? 'Diadem o
  *  in the build, under the build's names. */
 export function placeOwned(out: string[], owned: readonly string[], champion: number | undefined, keep: ReadonlySet<string>, quest: ReadonlySet<string> = new Set()): string[] {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)], mine = new Set<string>();
-  const known = owned.map(tableName).filter((n) => BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
+  const known = owned.map(tableName).filter(knownItem);
   for (const it of known) { const at = out.find((x) => canonItem(x) === canonItem(it)); if (at) mine.add(at); }
   for (const it of known) {
     if (hasItem(out, it)) continue;
@@ -1300,7 +1342,7 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
       out[slot] = item; hard.add(item);
     }
   }
-  const mine = new Set<string>(), known = owned.map(tableName).filter((n) => BOOTS.test(n) || ITEM_KIND[n] !== undefined || PULL_GROUP[n] !== undefined);
+  const mine = new Set<string>(), known = owned.map(tableName).filter(knownItem);
   for (const it of known) { const at = out.find((x) => canonItem(x) === canonItem(it)); if (at) mine.add(at); }
   for (const it of known) {
     if (hasItem(out, it)) continue;
@@ -1314,6 +1356,11 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
   if (T481.on) for (const n of need) {
     const into = n.all ? QUEST_MERGE[n.items.join('|')] : undefined;
     if (into && n.items.every((i) => hasItem(out, i))) merged.push({ card: n.card, items: n.items.map((i) => out.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed: [] });
+  }
+  if (merged.length) { // T877: what goes past six before the merge takes the places it frees, from the end of the line
+    const parts = new Set(merged.flatMap((m) => m.items)), later = out.filter((x) => !BOOTS.test(x) && !parts.has(x) && !mine.has(x));
+    const late = [...later.filter((x) => hard.has(x)), ...later.filter((x) => !hard.has(x))].slice(-Math.max(0, out.length - 6) || out.length); // T880: a card's own item waits only when nothing else can
+    for (const m of merged) m.freed = late.splice(0, m.slots).map(shopName);
   }
   const named = (s: ItemSwap): ItemSwap => ({ ...s, in: shopName(s.in), out: shopName(s.out) });
   return { items: out.map(shopName), swaps: applied.filter((s) => out.includes(s.in)).map(named), ...(merged.length ? { merged } : {}) };
@@ -1419,16 +1466,16 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
       const lean = [...new Set(kinds)].sort((a, b) => kinds.filter((k) => k === b).length - kinds.filter((k) => k === a).length)[0];
       for (let k = 0; k < n.items.length - 1; k++) {
         const kind = back[k] !== undefined && !BOOTS.test(back[k]) ? ITEM_KIND[back[k]] ?? '-' : lean;
-        const it = bestWinItem(win?.champion, win?.held ?? [], [...final, ...extra], kind, quest);
+        const it = bestWinItem(win?.champion, win?.held ?? [], [...final, ...extra], kind, quest) ?? [...back, ...fill].find((x) => !BOOTS.test(x) && !unused.has(x) && !hasItem([...final, ...extra], x) && ![...final, ...extra].some((y) => clashes(y, x, quest))) /* T877: never an empty place while an item is left */;
         if (it) { freed.push(it); extra.push(it); }
       }
     }
-    merged.push({ card: n.card, items: n.items.map((i) => final.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed });
+    merged.push({ card: n.card, items: n.items.map((i) => final.find((x) => canonItem(x) === canonItem(i)) ?? i), into, slots: n.items.length - 1, freed: freed.map(shopName) /* T877: the shown names */ });
   }
   const shown = [...final, ...extra];
   // T515: the screens find an item's picture by the name the shop sells it under (Seraph's Embrace is bought as Archangel's Staff).
   const named = (s: ItemSwap): ItemSwap => ({ ...s, in: shopName(s.in), out: shopName(s.out) });
-  return { items: shown.map(shopName), swaps: [...notes.filter((s) => s.in !== s.out && shown.includes(s.in) && !(T480.notes && hasItem(shown, s.out))), ...opt].map(named), ...(merged.length ? { merged } : {}) };
+  return { items: shown.map(shopName), swaps: [...notes.filter((s) => s.in !== s.out && shown.includes(s.in) && !(T480.notes && hasItem(shown, s.out))), ...opt.filter((s) => openSwap(shown, s, quest)) /* T880: the freed places may hold it already */].map(named), ...(merged.length ? { merged } : {}) };
 }
 
 /** Keeps one item of each unique group: a swapped-in item replaces its group's earlier item in place; a second item of a group already in

@@ -1,6 +1,9 @@
 // T065: one policy for an item held but not sold, and for a mode id that is its own item (knowledge/codex-claude/T065-owned-void-contract.md).
 import type { CardOp } from './cardMath.js';
 
+/** Items that turn into another by themselves (client: specialRecipe): Muramana, Seraph's Embrace, Fimbulwinter and Diadem of Songs, by the item bought. */
+export const BOUGHT_AS: Record<number, number> = { 3042: 3004, 3040: 3003, 3121: 3119, 2530: 2526 };
+
 /** Void Immolation: the mode file names it on its own (Item_223069_Name «إحراق الفويد», Icathia's Fall's aura Item223069Aura), and the map list
  * carries it with no recipe (T064). Whether it can be bought in Mayhem is not read, so it is never a candidate to buy. */
 export const VOID_IMMOLATION = 223069;

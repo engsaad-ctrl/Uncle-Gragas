@@ -3,6 +3,7 @@
 // around come first, items that won more with it move up, and items of the other damage kind drop out. The player's
 // chosen augments change the build by changing that layer only.
 
+import { BOUGHT_AS } from '../ai/itemIdentity.js';
 import { AUGMENT_ITEMS } from './augmentItemsData.js';
 
 /**
@@ -73,7 +74,6 @@ export interface EngineResult {
 // Items that turn into another and cannot be bought as such count as the one bought: Muramana is a Manamune, Seraph's
 // Embrace an Archangel's Staff, Fimbulwinter a Winter's Approach (OP.GG and the game's records name the final form). The
 // map's copies share the last four digits (773042 is a Muramana too).
-const BOUGHT_AS: Record<number, number> = { 3042: 3004, 3040: 3003, 3121: 3119 };
 export const boughtAs = (id: number) => {
   const tail = id % 10000;
   return BOUGHT_AS[tail] ? id - tail + BOUGHT_AS[tail] : id;

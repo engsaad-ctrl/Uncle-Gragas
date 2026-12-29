@@ -12,20 +12,21 @@ export interface ItemEntry extends NamedText {
 }
 
 /** Shop-style group, from the map's own build tree (Arena items differ from Summoner's Rift). */
-function groupOf(item: MapItem, text: ItemText): ItemGroup {
+function groupOf(item: MapItem, text: ItemText, sold: ReadonlySet<number>): ItemGroup {
   if (text.categories.includes('Consumable') || text.categories.includes('Trinket')) return 'consumable';
   if (text.categories.includes('Boots')) return 'boots';
-  if (item.from.length && !item.into.length) return 'legendary';
+  if (item.from.length && !item.into.some((id) => sold.has(id))) return 'legendary'; // T877: Whispering Circlet only turns into Diadem of Songs by itself: it is a finished item
   if (item.from.length) return 'epic';
   if (item.into.length) return 'basic';
   return 'starter';
 }
 
 export function composeItemList(mapItems: MapItem[], texts: Map<number, ItemText>): ItemEntry[] {
+  const sold = new Set(mapItems.filter((m) => m.purchasable).map((m) => m.id));
   const entries = mapItems.flatMap((m) => {
     const t = texts.get(m.id);
     if (!m.purchasable || !t || !t.name) return [];
-    return [{ id: m.id, name: t.name, enName: t.enName, html: t.html, iconUrl: assetUrl(t.iconPath), gold: m.gold, group: groupOf(m, t), classes: t.classes }];
+    return [{ id: m.id, name: t.name, enName: t.enName, html: t.html, iconUrl: assetUrl(t.iconPath), gold: m.gold, group: groupOf(m, t, sold), classes: t.classes }];
   });
   // OP.GG's map lists also carry mode copies of an item (ids like 323075 or 773075 next to 3075).
   // shortcut: which copy the ARAM shop really uses is unverified; we keep the base item (id < 10000), else the smallest id.

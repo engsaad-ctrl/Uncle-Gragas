@@ -401,6 +401,10 @@ body.overlay .ov-slot.fell .fit-bar > i { background: var(--route-ad); }
 .ov-slot.empty { justify-content: center; color: var(--muted); font-size: 12px; background: transparent; border-style: dashed; cursor: default; opacity: .55; }
 .ov-slot:not(.empty):hover { border-color: var(--accent); }
 .ov-slot-name.en { direction: ltr; }
+.ov-sofar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ov-sofar .hint { margin: 0; margin-inline-end: 4px; }
+.ov-sofar .ic { width: 26px; height: 26px; border-radius: 6px; }
+.ov-sofar-gap { width: 1px; height: 20px; background: var(--muted); opacity: .4; }
 #ov-expand:hover { border-color: var(--accent); }
 /* T404 mini read: «اقرأ» on the small button, gold like the approved preview; it shows the count read, then turns back. */
 #ov-mini-read { flex: 1.2; -webkit-app-region: no-drag; font: inherit; font-size: 13px; font-weight: 700; color: #14110a; background: #c8a24a; border: 1px solid #c8a24a; border-radius: 7px; padding: 6px 0; cursor: pointer; }
