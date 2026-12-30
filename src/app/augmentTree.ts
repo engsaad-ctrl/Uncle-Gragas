@@ -955,6 +955,15 @@ function critSpill(items: string[], champion: number | undefined, held: number[]
     if (!done) return { items: out, swaps };
   }
 }
+/** T939: on tanks by role a win swap brings no crit item unless the build or a held card has crit (owner 12-20), and never takes the only magic-resist or the only armor item. */
+export const T939 = { on: true };
+const tankGuard939 = (champion: number | undefined, held: readonly number[], out: readonly string[], i: number, it: string): boolean => {
+  const c = ALT_CHAMPS[String(champion)]; if (!T939.on || !c?.roles.includes('tank') || c.sc.includes('crit')) return false;
+  if (isCrit(it) && !out.some(isCrit) && !held.some((h) => critOf(h) > 0)) return true;
+  if (c.roles[0] !== 'tank') return false;
+  const has = (x: string, t: string): boolean => !BOOTS.test(x) && !!ALT_ITEMS[x]?.includes(t);
+  return ['mr', 'armor'].some((t) => has(out[i]!, t) && !has(it, t) && out.filter((x) => has(x, t)).length === 1);
+};
 export function winItems(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), ban: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   const out = [...items], swaps: ItemSwap[] = [];
@@ -972,7 +981,7 @@ export function winItems(items: string[], champion: number | undefined, held: nu
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       for (const it of buys(row, champion)) {
         if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it)) best = { i, it, g };
+        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it) && !tankGuard939(champion, held, out, i, it)) best = { i, it, g };
       }
     });
     if (!best) break;
@@ -1045,7 +1054,7 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
       for (const it of [...buys(row, champion), ...more]) {
         if ((routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
         const c = val(it) - now; if (c < CARD_SWAP.min || (CARD_SWAP.veto && c + (winAt(row.b, it) ?? 0) - (winAt(row.b, cur) ?? 0) < CARD_SWAP.min)) continue;
-        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it, more)) best = { i, it, c };
+        if ((!best || c > best.c) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it, more) && !tankGuard939(champion, held, out, i, it)) best = { i, it, c };
       }
     });
     if (!best) break;
@@ -1078,7 +1087,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
       out.forEach((cur, i) => {
         if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
         const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
-        if ((!best || b < best.b) && !badSwap(out, i, p.it)) best = { i, b };
+        if ((!best || b < best.b) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it)) best = { i, b };
       });
       if (best) break;
     }

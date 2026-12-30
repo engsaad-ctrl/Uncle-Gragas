@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 import { CARD_RARE_ITEMS } from '../../src/ai/cardRareItemsData.js';
 import { CHAMPION_KITS } from '../../src/ai/championKits.js';
+import { RARE_ITEMS } from '../../src/ai/rareItemsData.js';
 import { ITEM_WIN } from '../../src/ai/itemWinData.js';
 import { ALT_CARDS, ALT_CARD_AT } from '../../src/ai/altTreeData.js';
 import { adaptItems, buildLine, CARD_RARE, neededItems } from '../../src/app/augmentTree.js';
@@ -24,7 +25,7 @@ describe('T553: a held card may bring in an item that is rare on the champion', 
       expect(b.length).toBe(6); expect(new Set(b).size).toBe(6);
       if (b.includes(item)) shown++;
       CARD_RARE.on = false; const off = items(c, [Number(card)]); CARD_RARE.on = true;
-      if (!off.includes(item)) expect(items(c, [])).not.toContain(item);
+      if (!off.includes(item) && !RARE_ITEMS[String(c)]?.includes(item)) expect(items(c, [])).not.toContain(item); // T939: a champion's own rare item may stand there without the card
     }
     expect(tried).toBeGreaterThan(50); expect(shown).toBeGreaterThan(tried / 10);
   });

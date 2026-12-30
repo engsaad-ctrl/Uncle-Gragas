@@ -14,19 +14,21 @@ describe('T480 review 5 fixes', () => {
     expect(r.items).not.toContain('Sheen');
     expect(r.items).toContain('Dusk and Dawn');
   });
-  it('the win tables read Manamune under Muramana (Ezreal keeps Manamune with Double Tap + Goldrend)', () => {
-    const held = [2010, 1335], line = buildLine(AUGMENT_TREES[81]!, held)!;
+  it('the win tables read Manamune under Muramana (Ezreal keeps Manamune with Bouncing Bees; T939: the case under the RD2 table)', () => {
+    const held = [3048], line = buildLine(AUGMENT_TREES[81]!, held)!;
     expect(line.items).toContain('Manamune');
     expect(cardSwaps(line.items, 81, held).swaps.map((s) => s.out)).not.toContain('Manamune');
     T480.alias = false;
-    try { expect(cardSwaps(line.items, 81, held).swaps.map((s) => s.out)).toContain('Manamune'); } finally { T480.alias = true; }
+    // T946: the tables hold one row for both forms, under the name the shop sells, so this no longer hangs on the alias
+    try { expect(cardSwaps(line.items, 81, held).swaps.map((s) => s.out)).not.toContain('Manamune'); } finally { T480.alias = true; }
   });
   it('the one-basis comparison exists but stays off: on 52k held-out games its swaps lost (K4 -1.75 [-2.9, -0.6])', () => {
     const items = ["Mercury's Treads", "Warmog's Armor", 'Heartsteel', 'Spirit Visage', 'Thornmail', 'Unending Despair'];
     expect(T480.basis).toBe(false);
-    expect(winItems(items, 36, [3063]).swaps.find((s) => s.out === "Warmog's Armor")?.in).toBe("Randuin's Omen");
+    // T663: under the RD table Mundo's swaps are the same either way; Jax's Heartsteel swap differs (off: Jak'Sho; on: Wit's End)
+    expect(winItems(items, 24, [3063]).swaps.find((s) => s.out === 'Heartsteel')?.in).toBe("Jak'Sho, The Protean");
     T480.basis = true;
-    try { expect(winItems(items, 36, [3063]).swaps.find((s) => s.out === "Warmog's Armor")?.in).not.toBe("Randuin's Omen"); } finally { T480.basis = false; }
+    try { expect(winItems(items, 24, [3063]).swaps.find((s) => s.out === 'Heartsteel')?.in).not.toBe("Jak'Sho, The Protean"); } finally { T480.basis = false; }
   });
   it('no note names a replaced item that is still in the shown build (Galio with Wooglet\'s Witchcap)', () => {
     const r = shown(3, [{ id: 1156, name: "Wooglet's Witchcap" }], { damage: 'magic', frontline: true });
