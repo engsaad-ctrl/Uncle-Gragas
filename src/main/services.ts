@@ -29,7 +29,7 @@ import { composeItemList, type ItemEntry } from '../app/itemList.js';
 import { composeProfile, type ProfilePage } from '../app/profilePage.js';
 import { counterPicks, metaPicks, type Suggestion } from '../app/suggestions.js';
 import type { RawProfile } from '../lcu/profile.js';
-import { uniqueGames } from '../lcu/gameShape.js';
+import { uniqueGames, validGame } from '../lcu/gameShape.js';
 import { readMayhemGames, type MayhemGame } from '../lcu/mayhemGames.js';
 import { augmentItemSynergy, augmentPairs, latestPatch, mayhemStats } from '../app/mayhemStats.js';
 import { augmentEffects, fitTeamModel, fullGames, strength, type TeamModel } from '../app/teamModel.js';
@@ -73,6 +73,10 @@ const MADE: ReadonlySet<number> = new Set([228002, ...OWNED_FINAL_ONLY]);
 
 export interface OverlayData {
   game?: number;
+  /** T849: the client is between two matches (lobby, champion select, after a game): nothing of the last match belongs on screen. */
+  between?: boolean;
+  /** T861: which match and players the teams belong to (MatchEpoch.roster): another one means they are read again. */
+  roster?: string;
   /** Only level and inventory, read from the live client. No player identity is exposed. */
   live?: { level: number; items: number[]; game: number };
   champion: ChampionListEntry | null;
@@ -187,6 +191,8 @@ export interface AugmentEffect {
 
 /** Both teams on the loading screen: each player's champion and solo rank, and how the teams compare. */
 export interface GameTeams {
+  /** T853: the match these teams were read in (MatchEpoch). */
+  game?: number;
   mine: { championId: number; name: string; rank: { tier: string; division: string } | null }[];
   enemy: { championId: number; name: string; rank: { tier: string; division: string } | null }[];
   summary: TeamSummary;
@@ -583,10 +589,19 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
   // The current patch's stored games, for every statistic: an older patch's numbers say little about this one.
   // T831 (owner 2026-12-28 «why is so slow f7»): read again only when the file changed (it was read again after any minute: 192 MB on the owner's PC, and
   // the whole app stood still while it was read). Only the current patch's games are kept.
-  let gamesRead: { key: string; games: Promise<MayhemGame[]> } | undefined;
+  // T836: a read that fails is not kept: the last good list answers, and it is tried again after half a minute (not at every request: the file is 192 MB).
+  type GamesRead = { key: string; games: Promise<MayhemGame[]>; failedAt?: number };
+  let gamesRead: GamesRead | undefined, goodGames: MayhemGame[] = [];
+  /** T843: a game every statistic can read. */
+  const readable = (g: MayhemGame) => Number.isFinite(g?.at) && validGame(g, Math.min(g.at, Date.now()));
+  const readableOf = (all: MayhemGame[]) => { const ok = all.filter(readable); if (all.length && !ok.length) throw new Error('no readable game in the file'); return ok; };
   const storedGames = async () => {
-    const key = await stat(mayhemFile).then((s) => `${s.mtimeMs}|${s.size}`, () => 'none');
-    if (gamesRead?.key !== key) gamesRead = { key, games: readMayhemGames(mayhemFile).then((g) => latestPatch(uniqueGames(g)), () => []) };
+    const fileKey = () => stat(mayhemFile).then((s) => `${s.ino}|${s.mtimeMs}|${s.size}`, () => 'none');
+    const key = await fileKey();
+    if (gamesRead?.key !== key || Date.now() - (gamesRead.failedAt ?? Infinity) > 30_000) {
+      const read: GamesRead = { key, games: key === 'none' && goodGames.length ? Promise.resolve(goodGames) : readMayhemGames(mayhemFile).then(async (g) => { if (!g.length && await fileKey() !== key) throw new Error('the games file vanished while it was read'); return latestPatch(uniqueGames(readableOf(g))); }).then((g) => { if (gamesRead === read) goodGames = g; return g; }, () => { read.failedAt = Date.now(); return goodGames; }) };
+      gamesRead = read;
+    }
     return gamesRead.games;
   };
   /** The games and the team model made ready while no match is on, so F7 never waits for them. */
@@ -606,16 +621,16 @@ export function createServices(opts: { cacheDir: string; fetchImpl: typeof fetch
 
   // The team model on the current patch's games (src/app/teamModel.ts), refitted when they change (about 0.1 s). T831: its 50 background refits are
   // gone: they gave a low and a high mark that no page shows, for 5 s of the main process after every match.
-  let model: { count: number; fit: TeamModel } | undefined;
+  let model: { count: number; of: MayhemGame[]; fit: TeamModel } | undefined;
   async function teamModel() {
-    const games = fullGames(await storedGames());
-    if (model?.count !== games.length) model = { count: games.length, fit: fitTeamModel(games) };
+    const of = await storedGames();
+    if (model?.of !== of) { const games = fullGames(of); model = { count: games.length, of, fit: fitTeamModel(games) }; }
     return model;
   }
 
   /** Every augment's effect on its team's win chance in points, from the team model, by the app's augment id. */
   async function augmentEffect(): Promise<AugmentEffect[]> {
-    const [m, all, games] = await Promise.all([teamModel(), augments(), storedGames()]);
+    const [m, all] = await Promise.all([teamModel(), augments()]), games = m.of;
     const effects = augmentEffects(m.fit, []);
     const taken = new Map<number, number>();
     for (const g of games) for (const p of g.players) for (const a of new Set(p.augments)) taken.set(a, (taken.get(a) ?? 0) + 1);

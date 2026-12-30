@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LcuState } from '../../src/lcu/state.js';
+import { MatchEpoch } from '../../src/lcu/liveGame.js';
 import { LcuWatcher } from '../../src/lcu/watcher.js';
 
 function fakeClient(answers: Record<string, unknown>) {
@@ -40,6 +41,30 @@ describe('LcuWatcher', () => {
     await w.tick();
     expect(seen.at(-1)).toMatchObject({ phase: 'InProgress', championId: null });
     expect(client.calls.filter((p) => p.includes('champ-select'))).toHaveLength(4); // the session and the offered list, twice; not asked outside champ select
+  });
+
+  it('tells of a new game id at the loading screen, once (T853)', async () => {
+    const flow = (gameId: number) => ({ gameData: { gameId, queue: { id: 420, gameMode: 'CLASSIC' } } });
+    const answers: Record<string, unknown> = { '/lol-gameflow/v1/gameflow-phase': 'GameStart', '/lol-gameflow/v1/session': flow(7) };
+    const seen: LcuState[] = [];
+    const w = new LcuWatcher({ find: async () => ({ port: 1, password: 'p', source: 'lockfile' as const }), connect: () => fakeClient(answers).get }, (s) => seen.push(s));
+    await w.tick(); expect(seen).toHaveLength(1);
+    answers['/lol-gameflow/v1/session'] = flow(8);
+    await w.tick(); await w.tick(); expect(seen).toHaveLength(2);
+  });
+
+  it('tells of an id that comes late on the end screen, so the next match never takes it (T859)', async () => {
+    const flow = (gameId?: number) => ({ gameData: { gameId, queue: { id: 420, gameMode: 'CLASSIC' } } });
+    for (const end of ['WaitingForStats', 'PreEndOfGame', 'EndOfGame']) for (const opened of [true, false]) {
+      const answers: Record<string, unknown> = {}, epoch = new MatchEpoch();
+      const w: LcuWatcher = new LcuWatcher({ find: async () => ({ port: 1, password: 'p', source: 'lockfile' as const }), connect: () => fakeClient(answers).get }, (s) => void epoch.observe(s.phase, w.session));
+      const see = async (phase: string, gameId?: number) => { answers['/lol-gameflow/v1/gameflow-phase'] = phase; answers['/lol-gameflow/v1/session'] = flow(gameId); await w.tick(); };
+      if (!opened) await see('InProgress');
+      const had = epoch.value;
+      await see(end); await see(end, 7); if (!opened) expect(epoch.gameId).toBe(7);
+      await see('ChampSelect', 7); await see('GameStart', 7); await see('InProgress', 7); expect(epoch.gameId).toBeUndefined();
+      await see('InProgress', 8); expect(epoch.gameId).toBe(8); expect(epoch.value).toBe(had + 1);
+    }
   });
 
   it('drops the connection on errors and reconnects later', async () => {

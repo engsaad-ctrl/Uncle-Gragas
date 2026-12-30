@@ -99,7 +99,7 @@ declare global {
       /** Main's champion, mode and match changed: the open F7 page reads its data again (T037). */
       /** Whether the F7 window is on screen, from main (the page's own visibility stays 'visible' in the app); the browser's on the phone. */
       onOverlayVisible(callback: (shown: boolean) => void): void;
-      onOverlayState(callback: (state: { championId: number | null; mode: 'mayhem' | 'arena' | 'aram' | null; game: number | null }) => void): void;
+      onOverlayState(callback: (state: { championId: number | null; mode: 'mayhem' | 'arena' | 'aram' | null; game: number | null; between?: boolean; roster?: string }) => void): void;
       /** Both teams once the game is loaded, with ranks and how they compare; null before. */
       setShareGames(on: boolean): Promise<boolean>;
       /** Error reports (T419): the player's own yes, asked once apart from game sharing. True when a server exists to send to. */

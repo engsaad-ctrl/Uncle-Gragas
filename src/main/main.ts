@@ -11,10 +11,10 @@ import { findClient, lcuCaller, lcuGetter } from '../lcu/client.js';
 import { mayhemAugmentCheck } from '../lcu/diagnostics.js';
 import { collectMayhemGames, readMayhemGames } from '../lcu/mayhemGames.js';
 import { loadProfile, parsePuuid, toRanked, withEnemies, type RankedQueue } from '../lcu/profile.js';
-import { myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js';
+import { fullestTeams, myChampionInGame, teamsInGame, type GamePlayer } from '../lcu/teams.js';
 import { LcuWatcher } from '../lcu/watcher.js';
 import { enemiesInGame, type LcuState } from '../lcu/state.js';
-import { liveSnapshot, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
+import { liveSnapshot, matchEnding, MatchEpoch, type LiveSnapshot } from '../lcu/liveGame.js';
 import { activePlayerReader, createLiveStats, LIVE_STATS } from './liveStats.js';
 import { parseAugmentProgress } from '../ai/augmentProgress.js';
 import { createPickDesk, readActive, withPickLog } from './pickLog.js';
@@ -128,6 +128,10 @@ async function followGame() {
 /** His puuid, asked once per client connection: finds his champion in a game the app did not see picked. */
 let myPuuid: string | null = null;
 let puuidAsk: Promise<void> | undefined;
+/** T859: the match that ended with its id not read, so its number is still owed. */
+let unscored: number | undefined;
+/** The client's session, or nothing while it still holds a match that ended (T855, T857). */
+const matchSession = () => (matchEpoch.holdsEnded(watcher.state.phase, watcher.session) ? null : watcher.session);
 const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
 /** What the main window is told (owner 2026-12-18 «اجعله مربوط باللعبة»): in a running game the client's state names no champion, so the
  *  window opened in the middle of a match showed none. His champion (seen picked, or read from the game's teams) is added. */
@@ -138,7 +142,7 @@ const tellWindow = () => mainWindow?.webContents.send('lcu:state', stateForWindo
  *  champion from the game's own teams. Returns true when the remembered pick changed. */
 function adoptGameChampion(state: LcuState): boolean {
   if (!IN_GAME.has(state.phase)) return false;
-  const champ = myChampionInGame(watcher.session, myPuuid);
+  const champ = myChampionInGame(matchSession(), myPuuid); // T857: never his champion of the match before
   const mode = state.mode ?? lastPick?.mode;
   if (champ && mode && (champ !== lastPick?.championId || mode !== lastPick.mode)) {
     lastPick = { championId: champ, mode, position: lastPick?.championId === champ ? lastPick.position : null };
@@ -165,6 +169,7 @@ let inGameSince = 0;
 let identityNoted = -1;
 function retryGameChampion() {
   const state = watcher.state;
+  matchEpoch.remember(state.phase, watcher.session); // T859; T861: on the end screen too
   if (!IN_GAME.has(state.phase)) { inGameSince = 0; return; }
   inGameSince ||= Date.now();
   if (adoptGameChampion(state)) {
@@ -173,7 +178,7 @@ function retryGameChampion() {
     tellWindow();
     return;
   }
-  if (myChampionInGame(watcher.session, myPuuid) !== null || Date.now() - inGameSince < 30_000 || identityNoted === matchEpoch.value) return;
+  if (matchEpoch.holdsEnded(state.phase, watcher.session) || myChampionInGame(watcher.session, myPuuid) !== null || Date.now() - inGameSince < 30_000 || identityNoted === matchEpoch.value) return;
   identityNoted = matchEpoch.value;
   const data = (watcher.session as { gameData?: Record<string, unknown> } | null | undefined)?.gameData;
   const team = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
@@ -235,8 +240,10 @@ const watcher = new LcuWatcher({ find: findClient, connect: (c) => lcuGetter(c),
   if (lastPhase === 'InProgress' && state.phase !== 'InProgress' && state.phase !== 'Disconnected') {
     const gameId = matchEpoch.gameId ?? sessionGameId();
     if (gameId) scoreEndedGame(gameId);
+    else unscored = matchEpoch.value; // T859: its id may still come on the end screen
   }
   const newMatch = matchEpoch.observe(state.phase, watcher.session);
+  if (matchEnding(state.phase) && unscored === matchEpoch.value && matchEpoch.gameId) { unscored = undefined; scoreEndedGame(matchEpoch.gameId); }
   if (newMatch) live = { at: 0, snapshot: null };
   else if (state.phase !== 'InProgress') live = { at: 0, snapshot: null };
   lastPhase = state.phase;
@@ -289,7 +296,7 @@ function tryScore(gameId: number, waits: number[]) {
 handle('perf:last', () => lastPerf);
 let sentIdentity = '';
 function overlayIdentity() {
-  const state = { championId: lastPick?.championId ?? null, mode: watcher.state.mode ?? lastPick?.mode ?? null, game: matchEpoch.value ?? null };
+  const state = { championId: lastPick?.championId ?? null, mode: watcher.state.mode ?? lastPick?.mode ?? null, game: matchEpoch.value ?? null, between: matchEpoch.between, roster: matchEpoch.roster };
   return { state, key: JSON.stringify(state) };
 }
 handle('overlay:state', () => overlayIdentity().state);
@@ -327,7 +334,7 @@ const OVERLAY_KEY = 'F7';
 handle('overlay:data', () => reply(async () => {
   const data = await services.overlayData(lastPick && { ...lastPick, mode: watcher.state.mode ?? lastPick.mode });
   const player = data.champion ? await playerNow(data.champion.id) : undefined;
-  return { ...data, game: matchEpoch.value, ...(player?.level === undefined ? {} : { live: { level: player.level, items: player.items, game: matchEpoch.value } }) };
+  return { ...data, game: matchEpoch.value, between: matchEpoch.between, roster: matchEpoch.roster, ...(player?.level === undefined ? {} : { live: { level: player.level, items: player.items, game: matchEpoch.value } }) };
 }));
 handle('overlay:hide', () => overlay.hide());
 handle('overlay:mini', (_e, on: unknown) => overlay.setMini(on === true));
@@ -563,9 +570,24 @@ handle('ai:last', () => lastAi);
 // The loading screen's teams: champions and solo ranks (the client's own data, nine reads per game, cached), and how
 // the teams compare. null before a game is loaded.
 const rankCache = new Map<string, RankedQueue[]>();
+/** T855: the players seen so far of one match (its number and his champion). */
+let teamsKept: { key: string; teams: { mine: GamePlayer[]; enemy: GamePlayer[] } } | undefined;
+/** The players of this match, the fullest list of each side seen so far: the teams tab, the build and the cards read the same ones (T857). */
+function matchTeams(team?: 'ORDER' | 'CHAOS') {
+  if (matchEpoch.between) return null;
+  matchEpoch.remember(watcher.state.phase, watcher.session);
+  const key = `${matchEpoch.value}|${matchEpoch.gameId ?? ''}|${lastPick?.championId}`; // T859: what was seen before the match had its id is not carried past it
+  const teams = fullestTeams(teamsKept?.key === key ? teamsKept.teams : undefined, teamsInGame(matchSession(), lastPick?.championId, team));
+  if (teams) teamsKept = { key, teams };
+  return teams;
+}
 handle('game:teams', () =>
   reply(async (): Promise<GameTeams | null> => {
-    const teams = teamsInGame(watcher.session, lastPick?.championId, (await liveNow())?.active?.team);
+    const game = matchEpoch.value;
+    if (matchEpoch.between) return null; // T853: the session may still hold the last match
+    const team = (await liveNow())?.active?.team;
+    if (matchEpoch.value !== game || matchEpoch.between) return null;
+    const teams = matchTeams(team), roster = matchEpoch.roster;
     const creds = watcher.creds;
     if (!teams || !creds) return null;
     const call = lcuCaller(creds);
@@ -578,7 +600,8 @@ handle('game:teams', () =>
     };
     const withRank = (list: GamePlayer[]) => Promise.all(list.map(async (p) => ({ championId: p.championId, name: p.name, rank: await rank(p.puuid) })));
     const [mine, enemy] = await Promise.all([withRank(teams.mine), withRank(teams.enemy)]);
-    return { mine, enemy, summary: await services.teamSummary(mine.map((p) => p.championId), enemy.map((p) => p.championId)) };
+    const summary = await services.teamSummary(mine.map((p) => p.championId), enemy.map((p) => p.championId));
+    return matchEpoch.roster === roster ? { game, mine, enemy, summary } : null; // T853: read across two matches: neither's
   }),
 );
 handle('mayhem:fit', (_e, augmentIds: unknown) => reply(() => services.augmentFit(parseIds(augmentIds))));
@@ -643,7 +666,7 @@ const restorePicks = async () => {
 handle('picks:get', (_e, game: unknown, championId: unknown, wait: unknown) => reply(async () => (await restorePicks().catch(() => undefined), wait === true ? picks.whenRecorded(game, championId) : picks.get(game, championId))));
 // T308: the offer he typed into F7 and the card he took, one line per round in offer-log.jsonl beside the collected games (no names).
 // The game id: the epoch's, or read from the session now (the epoch only sees polls that changed the state, Codex review).
-const sessionGameId = () => { const id = (watcher.session as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId; return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined; };
+const sessionGameId = () => { const id = (matchSession() as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId; return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined; };
 const offers = createOfferLog({
   file: offerLogFile, gameId: () => matchEpoch.gameId ?? sessionGameId(), epoch: () => matchEpoch.value,
   champion: () => lastPick?.championId, active: activeMayhem, knownAugment: async (id) => markableInMayhem((await services.augments()).augments, id),
@@ -666,7 +689,7 @@ handle('game:progress', (_e, championId: unknown, fresh: unknown) => reply(async
 }));
 const teamsNow = async () => {
   const snapshot = await liveNow();
-  const t = teamsInGame(watcher.session, lastPick?.championId, snapshot?.active?.team);
+  const t = matchTeams(snapshot?.active?.team);
   const ids = (list: GamePlayer[]) => list.map((p) => p.championId).filter((id) => id > 0);
   if (!t) return undefined;
   const enemies = ids(t.enemy);

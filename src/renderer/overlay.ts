@@ -37,6 +37,7 @@ import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
+import { PageTeams } from './pageTeams.js';
 import { AUGMENT_WINS } from '../ai/augmentWinsData.js';
 import { matchCards, MAX_READ } from '../app/cardRead.js';
 import { addRead, offerReturns, sameOffer, withEarly, type CardRound, type MarkEnd } from '../app/cardRound.js';
@@ -95,7 +96,31 @@ let openPoints = new Map<number, number>();
 /** The Chinese server's win rate for this champion with each augment, and its games. */
 let openWin = keyedTo<{ win: number; games: number }>();
 // The enemy team's tanks and crowd control for the tree's enemy rules, read once the game is loaded (owner 2026-11-27); undefined before.
-let foes: EnemyCounts | undefined;
+let foes: EnemyCounts | undefined, foesFrom = '', leftGame: number | undefined;
+/** T861: both teams of the match on the page, for the build, the cards and the teams tab. */
+const pageTeams = new PageTeams<GameTeams>();
+/** The match, players and champion they belong to; none between two matches. */
+const teamsKey = () => (data?.game === undefined || data.between ? '' : `${data.roster ?? data.game}|${data.champion?.id}|${data.mode}`);
+/** The enemy the build and the cards answer, from those teams. The same players keep the same counts, so nothing is worked out twice. */
+function foesFromTeams(): void {
+  const t = data?.mode === 'mayhem' ? pageTeams.teams : undefined;
+  const enemy = t?.enemy.map((p) => p.championId) ?? [], mine = t?.mine.map((p) => p.championId).filter((c) => c !== data?.champion?.id) ?? [];
+  const from = t ? `${enemy.join()}|${mine.join()}` : '';
+  if (from === foesFrom) return;
+  foesFrom = from; foes = t ? { ...enemyCounts(CHAMPION_KITS, enemy), allies: enemyCounts(CHAMPION_KITS, mine) } : undefined; setAltFoes(foes);
+}
+/** The build and the cards follow a change of the teams. True when there was one. */
+function followFoes(): boolean {
+  const had = foesFrom; foesFromTeams();
+  if (foesFrom === had) return false;
+  render(); redrawBuild();
+  return true;
+}
+/** Reads the teams again. */
+async function readFoes(): Promise<boolean> {
+  await pageTeams.read(() => window.lolh.gameTeams(), data?.game);
+  return followFoes();
+}
 const winOf = (id: number) => readFor(openWin, data?.champion?.id, id);
 /** How much more this champion's players take each augment than all players do; winning plays no part. */
 const mechOf = (a: { id: number; ids?: number[] }) => AUGMENT_MECHANICS.find((m) => (a.ids ?? [a.id]).includes(m.id));
@@ -248,6 +273,8 @@ function resetRun() {
   heartsteelRewarded = false;
   cardMathFor = ''; cardMath.clear(); cardMathLoading = false; engineAsked = ''; engine = undefined; engineRetries = undefined; experimental = undefined;
   pickSnap = undefined; pickNote = undefined; pickRefused = undefined;
+  openPoints = new Map();   // T849: these are one champion's
+  ai = undefined;   // T836: the advice was for the champion and the marks before
 }
 
 const requestProgress = progressRequests((champion, fresh) => window.lolh.gameProgress(champion, fresh));
@@ -450,7 +477,7 @@ function render() {
   // The AI button sits in the build tab; with augments marked, reach it from here too.
   aiBar.hidden = !(data.mode === 'mayhem' && data.champion && picked.size);
   if (!aiBar.hidden) {
-    const go = el('button', 'pill', ai?.key === pickedKey() ? 'اعرض بناء الذكاء الاصطناعي' : 'اقترح البناء بالذكاء الاصطناعي');
+    const go = el('button', 'pill', ai?.key === aiKey() ? 'اعرض بناء الذكاء الاصطناعي' : 'اقترح البناء بالذكاء الاصطناعي');
     go.type = 'button';
     go.addEventListener('click', () => void startAi());
     aiBar.replaceChildren(el('span', '', `اخترت ${picked.size} من ${MAX_PICKS}`), go);
@@ -1415,7 +1442,7 @@ function aiSection(): HTMLElement {
   const chosen = (data?.augments ?? []).filter((a) => picked.has(a.id));
   const box = el('div', '');
   if (!chosen.length) return box.appendChild(el('p', 'hint', NO_PICKS)), box;
-  box.append(el('p', 'hint', 'رأي إضافي، وقد يختلف عن بناء المحرك أعلاه.'), aiBox(chosen));
+  box.append(el('p', 'hint', 'رأي إضافي، وقد يختلف عن بناء المحرك أعلاه.'), aiBox());
   return box;
 }
 
@@ -1440,6 +1467,9 @@ const NO_PICKS = 'اضغط «اخترته» على التعزيز الذي تأ�
 /** The AI answer for the augments marked now, kept until they change. */
 let ai: { key: string; state: 'loading' | 'done' | 'error'; advice?: Advice; error?: string } | undefined;
 const pickedKey = () => [...picked].sort((a, b) => a - b).join('-');
+/** T839: the advice belongs to one match, champion and set of marks: a late answer for another is dropped. */
+const aiKey = () => `${data?.game ?? ''}|${data?.champion?.id ?? ''}|${[...picked].sort((a, b) => a - b).join('-')}`;
+let aiRound = 0; // T843: the number of the newest request
 /** What the engine's answer depends on: the marks and what he bought. */
 const engineKey = () => `${loadId}|${data?.game}|${data?.champion?.id}|${[...picked].join('-')}|${owned.join('-')}|${buildStyle ?? ''}|${stacks ?? ''}|${JSON.stringify(progress())}`;
 /** Which way to build: his kit's own (undefined), or magic, physical, tank (the owner: Katarina has all three). */
@@ -1456,23 +1486,24 @@ const STYLE_LABEL: Record<Style, string> = { ap: 'سحري', aphp: 'سحري م�
 async function startAi() {
   const champion = data?.champion;
   if (!champion || !picked.size) return;
-  const key = pickedKey();
+  const key = aiKey();
   openFolds.add('ai'); // the AI build has its own fold on the main page
   showTab('build');
   if (ai?.key !== key) {
     ai = { key, state: 'loading' };
+    const round = ++aiRound;
     redrawBuild();
     buildBox.querySelector('.ov-ai')?.scrollIntoView({ block: 'nearest' });
     const r = await window.lolh.aiBuild(champion.id, [...picked]);
-    if (ai?.key !== key) return; // the marks changed meanwhile
+    if (ai?.key !== key || round !== aiRound) return; // the marks changed meanwhile, or it was asked again
     ai = isError(r) ? { key, state: 'error', error: r.error } : { key, state: 'done', advice: r };
   }
   redrawBuild();
   buildBox.querySelector('.ov-ai')?.scrollIntoView({ block: 'nearest' });
 }
 
-function aiBox(chosen: { id: number }[]): HTMLElement {
-  const key = chosen.map((a) => a.id).sort((a, b) => a - b).join('-');
+function aiBox(): HTMLElement {
+  const key = aiKey();
   const box = el('div', 'ov-ai');
   const champion = data?.champion;
   if (!champion) return box;
@@ -1565,11 +1596,15 @@ async function load() {
   engineAsked = '';
   engineRetries = undefined;
   const newGame = reply.game !== undefined && pickedGame !== undefined && pickedGame !== reply.game;
-  if (pickedFor !== reply.champion?.id || newGame) {
+  const left = !!reply.between && leftGame !== reply.game;
+  leftGame = reply.between ? reply.game : undefined;
+  if (pickedFor !== reply.champion?.id || newGame || left) {
     resetRun();
     pickedFor = reply.champion?.id;
-    if (newGame) restoredFor = reply.champion?.id; // never restore the previous match's picks, even on the same champion
+    if (newGame || left) restoredFor = reply.champion?.id; // never restore the previous match's picks, even on the same champion
   }
+  // T836: another match or champion: the old enemy team is dropped before anything is drawn. The same match keeps it until the new answer comes.
+  pageTeams.use(teamsKey()); foesFromTeams();
   if (reply.game !== undefined) pickedGame = reply.game;
   if (reply.live) {
     manualLevel = undefined;
@@ -1580,7 +1615,7 @@ async function load() {
   cardMathFor = ''; cardMath.clear();
   // This match's marks come back from main's live log, even an empty one (src/renderer/pickRestore.ts). Only with no live log do the last
   // build's augments come back, as manual marks with no certificate, once per champion.
-  if (!picked.size && reply.champion && reply.mode === 'mayhem') {
+  if (!picked.size && reply.champion && reply.mode === 'mayhem' && !reply.between) {
     const champion = reply.champion.id;
     const plan = await restorePicks(window.lolh, { game: reply.game, championId: champion, known: (a) => reply.augments.some((x) => x.id === a), manualAllowed: restoredFor !== champion });
     if (id !== loadId) return;
@@ -1617,9 +1652,8 @@ async function load() {
   // Restored marks no longer open the AI build on their own (T036): the engine is the page; AI is asked from its button only.
   void refreshCardMath();
   void refreshFit();
-  foes = undefined; setAltFoes(undefined); // a new champion or match: the old enemy team no longer applies
   if (reply.mode === 'mayhem') {
-    void window.lolh.gameTeams().then((t) => { if (id !== loadId) return; foes = !isError(t) && t ? { ...enemyCounts(CHAMPION_KITS, t.enemy.map((p) => p.championId)), allies: enemyCounts(CHAMPION_KITS, t.mine.map((p) => p.championId).filter((c) => c !== reply.champion?.id)) } : undefined; setAltFoes(foes); render(); redrawBuild(); }, () => undefined);
+    void readFoes();
     const [r, o] = await Promise.all([window.lolh.augmentEffects(), reply.champion ? window.lolh.openAugments(reply.champion.id) : []]);
     if (id !== loadId) return;
     if (!isError(r)) effects = new Map(r.map((x) => [x.id, x]));
@@ -1731,9 +1765,14 @@ function showRound(round: CardRound | null) {
 }
 window.lolh.onCardRound(showRound);
 window.lolh.onOverlayState((s) => {
-  const same = (s.championId ?? undefined) === data?.champion?.id && (s.mode ?? undefined) === data?.mode && (s.game ?? undefined) === data?.game;
-  if (same) return;
+  const same = (s.championId ?? undefined) === data?.champion?.id && (s.mode ?? undefined) === data?.mode && (s.game ?? undefined) === data?.game && (s.between ?? false) === (data?.between ?? false);
+  if (same && s.roster === data?.roster) return;
   if (!onScreen()) identityStale = true; // hidden: only the latest is kept; nothing is read or computed for it now
+  else if (same && data) { // T861: only the players may be others: the page stays as it is and reads them again
+    data.roster = s.roster; pageTeams.use(teamsKey()); foesFromTeams(); render(); redrawBuild();
+    if (data.mode === 'mayhem') void readFoes();
+    if (tab === 'teams') void renderTeams();
+  }
   else void load();
 });
 window.lolh.onOverlayVisible((shown) => {
@@ -1745,7 +1784,12 @@ window.lolh.onOverlayVisible((shown) => {
 // The phone: coming back to the page is its F7 press (web-bridge onOverlayShow), which loads the latest once.
 if (onPhone) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') identityStale = false; });
 // The desktop overlay and phone can remain open across level-ups. Record a fresh level on a pick as well.
-setInterval(() => { if (onScreen()) void refreshProgress().catch(() => undefined); }, 10_000);
+setInterval(() => {
+  if (!onScreen()) return;
+  void refreshProgress().catch(() => undefined);
+  // T863: a page open since the loading screen could have asked before the client listed the players.
+  if (data?.mode === 'mayhem' && pageTeams.missing) void readFoes().then((changed) => { if (changed && tab === 'teams') void renderTeams(); }, () => undefined);
+}, 10_000);
 
 // The loading screen's view: both teams with ranks, how they compare, and the best augments and full build for the
 // player's champion (the build already answers the enemy team's magic damage).
@@ -1754,12 +1798,15 @@ const TIER_AR: Record<string, string> = { IRON: 'حديد', BRONZE: 'برونز'
 let championList: { id: number; name: string; enName: string; portraitUrl: string }[] = [];
 let teamsRun = 0;
 async function renderTeams() {
-  const run = ++teamsRun;
+  const run = ++teamsRun, key = pageTeams.key;
   teamsBox.replaceChildren(el('p', 'hint', 'جاري القراءة…'));
-  const [teams, champs] = await Promise.all([window.lolh.gameTeams(), championList.length ? Promise.resolve(championList) : window.lolh.listChampions()]);
+  const [, champs] = await Promise.all([pageTeams.read(() => window.lolh.gameTeams(), data?.game), championList.length ? Promise.resolve(championList) : window.lolh.listChampions()]);
   if (run !== teamsRun) return;
   if (!isError(champs)) championList = champs;
-  if (isError(teams)) return void teamsBox.replaceChildren(el('p', 'missing', teams.error));
+  if (pageTeams.key !== key) return void renderTeams(); // T853: another match began meanwhile: asked again for it
+  followFoes();
+  const { teams, error } = pageTeams;
+  if (!teams && error) return void teamsBox.replaceChildren(el('p', 'missing', error));
   if (!teams) return void teamsBox.replaceChildren(el('p', 'hint', 'يظهر الفريقان بعد تحميل المباراة (شاشة الانتظار).'));
   const player = (p: GameTeams['mine'][number]) => {
     const c = championList.find((x) => x.id === p.championId);
@@ -1778,12 +1825,16 @@ async function renderTeams() {
   // Best augments for this champion (team model effect, kit fit as a tie breaker) and the full build without augments.
   const champion = data?.champion;
   if (champion && data?.mode === 'mayhem') {
-    const best = [...data.augments]
-      .map((a) => ({ a, score: (effects.get(a.id)?.points ?? -9) + outsidePoints(openPoints.get(a.id), a.tierLabel) + FIT_POINTS * (fitOf(champion.id, a.ids ?? [a.id])?.score ?? 0) }))
+    const tree = treeFor(AUGMENT_TREES, data.mode, champion.id), held = [...picked];
+    // T834: with a tree, its numbers and its build, as on F7's first page; the engine's only without one
+    const best = (tree ? offeredTo(playedOnly(data.augments, effects, picked), champion.id, picked).filter((a) => !picked.has(a.id)) : [...data.augments])
+      .map((a) => ({ a, score: tree ? cachedFit(tree, a.id, held).now : (effects.get(a.id)?.points ?? -9) + outsidePoints(openPoints.get(a.id), a.tierLabel) + FIT_POINTS * (fitOf(champion.id, a.ids ?? [a.id])?.score ?? 0) }))
       .sort((x, y) => y.score - x.score)
       .slice(0, 8)
       .map(({ a }) => a);
     body.push(section('أفضل التعزيزات لبطلك', icons(best)));
+    const own = treeBuildSection();
+    if (own) return void teamsBox.replaceChildren(...body, own);
     const b = await window.lolh.engineBuild(champion.id, []);
     if (run !== teamsRun) return;
     if (!isError(b)) body.push(section('البناء الكامل', icons(b.map((x) => x.item)), el('p', 'hint', 'يتغير حين تختار تعزيزاتك من تبويب التعزيزات.')));

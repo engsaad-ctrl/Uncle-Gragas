@@ -26,6 +26,12 @@ export function myChampionInGame(gameflow: unknown, puuid: string | null | undef
   return null;
 }
 
+/** T855: the fullest list seen of each side in one match; a later read with fewer players does not drop the known ones. */
+export function fullestTeams<T>(kept: { mine: T[]; enemy: T[] } | undefined, now: { mine: T[]; enemy: T[] } | null): { mine: T[]; enemy: T[] } | null {
+  if (!kept || !now) return now ?? kept ?? null;
+  return { mine: now.mine.length >= kept.mine.length ? now.mine : kept.mine, enemy: now.enemy.length >= kept.enemy.length ? now.enemy : kept.enemy };
+}
+
 export function teamsInGame(gameflow: unknown, myChampion: number | null | undefined, myTeam?: 'ORDER' | 'CHAOS'): { mine: GamePlayer[]; enemy: GamePlayer[] } | null {
   const data = obj(obj(gameflow)?.gameData);
   const team = (v: unknown): GamePlayer[] =>

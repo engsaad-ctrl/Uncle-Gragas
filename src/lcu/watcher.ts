@@ -1,5 +1,6 @@
 import type { LcuCredentials } from './credentials.js';
 import { scrub } from './diagnostics.js';
+import { namesMatch } from './liveGame.js';
 import { DISCONNECTED, toLcuState, type LcuState } from './state.js';
 
 export type LcuGet = (path: string) => Promise<unknown>;
@@ -91,8 +92,11 @@ export class LcuWatcher {
     };
   }
 
+  private lastGame: unknown;
   private set(s: LcuState) {
-    if (JSON.stringify(s) === JSON.stringify(this.state)) return;
+    const game = namesMatch(s.phase) ? (this.lastRaw.gameflowSession as { gameData?: { gameId?: unknown } } | null | undefined)?.gameData?.gameId : this.lastGame;
+    if (JSON.stringify(s) === JSON.stringify(this.state) && game === this.lastGame) return;
+    this.lastGame = game;
     this.state = s;
     // A throwing listener is the app's error, not the client's: it must not drop the connection.
     try {

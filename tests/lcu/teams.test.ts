@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { myChampionInGame, teamsInGame } from '../../src/lcu/teams.js';
+import { fullestTeams, myChampionInGame, teamsInGame } from '../../src/lcu/teams.js';
 
 describe('myChampionInGame', () => {
   const flow = { gameData: { teamOne: [{ championId: 131, puuid: 'a' }], teamTwo: [{ championId: 222, puuid: 'c' }, { championId: 0, puuid: 'd' }] } };
@@ -12,6 +12,14 @@ describe('myChampionInGame', () => {
     expect(myChampionInGame(flow, 'd')).toBeNull();
     expect(myChampionInGame(flow, null)).toBeNull();
     expect(myChampionInGame(null, 'a')).toBeNull();
+  });
+});
+
+describe('fullestTeams (T855)', () => {
+  it('keeps the longer list of each side, and what is known when a read gives nothing', () => {
+    const a = { mine: [1, 2, 3, 4, 5], enemy: [6, 7] }, b = { mine: [1, 2], enemy: [6, 7, 8, 9, 10] };
+    expect(fullestTeams(a, b)).toEqual({ mine: a.mine, enemy: b.enemy });
+    expect(fullestTeams(a, null)).toEqual(a); expect(fullestTeams(undefined, b)).toEqual(b); expect(fullestTeams(undefined, null)).toBeNull();
   });
 });
 

@@ -23,23 +23,85 @@ export function ranksFromLive(abilities: unknown): LiveRanks | undefined {
   return Object.keys(out).length === 4 ? out : undefined;
 }
 
+const RUNNING = new Set(['GameStart', 'InProgress', 'Reconnect']);
+/** The match is over and still on screen. WaitingForStats comes first in one match of six (his own log, 12-29). */
+const ENDING = new Set(['WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'TerminatedInError']);
+/** T859: the phases whose session names a match, running or just over. */
+export const namesMatch = (phase: string): boolean => RUNNING.has(phase) || ENDING.has(phase);
+export const matchEnding = (phase: string): boolean => ENDING.has(phase);
+/** The game id a client session carries, if any. */
+const sessionId = (session: unknown): number | undefined => {
+  const id = obj(obj(session)?.gameData)?.gameId;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+};
 /** A failed LCU poll is not a new match. Keep the epoch across disconnects and temporary live-API failures. */
+/** Who plays what in a session's teams, as marks to compare two matches by; kept in memory only. */
+const sessionPlayers = (session: unknown): string[] => {
+  const data = obj(obj(session)?.gameData);
+  return [data?.teamOne, data?.teamTwo].flatMap((t) => (Array.isArray(t) ? t : [])).map(obj).flatMap((p) => (Number(p?.championId) > 0 ? [`${typeof p?.puuid === 'string' ? p.puuid : ''}:${Number(p?.championId)}`] : []));
+};
 export class MatchEpoch {
   value = 0;
-  private pending = true;
+  /** T849: the last phase seen is surely outside a match. A failed poll or a lost client leaves it as it was. */
+  between = false;
+  /** T853: its end was seen (the end screen, or a lobby after it): what comes next is another match, unless its own id says so. */
+  private ended = false;
   private id: number | undefined;
+  /** T855, T857: the ids of the matches that surely ended. The client's session can carry one on into the next match. */
+  private readonly retired = new Set<number>();
+  /** T859: the players of the match now on, and of the one before it: a session that lost its id is still told by them. */
+  private players = new Set<string>();
+  private before = new Set<string>();
+  /** T861: the id the end screen gave for the match it ends. */
+  private over: number | undefined;
+  /** Adds the players a session shows to its match, running or on its end screen (T861). The client can list them after its phase has changed. */
+  remember(phase: string, session: unknown): void {
+    const id = sessionId(session);
+    if (ENDING.has(phase) ? this.ended && (id === undefined || id === this.id || id === this.over) : this.value > 0 && !this.ended && RUNNING.has(phase) && !this.holdsEnded(phase, session)) for (const p of sessionPlayers(session)) this.players.add(p);
+  }
+  /** T861: which match and players the page's teams belong to; it changes when the match gets its id, so what was read before that is read again. */
+  get roster(): string { return this.between ? '' : `${this.value}|${this.id ?? ''}|${this.stale ? 'held' : ''}`; }
+  /** T855: the session last seen in a match still held the ended match's id: its teams and id are not this match's. */
+  stale = false;
   /** The client's game id of the current match, once read (T308: the offer log joins with the collected games by it). */
   get gameId(): number | undefined { return this.id; }
+  /** T857: the session still holds a match that ended: neither its id, its teams nor his champion in it belong to the one now on. Asked before or after observe. */
+  holdsEnded(phase: string, session: unknown): boolean {
+    const id = sessionId(session);
+    if (id === undefined) { const now = RUNNING.has(phase) ? sessionPlayers(session) : [], of = this.ended ? this.players : this.before; return now.length > 0 && now.every((p) => of.has(p) || this.before.has(p)); }
+    return this.retired.has(id) && !(id === this.id && !this.between && !RUNNING.has(phase)); // the end screen still shows its own match
+  }
   observe(phase: string, session: unknown): boolean {
-    if (['None', 'Lobby', 'ChampSelect', 'EndOfGame', 'PreEndOfGame'].includes(phase)) this.pending = true;
-    if (phase !== 'InProgress') return false;
-    const rawId = obj(obj(session)?.gameData)?.gameId;
-    const id = typeof rawId === 'number' && Number.isSafeInteger(rawId) && rawId > 0 ? rawId : undefined;
-    const changed = this.pending || (id !== undefined && this.id !== undefined && id !== this.id);
-    if (changed) { this.value++; this.id = id; }
-    this.pending = false;
-    if (id !== undefined) this.id = id;
-    return changed;
+    const read = sessionId(session);
+    // The end screen still belongs to the match it ends; a lobby or champion selection is outside any. None may be a client starting again inside one.
+    if (['Lobby', 'Matchmaking', 'ReadyCheck', 'ChampSelect'].includes(phase)) this.ended = this.between = true;
+    if (ENDING.has(phase)) {
+      this.ended = true;
+      // T857: the end screen can be the first to name its match.
+      if (this.value > 0 && !this.between && read !== undefined && !this.retired.has(read)) this.id ??= read;
+      if (read !== undefined && !this.retired.has(read)) this.over = read;
+      this.remember(phase, session);
+      if (read !== undefined) this.retired.add(read);
+    }
+    if (this.ended && this.id !== undefined) this.retired.add(this.id);
+    if (!RUNNING.has(phase)) return false;
+    this.stale = this.holdsEnded(phase, session);
+    // T865: only play begins a match or gives it its id: what the client holds while it loads or reconnects may be an older one's.
+    if (phase !== 'InProgress') {
+      // T867: a later id there (a server counts its games up) says the known match is over, though its end was not seen: a client lost across it.
+      if (!this.stale && read !== undefined && this.id !== undefined && read > this.id) { this.ended = true; this.retired.add(this.id); }
+      this.between = this.ended; return false;
+    }
+    const id = this.stale ? undefined : read;
+    // No id to trust: it is a new match only after an end, or at the very first. One already running goes on.
+    if (id === undefined) { if (!this.ended && this.value > 0) return false; }
+    else if (!this.ended && this.value > 0 && (this.id === undefined || this.id === id)) { this.id = id; this.remember(phase, session); return false; } // the same match, or its id at last
+    if (this.id !== undefined) this.retired.add(this.id); // T857: another id took its place
+    if (this.players.size) { this.before = this.players; this.players = new Set(); }
+    this.value++; this.id = id; this.over = undefined;
+    this.ended = this.between = false;
+    this.remember(phase, session);
+    return true;
   }
 }
 
