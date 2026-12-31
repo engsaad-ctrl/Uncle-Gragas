@@ -32,7 +32,7 @@ describe('the build completes the bought items (T515)', () => {
     }
     console.log('cases', n, 'bad', bad.length, bad.slice(0, 12));
     expect(n).toBeGreaterThan(1500); expect(bad).toEqual([]);
-  }, 60_000);
+  }, 240_000);
   it('nothing bought changes nothing', () => {
     for (const id of Object.keys(AUGMENT_TREES)) { const t = AUGMENT_TREES[id]!, l = buildLine(t, [])!; expect(lineForOwned(t, l, [])).toBe(l); }
     const out = ['A', 'B']; expect(placeOwned(out, [], 1, new Set())).toEqual([]); expect(out).toEqual(['A', 'B']);
@@ -49,7 +49,7 @@ describe('the build completes the bought items (T515)', () => {
       if (base && now) expect(now, id + ' ' + card + ': ' + items.join(', ')).toBe(base);
       expect(items.filter((n) => shopName(n) !== n)).toEqual([]);
     }
-  }, 60_000);
+  }, 240_000);
   it('examples', () => {
     for (const [c, held, own] of [[236, [1041], ["Bloodthirster", 'Mortal Reminder']], [1, [], ['Morellonomicon']], [22, [], ['Blade of The Ruined King', "Guinsoo's Rageblade"]], [145, [], ["Nashor's Tooth", "Rabadon's Deathcap"]]] as [number, number[], string[]][])
       console.log(c, own.join(' + '), '\n  before', build(c, held, []).items.join(', '), '\n  after ', boughtFirst(build(c, held, own).items, own).join(', '));

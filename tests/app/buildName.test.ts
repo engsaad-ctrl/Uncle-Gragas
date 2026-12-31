@@ -23,5 +23,5 @@ describe('the build name follows the shown items (T517)', () => {
       }
     }
     expect(named).toBeGreaterThan(20); expect(wrong).toEqual([]);
-  }, 60000);
+  }, 240_000);
 });

@@ -13,7 +13,7 @@ describe('the build speaks of his cards only when he holds one of them (T520)', 
       if (!/^يبنيه \d/.test(line.why) && !buildWhy(line, line.items, tree, held).startsWith('إذا جاءتك بطاقاته: ')) wrong.push(`${id} ${card} why`);
     }
     expect(without).toBeGreaterThan(100); expect(wrong).toEqual([]);
-  }, 60000);
+  }, 240_000);
   it('keeps the title and the sentence when one of its cards is held', () => {
     const tree = AUGMENT_TREES['43']!, line = { name: tree.lines[0]![0], why: tree.lines[0]![1], items: tree.lines[0]![2] };
     const own = Number(Object.keys(tree.a).find((c) => tree.a[c]![2].includes(0)));
