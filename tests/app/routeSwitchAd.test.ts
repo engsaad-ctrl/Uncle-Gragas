@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLine, isSwitched, routeOfItems, ROUTE_BASE, ROUTE_SWITCH_STEP } from '../../src/app/augmentTree.js';
+import { buildLine, isSwitched, T980, routeOfItems, ROUTE_BASE, ROUTE_SWITCH_STEP } from '../../src/app/augmentTree.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 
 // T471 V3 (owner «لا اترك المجال للبطاقات لا تحكمها»): the cards can switch the build to the ad route; the champion's own win with the
@@ -16,10 +16,11 @@ describe('ad route switch led by the cards (T471 V3, T474)', () => {
     expect(switchedTo('360', [1047, 1214])).toBe('ad');
   });
   it('the champion alone never switches: Ashe and Akali stay on their line (V2 switched them)', () => {
-    for (const [cid, held] of [['22', [3171, 3078]], ['84', [2083, 1019]]] as const) {
+    T980.on = false; // this rule by itself: with T980 POWER no longer turns Ashe at all
+    try { for (const [cid, held] of [['22', [3171, 3078]], ['84', [2083, 1019]]] as const) {
       expect(switchedTo(cid, [...held], { veto: false, rankCards: false })).toBe('ad');
       expect(switchedTo(cid, [...held])).toBeUndefined();
-    }
+    } } finally { T980.on = true; }
   });
   it('the champion vetoes a card switch its players lose with: Kayle stays, Tristana takes on-hit', () => {
     expect(switchedTo('10', [3081, 1071], { on: false })).toBe('ad');

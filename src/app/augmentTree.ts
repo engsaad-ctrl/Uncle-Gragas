@@ -1,4 +1,5 @@
 import { ITEM_TAGS } from '../ai/cardStatData.js';
+import { MANA_MAGES } from './buyOrder.js';
 import { FOE_SUSTAIN } from '../ai/foeSustainData.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
@@ -26,6 +27,7 @@ import { PAIR_BUY } from '../ai/pairBuyData.js';
 import { CARD_ITEM_WIN } from '../ai/cardItemWinData.js';
 import { CARD_PULL, PULL_GROUP } from '../ai/cardPullData.js';
 import { ROUTE_SWITCH } from '../ai/routeSwitchData.js';
+import { START_STAYS } from '../ai/startStaysData.js';
 import { BOOTS_WIN } from '../ai/bootsWinData.js';
 import { LINK_NAME } from '../ai/linkWhyData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN, type StrongRoute } from '../ai/strongCardData.js';
@@ -136,7 +138,11 @@ const stylesOf = (id: number) => (AUGMENT_TAGS[id]?.tags ?? []).filter((t) => t.
 export const CRIT_CAP_STEP = 4;
 // Item crit comes from the game item text (ITEM_CRIT, made by bundle-trees.mjs), not a hand list.
 const critOf = (id: number) => AUGMENT_CRIT[String(id)] ?? 0;
-export const critHeld = (tree: CompactTree, held: number[]) => (buildLine(tree, held)?.items.reduce((s, i) => s + (ITEM_CRIT[i] ?? 0), 0) ?? 0) + held.reduce((s, h) => s + critOf(h), 0);
+/** T998: one crit count for the card number, the spill step and the quest slot: twin ids once, and doubled on Yasuo and Yone (their passive). */
+const critTimes = (champion: number | string | undefined): number => (ALT_CHAMPS[String(champion)]?.kc?.x2 ? 2 : 1);
+const critTotal = (champion: number | string | undefined, items: readonly string[], held: readonly number[]): number =>
+  (items.reduce((s, i) => s + (ITEM_CRIT[i] ?? 0), 0) + [...new Set(held.map(oneId))].reduce((s, h) => s + critOf(h), 0)) * critTimes(champion);
+export const critHeld = (tree: CompactTree, held: number[], shown?: readonly string[]) => critTotal(champOf(tree), shown ?? buildLine(tree, held)?.items ?? [], held);
 
 /** Owner 2026-11-27 «اضف نسبة توافق مع كل ابلتي»: Mayhem picks Q, W or E for a chosen-ability card on every offer. With the key he reads
  *  on the card, its fit drops by up to ABILITY_STEP below the champion's best key for that card (ABILITY_FIT from his ability sheet). */
@@ -281,7 +287,10 @@ export const SITE_WEIGHTS = { card: 30 };
  *  knowledge/aug-item-trial-2026-12-03/cap-calibrate.mjs): Zwag's Arcane Axiom first; fit-win r keeps half the tables' gain
  *  (19,199 unseen NA games, test-clean tables: no cap 0.0890, cap 0 0.0580, cap 20 0.0753; 3,979 newer NA games: 0.0986, 0.0584, 0.0790);
  *  creator agreement 50.4% -> 55.6% (1,404 rounds). */
-export const STATS_CAP = { points: 20 };
+export const STATS_CAP = { points: 20, scale: 60 };
+/** T998: 78% of the picks sat at the cap, so a card worth +1.8 win points and one worth +4.7 got the same 20. The limit stays (thinking decides, tables adjust);
+ *  the way to it is now gradual. scale 0 = the old hard cap. */
+export const statsPoints = (raw: number): number => (!Number.isFinite(STATS_CAP.points) ? raw : STATS_CAP.scale > 0 ? STATS_CAP.points * Math.tanh(raw / STATS_CAP.scale) : Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, raw)));
 /** T396: the sites' reason texts. They come last in `because`; a board that shows one reason skips them for the tree's own why. */
 export const SITE_WHY = { up: 'قوي على بطلك في المواقع.', down: 'ضعيف على بطلك في المواقع.' } as const;
 export const isSiteWhy = (s: string) => s === SITE_WHY.up || s === SITE_WHY.down;
@@ -309,11 +318,12 @@ export const ownPoints = (tree: CompactTree, id: number): number => {
 export function fitOffer(tree: CompactTree, offered: number[], held: number[] = [], enemy?: EnemyCounts, ability?: AbilityPick, shown?: string[]): TreeFit[] {
   if (altTree) return altOffer(tree, offered, held, enemy, ability);
   // the tree's own line and the direction are found once (buildLine would find the tree's line again)
-  const def = held.length ? defaultLine(tree, held) : undefined;
-  const hid = held.length ? hiddenIndex(tree, held, def) : -1;
+  const dir = dirCards(tree, held); // T980: the cards that may turn the build
+  const def = held.length ? defaultLine(tree, dir) : undefined;
+  const hid = held.length ? hiddenIndex(tree, dir, def) : -1;
   const treeFollowed = hid >= 0 ? hiddenAt(tree, hid) : def;
   // T462 (self-review): the penalties follow the line actually shown, so after a route switch (T459) the switched build, not the old line
-  const switched = held.length ? routeSwitch(tree, held, treeFollowed) : undefined, followed = switched ?? treeFollowed;
+  const switched = held.length ? routeSwitch(tree, dir, treeFollowed) : undefined, followed = switched ?? treeFollowed;
   // T462 (owner: the first card sets the build route): how much each offered card adds to the best build route its cards point to
   const baseRoute: string | undefined = treeFollowed ? lineRoute(treeFollowed.items) : lineRoute(tree.lines[0]?.[2] ?? []);
   const champ = (() => { if (!champReady) { for (const [c, t] of Object.entries(AUGMENT_TREES)) champByTree.set(t, c); champReady = true; } return champByTree.get(tree); })();
@@ -336,7 +346,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
   const hiddenHeld = hid >= 0 ? new Set(held.filter(inHidden).map(oneId)).size : 0;
   // (a direction line copied from a tree line keeps that line's name, so followedIdx still finds the tree line and its cards)
   const inFollowed = (id: number) => (followedIdx >= 0 && linesOf(id).includes(followedIdx)) || inHidden(id);
-  const have = critHeld(tree, held);
+  const have = critHeld(tree, held, shown), critX = critTimes(champ);
   const heldPerLine = new Map<number, number>();
   // (a card held under two twin ids counts once per line: Codex T420 re-review P2)
   const seenCard = new Set<number>();
@@ -360,7 +370,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const rules = altTree ? [] : tree.after.filter(([h, b]) => b === id && held.includes(h));
     const after = AFTER_WEIGHT * rules.reduce((s, r) => s + r[2], 0);
     const heldStyles = new Set(held.flatMap(stylesOf));
-    const lost = Math.min(critOf(id), Math.max(0, have + critOf(id) - 100));
+    const lost = Math.min(critOf(id), Math.max(0, have + critOf(id) * critX - 100) / critX);
     const shared = stylesOf(id).filter((st) => heldStyles.has(st) && !(st === 'crit' && lost > 0)).slice(0, 3);
     const foes = teamRules(enemy, id);
     const cap = (CRIT_CAP_STEP * lost) / 25;
@@ -371,7 +381,7 @@ export function fitOffer(tree: CompactTree, offered: number[], held: number[] = 
     const aug = augmentPart(id, held);
     const sp = sitePoints(tree, id), site = SITE_WEIGHTS.card * sp; // T396
     // T399: the win-rate tables (card strength + sites) adjust the tree's reasoned score but never move it by more than STATS_CAP.
-    const stats = Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, aug.strength + site));
+    const stats = statsPoints(aug.strength + site);
     // T399 (Codex review P2): a table's reason is shown only when the capped move it fed points the same way (no "wins more" on a card the cap left at zero or pushed down)
     const siteWhy = SITE_WEIGHTS.card > 0 && sp >= 1.5 && stats > 0 ? [SITE_WHY.up] : SITE_WEIGHTS.card > 0 && sp <= -1.5 && stats < 0 ? [SITE_WHY.down] : [];
     const own = ownPoints(tree, id); // T509
@@ -447,7 +457,8 @@ export const abilityFits = (tree: CompactTree, champion: number | undefined, id:
 /** The line whose items the build page shows (owner 2026-11-27: the tree's build first). T349 (owner 2026-12-01 «نعم، طبّقه»): the main
  *  line (strongLine: the strongest when clearly stronger, else the popular one), else the tree's first line. It is also the followed line in
  *  fitOffer (kindNow, T340, T343, T346), so the penalties follow the line actually shown. */
-export const buildLine = (tree: CompactTree, held: number[]) => { if (altTree) { const alt = altLineView(tree, held); if (alt) return alt; } const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); const line = j >= 0 ? hiddenAt(tree, j) : def; return routeSwitch(tree, held, line) ?? line; };
+export const buildLine = (tree: CompactTree, held: number[]) => { if (altTree) { const alt = altLineView(tree, held); if (alt) return alt; } return mainLine(tree, dirCards(tree, held)); };
+const mainLine = (tree: CompactTree, held: number[]) => { const def = defaultLine(tree, held); const j = hiddenIndex(tree, held, def); const line = j >= 0 ? hiddenAt(tree, j) : def; return routeSwitch(tree, held, line) ?? line; };
 /** T459 (owner 2026-12-14 «جميع الشخصيات ... اي بلد ... تبدا من التعزيز الاول مسار البلد ويتبعها الايتمات والتعزيزات الاخرى»): the FIRST
  *  card sets the build route, the next cards add to it. Score of route R = the first card's win points for building R (pooled over
  *  champions, plus this champion's own shrunk deviation) + each later card's points for R (src/ai/routeSwitchData.ts, TRAIN, difference in
@@ -520,6 +531,9 @@ function meleeRoute(champ: string, ids: readonly number[]): string | undefined {
   const cards = ids.map(cardText).filter((c) => !!c), side = cards.reduce((n, c) => n + Math.sign(c.sd), 0);
   return side < 0 || cards.some((c) => !c.r.includes('onhit') && [...c.h.flat(), ...c.s.flat()].includes('crit')) ? undefined : 'onhit';
 }
+/** T993 (creators' review 2026-12-31, Yunara): the support build is healing and shielding items; without a heal or shield for allies in the kit or on a held card they do nothing, so the games' tables cannot turn him to it. */
+export const T993 = { on: true };
+const helpsAllies = (champ: string, ids: readonly number[]): boolean => HEALS.some((x) => ALT_CHAMPS[champ]?.has.includes(x)) || ids.some((h) => { const c = cardText(h); return !!c && (c.r.includes('enchanter') || [...c.g, ...c.e, ...c.h.flat()].some((x) => HEALS.includes(x))); });
 /** T459/T462: the route is a path decided pick by pick (Codex T460 P1-2): before any switch, the route to beat is the tree line's route for
  *  the cards held so far; once a card switches it, the next cards must beat the new route by min to switch again. The why gives the
  *  margin that made the switch. */
@@ -532,6 +546,7 @@ export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, 
     const pre = ids.slice(0, i), inc = cur ?? strictRoute(treeLineAt(tree, pre)?.items ?? []), incS = inc ? routePoints(champ, pre, inc) : 0;
     let top: [string, number] | undefined;
     for (const r of ROUTE_SWITCH_STEP.routes) { if (r === inc || !ROUTE_SWITCH.tpl[`${champ}|${r}`]) continue; const tp = ROUTE_SWITCH.tpl[`${champ}|${r}`]![1]; if (ROUTE_SWITCH_STEP.tplCheck && strictRoute(tp) !== r) continue;
+      if (T993.on && r === 'supp' && ALT_CHAMPS[champ] && !helpsAllies(champ, pre)) continue;
       const c = routePoints(champ, pre, r) - incS; if (vetoed(r, c, min)) continue; const g = c + baseGap(champ, r, inc);
       if (ROUTE_BASE.rankCards) { if (g >= min && (!top || c > top[1])) top = [r, c]; } else if (!top || g > top[1]) top = [r, g]; }
     if (top && top[1] >= min) { cur = top[0]; margin = top[1]; }
@@ -541,6 +556,63 @@ export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, 
   const items = [...ROUTE_SWITCH.tpl[`${champ}|${cur}`]![1]]; SWITCHED.set(items, cur);
   if (melee) return { name: 'بلد سرعة هجوم مع تعزيزاتك', why: 'بطاقتك تخليك تضرب من قريب وتعطيك سرعة هجوم وسرقة صحة: أغراض تقوّي كل ضربة.', items };
   return { name: `بلد ${ROUTE_AR[cur] ?? cur} مع تعزيزاتك`, why: `تعزيزاتك تقلب البلد إلى ${ROUTE_AR[cur] ?? cur}: من فعلها مثلك فاز أكثر بنحو ${Math.round(margin)} نقاط.`, items };
+}
+/** T980 (creators' review 2026-12-31): the games' tables let every held card vote for a line, so Stats!, Snowday or Donation alone turned Irelia, Ashe
+ *  or Malphite to an AP build. A card whose text names no damage side does not turn the build to another one: when the line with it is of another
+ *  damage kind than the line without it, the line of the other cards stays. Two steps: cards that name neither damage nor toughness or support
+ *  keep any kind; cards that name toughness only (or both damage sides, as Goliath) may still turn to a tank, not from AD to AP or back. A card
+ *  that feeds abilities or the ultimate (Can't Touch This, BEES!!!) may turn the build only to a side the champion's kit grows with. */
+export const T980 = { on: true };
+const DAMAGE_WORDS = new Set(['ad', 'ap', 'as', 'crit', 'onhit', 'onhit_more', 'attack', 'dot', 'pen', 'hybrid', 'caster', 'ap_burst', 'ap_dot', 'item_quest', 'spellblade', 'range', 'long_range', 'mana', 'spin', 'proc']);
+const TOUGH_WORDS = new Set(['hp', 'armor', 'mr', 'tank', 'bruiser', 'low_hp', 'death', 'hsp', 'enchanter', 'heal_ally', 'shield_ally', 'heal_self', 'shield_self', 'vamp']);
+/** T986 (review T985): With Haste and Recursion are called caster cards, but haste serves every kit; Erosion and Thread the Needle work on both resistances (Gift of the Drowned is lethality and turns health into it: it keeps its say); Master of Duality pays both sides; Apex Inventor hastens items. */
+export const T986 = { on: true };
+const HASTE_ONLY = new Set(['haste', 'ms', 'own_haste']);
+const noSide = (c: { g: string[]; h: string[][]; s: string[][]; r: string[]; e: string[] }): boolean => {
+  const all = [...c.g, ...c.h.flat(), ...c.s.flat()];
+  return (all.length > 0 && all.every((x) => HASTE_ONLY.has(x))) || (c.g.includes('pen') && c.r.length === 0 && !c.e.length) || (c.g.includes('ad') && c.g.includes('ap') && c.s.some((x) => x.includes('attack')) && c.s.some((x) => x.includes('ability'))) || c.h.some((x) => x.includes('item_active'));
+};
+const says = (id: number, words: ReadonlySet<string>): boolean => {
+  const c = cardText(id); if (!c) return true; // no text: leave the card its say
+  if (words === DAMAGE_WORDS && T986.on && noSide(c)) return false;
+  const both = c.g.includes('ad') && c.g.includes('ap'), g = both ? c.g.filter((x) => x !== 'ad' && x !== 'ap') : c.g;
+  return [...g, ...c.e, ...c.r, ...c.h.flat(), ...c.s.filter((x) => !(x.includes('attack') && x.includes('ability'))).flat()].some((x) => words.has(x)) || (words === DAMAGE_WORDS && c.sd !== 0);
+};
+const castCard = (id: number): boolean => { const c = cardText(id); return !!c && (c.g.includes('ult_haste') || c.s.some((x) => !x.includes('attack') && (x.includes('ult') || x.includes('ability')))); };
+/** T981 (creators' review, Taric): Enchanting Butterflies or Circle of Death grow with heals and shields, yet the games' tables turned Taric's
+ *  healing build to a tank line without one healing item. Such a card, on a champion who heals or shields allies, keeps the line that has them. */
+export const T981 = { on: true };
+const HEALS = ['hsp', 'heal_ally', 'shield_ally'];
+const GIFT_OF_THE_DROWNED = 'Gift of the Drowned'; // its penetration is lethality
+const sideOf = (id: number): 'ad' | 'ap' | undefined => { const c = cardText(id); if (!c) return undefined; const ad = c.g.includes('ad') || c.n === GIFT_OF_THE_DROWNED, ap = c.g.includes('ap'); return ad === ap ? undefined : ad ? 'ad' : 'ap'; };
+const healCard = (id: number): boolean => { const c = cardText(id); return !!c && !c.s.some((g) => g.includes('attack')) && [...c.h, ...c.s].some((g) => g.some((x) => HEALS.includes(x)) && !g.includes('heal_self') && !g.includes('shield_self')); };
+const healItems = (l: LineView | undefined) => (l?.items ?? []).filter((n) => ITEM_TAGS[n]?.hsp || (T986.on && (ALT_ITEMS[n]?.includes('hsp') || (ALT_ITEMS[n]?.includes('heal_ally') && !ALT_ITEMS[n]?.includes('mpen'))))).length;
+const dirSeen = new WeakMap<CompactTree, { key: string; out: number[] }>(); // the screen asks for the same cards many times
+export function dirCards(tree: CompactTree, held: number[]): number[] {
+  return stayCards(tree, turnCards(tree, held));
+}
+/** T998: the evidence for START_STAYS is about that card held alone, so it counts only while no other held card names a direction; a second
+ *  such card, a stat card or a card he took before Jeweled Gauntlet brings the whole hand back as it was. */
+const stayCards = (tree: CompactTree, held: number[]): number[] => {
+  const no = START_ROUTE.stays && !altTree ? START_STAYS[champOf(tree) ?? ''] : undefined; if (!no) return held;
+  const own = held.filter((h) => no.includes(h)); if (new Set(own.map((h) => DIRECTION_TWIN[String(h)] ?? h)).size !== 1) return held;
+  const rest = held.filter((h) => !no.includes(h)); return rest.some((h) => says(h, DAMAGE_WORDS) || says(h, TOUGH_WORDS) || castCard(h) || healCard(h) || sideOf(h) !== undefined) ? held : turnCards(tree, rest);
+};
+function turnCards(tree: CompactTree, held: number[]): number[] {
+  if (!T980.on || altTree || !held.length || (held.every((h) => says(h, DAMAGE_WORDS)) && !(T981.on && held.some(healCard)) && !(T986.on && held.some(sideOf)))) return held;
+  const key = `${T981.on}:${T986.on}:${T998.supp}:${T998.second}:${START_ROUTE.on}:${held.join()}`, was = dirSeen.get(tree); if (was?.key === key) return [...was.out];
+  const kind = (cards: number[]) => buildKind(mainLine(tree, cards)?.items ?? []);
+  // T998: a healing build and a damage build of a support both read as AP; a card that names no side does not turn one into the other
+  const healing = (cards: number[]) => lineRoute(mainLine(tree, cards)?.items ?? []) === 'supp';
+  let out = held;
+  const grows = ALT_CHAMPS[champOf(tree) ?? '']?.sc ?? [], to = kind(held), feeds = (h: number) => to !== null && grows.includes(to) && castCard(h);
+  const loud = held.filter((h) => { const c = T986.on ? cardText(h) : undefined; return !!c && noSide(c) && kind(held) === null; }).length ? held : held.filter((h) => feeds(h) || says(h, DAMAGE_WORDS) || says(h, TOUGH_WORDS)); if (loud.length < out.length && (kind(out) !== kind(loud) || (T998.supp && healing(out) !== healing(loud)))) out = loud;
+  // T998: when his first card names a direction, a later card that names none does not move him (a route his cards add up to, T462, stays) between a tank line and a damage line
+  if (T998.second && out.length > 1) { const loud2 = held.filter((h) => feeds(h) || says(h, DAMAGE_WORDS) || says(h, TOUGH_WORDS) || castCard(h) || healCard(h) || sideOf(h) !== undefined), route = (c: number[]) => lineRoute(mainLine(tree, c)?.items ?? []); if (loud2.includes(held[0]!) && loud2.length < out.length && !isSwitched(mainLine(tree, out)) && (route(out) === 'tank') !== (route(loud2) === 'tank')) out = loud2; }
+  const side = out.filter((h) => feeds(h) || says(h, DAMAGE_WORDS)); if (side.length < out.length) { const a = kind(out), b = kind(side); if (a && b && a !== b) out = side; }
+  if (T986.on) { const to2 = kind(out), against = (h: number) => (to2 === 'ad' || to2 === 'ap') && sideOf(h) !== undefined && sideOf(h) !== to2, rest = out.filter((h) => !against(h)); if (rest.length < out.length && kind(rest) !== to2) out = rest; }
+  if (T981.on && out.some(healCard) && HEALS.some((x) => ALT_CHAMPS[champOf(tree) ?? '']?.has.includes(x)) && !healItems(mainLine(tree, out))) { const hc = out.filter(healCard).reverse(), tries = [...(T986.on && hc.length > 1 ? hc.map((x) => out.filter((h) => h !== x)) : []), out.filter((h) => !healCard(h))]; const rest = tries.find((r) => healItems(mainLine(tree, r))); if (rest) out = rest; }
+  dirSeen.set(tree, { key, out: [...out] }); return out;
 }
 /** T511 (owner 2026-12-16 «بلد زواق اصح», Shaco with Jeweled Gauntlet): with Jeweled Gauntlet the abilities crit, so a plain crit chance card
  *  taken after it feeds the AP build too; its usual lean to crit items no longer turns that build away from AP. Only where this champion's
@@ -558,7 +630,15 @@ export function lineCards(tree: CompactTree, held: number[]): number[] {
 }
 /** The tree's own line for these cards, before any direction. */
 // T420 (Codex review P2): with no strength data and no card signal, the most built line (popularLine), so the line agrees with its title.
-const defaultLine = (tree: CompactTree, held: number[]) => strongLine(tree, held) ?? popularLine(tree, held);
+/** T998 (12-31): the start with no card that gives a direction. champion -> build type: common (25%+ of its games on a second games source, 19M games of
+ *  16.24) and 2+ points above the type of the most built line both there and in our own games (ROUTE_SWITCH.base). Made by the rule in
+ *  T998-all-sources/src/common.mjs. A held direction card is never overruled by it (T372: strength alone does not flip his cards' build). */
+export const START_ROUTE = { on: true, stays: true, by: { '35': 'ap' } as Record<string, string> };
+const startLine = (tree: CompactTree): LineView | undefined => {
+  const c = champOf(tree), r = START_ROUTE.on && c !== undefined ? START_ROUTE.by[c] : undefined; if (!r) return undefined;
+  const i = tree.lines.findIndex((l) => lineRoute(l[2]) === r); return i >= 0 ? lineAt(tree, i) : undefined;
+};
+const defaultLine = (tree: CompactTree, held: number[]) => (held.length ? undefined : startLine(tree)) ?? strongLine(tree, held) ?? popularLine(tree, held);
 /** T418 (RESULTS.md Phase 17b, chosen on even ids): switch when the most likely kind is at least this likely. toTop: also switch to the
  *  champion's most common kind when the tree's line is another kind (false = only away from the usual build; owner's choice). */
 export const DIRECTION = { p: 0.4, toTop: true };
@@ -689,7 +769,7 @@ function strongLeads(tree: CompactTree, held: number[], s: LineStrength | undefi
 }
 /** T420 (Codex review P2): the shown line is the measured strongest one (not a direction switch, and strength data leads), so a
  *  win-point comparison with the popular line may be shown. */
-export const strongShown = (tree: CompactTree, held: number[]) => hiddenIndex(tree, held) < 0 && strongLeads(tree, held, strengthOf(tree)) && !isSwitched(buildLine(tree, held));
+export const strongShown = (tree: CompactTree, cards: number[], held = dirCards(tree, cards)) => hiddenIndex(tree, held) < 0 && strongLeads(tree, held, strengthOf(tree)) && !isSwitched(buildLine(tree, held));
 /** T420 (Codex re-review P3): the line most players build, shown under the main line only when it differs from it by more than 3
  *  non-boot items (the same rule altLine uses), else undefined. */
 export function popularOther(tree: CompactTree, held: number[], shown: LineView | undefined): LineView | undefined {
@@ -709,6 +789,7 @@ export function holdsLine(tree: CompactTree, held: readonly number[], line: { na
 }
 /** T349: the main line's title: «أقوى خط …» when the strong line leads, else «خطك …» (the popular line, no clearly stronger one). */
 export function lineTitle(tree: CompactTree, held: number[], s: LineStrength | undefined = strengthOf(tree)): string {
+  held = dirCards(tree, held); // T980
   if (held.length && isSwitched(buildLine(tree, held))) return 'بلد تعزيزاتك'; // T462 (Codex T460 P2-7)
   if (hiddenIndex(tree, held) >= 0) return 'خطك مع بطاقاتك'; // T418: the player's own choice, never «أقوى»
   const strong = strongLeads(tree, held, s);
@@ -789,10 +870,10 @@ let questItems = new Set<string>(); // set by adaptItems: a held card's quest li
 // An item in two groups (Archangel's, Terminus) conflicts with both: its group is their union.
 // T455 (Codex T454 P1): one item under two names (Seraph's Embrace is Archangel's Staff) is one item; two items clash when they are one
 // item or share a unique group, unless one held quest needs both (Ultra Hydra's three Hydras; Stridebreaker still clashes with them).
-const CANON_ITEM: Record<string, string> = { Muramana: 'Manamune', "Seraph's Embrace": "Archangel's Staff", Fimbulwinter: "Winter's Approach" };
+const CANON_ITEM: Record<string, string> = { Muramana: 'Manamune', "Seraph's Embrace": "Archangel's Staff", Fimbulwinter: "Winter's Approach", 'Diadem of Songs': 'Whispering Circlet', 'Rite of Ruin': 'Rite Of Ruin' /* T949: the win tables hold the shop's names */ };
 const canonItem = (n: string) => CANON_ITEM[n] ?? n;
 const hasItem = (list: readonly string[], it: string) => list.some((x) => canonItem(x) === canonItem(it));
-const clashes = (a: string, b: string, quest: ReadonlySet<string>) => canonItem(a) === canonItem(b) || (ITEM_GROUPS.some((g) => g.includes(a) && g.includes(b)) && !(quest.has(a) && quest.has(b)));
+const clashes = (a: string, b: string, quest: ReadonlySet<string>) => canonItem(a) === canonItem(b) || (ITEM_GROUPS.some((g) => (g.includes(a) || g.includes(canonItem(a)) || g.includes(shopName(a))) && (g.includes(b) || g.includes(canonItem(b)) || g.includes(shopName(b)))) && !(quest.has(a) && quest.has(b)));
 /** T480 (Codex review 5, knowledge/codex-claude/T480-review5-fixes): alias = win tables read an item under its other name (they hold
  *  Muramana, the lines Manamune); sheen = Upgrade Sheen needs a finished Spellblade item, not the Sheen part; needRank = an any-of need takes
  *  the option of the build's kind with the best champion number; fillRank = fillers by the champion number; basis = winItems compares two
@@ -915,7 +996,7 @@ const buys = (row: { in: string[] }, champion: number | undefined): readonly str
 const rareBlocked = (row: { in: string[] }, champion: number | undefined, out: readonly string[], i: number, it: string, more: readonly string[] = []): boolean => {
   const rare = (x: string) => !row.in.includes(x) && (buys(row, champion).includes(x) || more.includes(x));
   if (!rare(it) && !out.some(rare)) return false;
-  return ['mr', 'armor'].some((t) => !!ALT_ITEMS[out[i]]?.includes(t) && !ALT_ITEMS[it]?.includes(t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && !!ALT_ITEMS[x]?.includes(t)));
+  return ['mr', 'armor'].some((t) => defends(out[i]!, t) && !defends(it, t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && defends(x, t)));
 };
 /** T481 fill 'win': the item his players buy (ITEM_WIN in-list) that wins most with the held cards (as winItems), of the given kind, not in
  *  the build, no clash, the kept route's. */
@@ -938,6 +1019,8 @@ function bestWinItem(champion: number | undefined, held: number[], have: string[
  *  and T518 stands: a crit build keeps 3 crit items. 239,780 players in newer games, same champion, item count and card crit: the wasted item wins
  *  1.19 points less (0.59 to 1.79). */
 export const CRIT_SPILL = { on: true };
+/** T976: what that step brings in for an attack-speed item must give attack speed or attack damage too; ITEM_KIND alone calls Phantom Dancer and Jak'Sho the same. */
+export const T976 = { on: true };
 function critSpill(items: string[], champion: number | undefined, held: number[], keep: ReadonlySet<string>, quest: ReadonlySet<string>): { items: string[]; swaps: ItemSwap[] } {
   const out = [...items], swaps: ItemSwap[] = [], row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
   if (!CRIT_SPILL.on || !row) return { items: out, swaps };
@@ -948,7 +1031,9 @@ function critSpill(items: string[], champion: number | undefined, held: number[]
     const from = out.map((x, i) => ({ x, i, v: winAt(row.b, x) ?? 0 })).filter(({ x }) => crit(x) > 0 && crit(x) * times <= spare && !ALT_CRIT_AMP.includes(x) && !(ALT_PEN_PCT.includes(x) && pens() === 1) && !keep.has(x) && !BOOTS.test(x)).sort((a, b) => a.v - b.v || b.i - a.i);
     let done = false;
     for (const { x, i } of from) {
-      const it = bestWinItem(champion, held, out.filter((_, j) => j !== i), ITEM_KIND[x] ?? '-', quest, (n) => crit(n) > 0 || mixesSupport(n) || badSwap(out, i, n));
+      const pick = (kind: string | undefined, no: (n: string) => boolean = () => false) => bestWinItem(champion, held, out.filter((_, j) => j !== i), kind, quest, (n) => crit(n) > 0 || mixesSupport(n) || badSwap(out, i, n) || no(n)), still = (n: string) => !ITEM_TAGS[n]?.as && !ITEM_TAGS[n]?.ad;
+      let it = pick(ITEM_KIND[x] ?? '-');
+      if (it && T976.on && ITEM_TAGS[x]?.as && still(it)) it = pick(undefined, still);
       if (!it) continue;
       swaps.push({ out: x, in: it, why: 'الحرجة وصلت 100%:' }); out[i] = it; done = true; break;
     }
@@ -957,12 +1042,30 @@ function critSpill(items: string[], champion: number | undefined, held: number[]
 }
 /** T939: on tanks by role a win swap brings no crit item unless the build or a held card has crit (owner 12-20), and never takes the only magic-resist or the only armor item. */
 export const T939 = { on: true };
+/** T952: see edit note above winItems: one defence item of a tank against an item with health that also fights. */
+export const T952 = { on: true, min: 2 };
+const fightsWithHealth = (out: readonly string[], i: number, it: string, champion: number | undefined): boolean => { const cur = out[i]!; return T952.on && cur !== 'Heartsteel' /* the owner: bought first by whoever grows with it */ && !['mr', 'armor'].some((t) => defends(cur, t) && !defends(it, t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && defends(x, t))) && !!ALT_CHAMPS[String(champion)]?.roles.includes('tank') && (ITEM_KIND[cur] ?? 'none') === 'none' && !!ALT_ITEMS[cur]?.some((t) => t === 'hp' || t === 'armor' || t === 'mr') && ['ad', 'ap', 'both'].includes(ITEM_KIND[it] ?? '-') && !!ALT_ITEMS[it]?.includes('hp'); };
 const tankGuard939 = (champion: number | undefined, held: readonly number[], out: readonly string[], i: number, it: string): boolean => {
   const c = ALT_CHAMPS[String(champion)]; if (!T939.on || !c?.roles.includes('tank') || c.sc.includes('crit')) return false;
   if (isCrit(it) && !out.some(isCrit) && !held.some((h) => critOf(h) > 0)) return true;
   if (c.roles[0] !== 'tank') return false;
-  const has = (x: string, t: string): boolean => !BOOTS.test(x) && !!ALT_ITEMS[x]?.includes(t);
+  const has = (x: string, t: string): boolean => !BOOTS.test(x) && defends(x, t);
   return ['mr', 'armor'].some((t) => has(out[i]!, t) && !has(it, t) && out.filter((x) => has(x, t)).length === 1);
+};
+/** T969: a weak item often stayed with a card because two swaps were spent on others. A third may go past them, but it never takes boots or the first two items
+ *  (owner's line 304), Heartsteel, his last mana item (line 62), or Infinity Edge / Lord Dominik's Regards of a crit build. */
+export const T969 = { on: true };
+/** T998: an item with neither attack damage nor ability power that serves attacks (attack speed or crit) belongs to an attack build: a losing Rapid Firecannon
+ *  could only be traded for a tank item, never for an attack damage one. */
+export const T998 = { on: true, min: 1.5, supp: true, second: true };
+const attackOnly = (it: string): boolean => { const t = ITEM_TAGS[it] ?? ITEM_TAGS[canonItem(it)]; return (ITEM_KIND[it] ?? 'none') === 'none' && ((t?.as ?? 0) > 0 || (t?.crit ?? 0) > 0) && !defends(it, 'armor') && !defends(it, 'mr') && !((t?.hp ?? 0) > 0); };
+const sameAttack = (out: readonly string[], a: string, b: string): boolean => T998.on && attackOnly(a) !== attackOnly(b) && [a, b].every((x) => attackOnly(x) || ITEM_KIND[x] === 'ad') && out.filter((x) => ITEM_KIND[x] === 'ad').length > out.filter((x) => ITEM_KIND[x] === 'ap').length;
+const MANA969 = /Luden|Blackfire|Manamune|Muramana|Archangel|Seraph|Rod of Ages/;
+const third969 = (out: readonly string[], i: number, it: string): boolean => {
+  const cur = out[i]!;
+  if (out.slice(0, i).filter((x) => !BOOTS.test(x)).length < 2 || cur === 'Heartsteel') return true;
+  if (MANA969.test(cur) && !MANA969.test(it) && out.filter((x) => MANA969.test(x)).length === 1) return true;
+  return /^(Infinity Edge|Lord Dominik's Regards)$/.test(cur) && out.filter(isCrit).length >= 3;
 };
 export function winItems(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), ban: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)];
@@ -975,16 +1078,21 @@ export function winItems(items: string[], champion: number | undefined, held: nu
   const val = (it: string) => { const b = bOf(it); return hs.length ? hs.reduce((s, h) => s + (winAt(rowOf(h), it) ?? b), 0) / hs.length : b; };
   // T480 basis (Codex review 5: Mundo's Warmog's -5.9 on the card row against Randuin's base): per card both items from its row, else both from the base
   const gain = (cur: string, it: string) => !T480.basis ? val(it) - val(cur) : hs.length ? hs.reduce((s, h) => { const r = rowOf(h), a = winAt(r, it), c = winAt(r, cur); return s + (a !== undefined && c !== undefined ? a - c : bOf(it) - bOf(cur)); }, 0) / hs.length : bOf(it) - bOf(cur);
-  for (let k = 0; k < ITEM_WIN_STEP.swaps; k++) {
+  let crossed = false; // T952
+  for (let k = 0; k < ITEM_WIN_STEP.swaps + (T969.on ? 1 : 0); k++) {
     let best: { i: number; it: string; g: number } | undefined;
+    const ldr953 = (it: string, i: number): number => (it === "Lord Dominik's Regards" && out[i] !== 'Infinity Edge' && out.includes('Infinity Edge') && out.filter(isCrit).length >= 3 ? 0.999 : 0); // T953: the owner's crit build carries it
     out.forEach((cur, i) => {
       if (BOOTS.test(cur) || lock.has(cur) || swaps.some((s) => s.in === cur)) return;
       for (const it of buys(row, champion)) {
-        if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-') || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
-        const g = gain(cur, it); if (g >= ITEM_WIN_STEP.min && (!best || g > best.g) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it) && !tankGuard939(champion, held, out, i, it)) best = { i, it, g };
+        if (ban.has(it) || (routeKeep && ITEM_ROUTE[it] !== routeKeep) || hasItem(out, it) || out.some((x, j) => j !== i && clashes(x, it, quest))) continue;
+        if (crossed && (cur === 'Heartsteel' || swaps.some((s) => s.out === it))) continue; // after it Heartsteel stays, and what gave way does not come back
+        const attack = sameAttack(out, cur, it), cross = !attack && (ITEM_KIND[it] ?? '-') !== (ITEM_KIND[cur] ?? '-'); if (cross && (crossed || swaps.some((s) => s.out === 'Heartsteel') || !fightsWithHealth(out, i, it, champion))) continue;
+        const g = gain(cur, it); if (g >= (cross ? T952.min : attack ? Math.max(T998.min, ITEM_WIN_STEP.min) : ITEM_WIN_STEP.min) && (!best || g + ldr953(it, i) > best.g + ldr953(best.it, best.i)) && !mixesSupport(it) && !badSwap(out, i, it) && !rareBlocked(row, champion, out, i, it) && !tankGuard939(champion, held, out, i, it) && !(k >= ITEM_WIN_STEP.swaps && third969(out, i, it))) best = { i, it, g };
       }
     });
     if (!best) break;
+    if (!sameAttack(out, out[best.i]!, best.it) && (ITEM_KIND[best.it] ?? '-') !== (ITEM_KIND[out[best.i]!] ?? '-')) crossed = true;
     swaps.push({ out: out[best.i], in: best.it, why: held.length ? 'أقوى مع بطاقاتك:' : 'أقوى على بطلك:' });
     out[best.i] = best.it;
   }
@@ -1006,14 +1114,30 @@ const MERGED_ITEMS = new Set(Object.values(QUEST_MERGE));
 const buyable = (xs: string[]): string[] => { const l = xs.filter((x) => !MERGED_ITEMS.has(x)); return l.length ? l : xs; };
 /** T518: crit items need each other: a swap never leaves a crit build (3+ crit items) with fewer than 3. */
 export const T518 = { on: true };
-const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? 0) > 0;
+const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? ITEM_TAGS[canonItem(it)]?.crit ?? 0) > 0;
+/** T949: armor or magic resist by the item's own numbers as well: Bandlepipes and Locket of the Iron Solari give both. */
+const defends = (it: string, t: string): boolean => !!ALT_ITEMS[it]?.includes(t) || (ITEM_TAGS[it]?.[t] ?? 0) > 0;
 const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T518.on && isCrit(out[i]!) && !isCrit(it) && out.filter(isCrit).length === 3;
 /** T525: items nobody finishes on this champion or with a held card (Draw Your Sword makes him melee, so no Runaan's Hurricane). Set by shownBuild;
  *  no step brings one in, and one standing in the line gives its place. A card's own item and a bought item stay. */
 let unused: ReadonlySet<string> = new Set();
 const unusedFor = (champion: number | undefined, held: readonly number[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? []),
   ...(MELEE_CARD.on && champion !== undefined && wasRanged(String(champion)) && held.some(takesRange) ? DISTANCE_ITEMS : [])]); // T550: no step brings in an item that pays for distance
+/** T977 (owner: «كل ساحر يبدأ بغرض مانا سحري», Ezreal starts with Manamune): no swap takes a mage's last mana item for one without mana while the build
+ *  is on ability power, nor Ezreal's Manamune. The buy order can only put first what the swaps left. manaKeep: whose rule holds, set for the swaps. */
+export const T977 = { on: true };
+let manaKeep: 'mage' | 'ezreal' | undefined;
+const manaIn = (it: string): boolean => ((ITEM_TAGS[it] ?? ITEM_TAGS[canonItem(it)])?.mana ?? 0) > 0;
+const losesMana = (out: readonly string[], i: number, it: string): boolean => {
+  if (!T977.on || !manaKeep) return false;
+  if (manaKeep === 'ezreal') return canonItem(out[i]!) === canonItem('Manamune');
+  const magic = (x: string): boolean => manaIn(x) && (!T986.on || ITEM_KIND[x] === 'ap' || ITEM_KIND[x] === 'both');
+  if (!magic(out[i]!) || magic(it) || out.some((x, j) => j !== i && magic(x))) return false;
+  const kinds = out.filter((x) => !BOOTS.test(x)).map((x) => ITEM_KIND[x]), n = (k: string) => kinds.filter((x) => x === k || x === 'both').length;
+  return n('ap') > n('ad');
+};
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (losesMana(out, i, it)) return true;
   if (unused.has(it)) return true;
   if (breaksCrit(out, i, it)) return true;
   if (MERGED_ITEMS.has(it)) return true;
@@ -1087,7 +1211,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
       out.forEach((cur, i) => {
         if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
         const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
-        if ((!best || b < best.b) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it)) best = { i, b };
+        if ((!best || b < best.b) && !mixesSupport(p.it) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it)) best = { i, b };
       });
       if (best) break;
     }
@@ -1274,7 +1398,7 @@ export function buildWhy(line: { name: string; why: string; items: readonly stri
   const items = shown.map(shopName), core = line.items.map(shopName).filter((x) => !BOOTS.test(x)), kept = core.filter((x) => items.includes(x)).length;
   return kept >= 4 ? line.why : `أصله بلد ${line.why.replace(/\.$/, '')}، وتغيّر منه هنا ${core.length - kept} أغراض.`.replace('تغيّر منه هنا 2 أغراض', 'تغيّر منه هنا غرضان').replace('تغيّر منه هنا 1 أغراض', 'تغيّر منه هنا غرض');
 }
-export const shopName = (n: string): string => (n === 'Diadem of Songs' ? 'Whispering Circlet' : n === 'Rite Of Ruin' ? 'Rite of Ruin' : canonItem(n));
+export const shopName = (n: string): string => (canonItem(n) === 'Rite Of Ruin' ? 'Rite of Ruin' : canonItem(n));
 /** T515: the name the builds and the win tables use for a bought item (they hold Diadem of Songs, never its shop name). */
 const tableName = (n: string): string => (n === 'Whispering Circlet' ? 'Diadem of Songs' : canonItem(n));
 /** T515 (owner 2026-12-17 «اعمل على تحسين الايتمات واختيارها»): the finished items he bought take their places in the build (out is changed in
@@ -1385,6 +1509,8 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   questItems = quest;
   const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>(), pushed = new Map<string, string[]>();
   let slot = out.length - 1;
+  const manaRule = win?.champion === 81 ? (x: string) => canonItem(x) === canonItem('Manamune') : win?.champion !== undefined && MANA_MAGES.has(win.champion) ? (x: string) => manaIn(x) && ITEM_KIND[x] === 'ap' : undefined;
+  const manaItem = T986.on && T977.on && manaRule ? out.find(manaRule) : undefined;
   for (const n of need) {
     // T530: the line answers the card with one item and he bought another that answers it: his takes its place
     const own = n.all ? undefined : n.items.find((i) => hasItem([...owned], i)), other = out.findIndex((x) => n.items.some((i) => canonItem(i) === canonItem(x)));
@@ -1393,7 +1519,11 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     const add = n.all ? n.items.filter((i) => !hasItem(out, i)) : n.items.some((i) => hasItem(out, i)) ? [] : [n.items.find((i) => hasItem([...owned], i)) ?? pickNeed(buyable(n.items), out, win?.champion)] /* T529: one he already bought answers the card */;
     for (const item of add) {
       while (slot >= 1 && (BOOTS.test(out[slot]) || hard.has(out[slot]))) slot--;
+      if (manaItem && slot >= 1 && out[slot] === manaItem) { const o = [...out.keys()].reverse().find((j) => j >= 1 && j < slot && !BOOTS.test(out[j]) && !hard.has(out[j])); if (o !== undefined) { out[slot] = out[o]!; out[o] = manaItem; } }
       if (slot < 1) break;
+      // T955: a tank's only armor or magic resist item, and Heartsteel, stay while another slot can give way
+      const only955 = (i: number): boolean => out[i] === 'Heartsteel' || ['mr', 'armor'].some((t) => !BOOTS.test(out[i]!) && defends(out[i]!, t) && !defends(item, t) && !out.some((x, j) => j !== i && !BOOTS.test(x) && defends(x, t)));
+      if (win?.champion !== undefined && ALT_CHAMPS[String(win.champion)]?.roles[0] === 'tank' && only955(slot)) { let i = slot - 1; while (i >= 1 && (BOOTS.test(out[i]!) || hard.has(out[i]!) || only955(i))) i--; if (i >= 1) { const keep = out[slot]!; out[slot] = out[i]!; out[i] = keep; } }
       applied.push({ out: out[slot], in: item, why: `تعزيز ${n.card} يحتاج ${(n.all ? n.items : buyable(n.items)).join(n.all ? ' و' : ' أو ')}.` });
       if (n.all) pushed.set(n.card, [...(pushed.get(n.card) ?? []), out[slot]]); // T481: what a quest pushed out
       out[slot] = item; hard.add(item); slot--;
@@ -1432,6 +1562,7 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   for (const it of placeOwned(out, owned, win?.champion, hard, quest)) hard.add(it);
   let cur = out;
   swapRoute = strictRoute(cur);
+  manaKeep = win?.champion === 81 ? 'ezreal' : win?.champion !== undefined && MANA_MAGES.has(win.champion) ? 'mage' : undefined;
   if (win) {
     const cs = cardSwaps(cur, win.champion, win.held, hard, quest); applied.push(...cs.swaps); cur = cs.items;
     const ps = pullSwaps(cur, win.champion, win.held, new Set([...hard, ...cs.swaps.map((s) => s.in)]), quest); applied.push(...ps.swaps); cur = ps.items;
@@ -1448,7 +1579,7 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     applied.push({ out: x, in: f, why: `${x} يحتاج مسافة، وبطاقتك تخليك تضرب من قريب:` }); out[k] = f;
   });
   cur = out;
-  swapRoute = undefined;
+  const manaKept = manaKeep; swapRoute = undefined; manaKeep = undefined;
   const final = cur;
   const all = adaptItems(items, me, enemy, needAll, win, Infinity);
   questItems = quest;
@@ -1457,6 +1588,7 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
     if (unused.has(s.in) || hasItem(final, s.in) || !final.includes(s.out) || hard.has(s.out) || opt.some((o) => o.in === s.in || o.out === s.out)) continue;
     if (final.some((x) => x !== s.out && clashes(x, s.in, quest))) continue;
     if (applied.some((a) => a.in === s.out)) continue; // never suggest undoing a measured or card change
+    manaKeep = manaKept; const mana = losesMana(final, final.indexOf(s.out), s.in); manaKeep = undefined; if (mana) continue; // T998: a suggestion keeps his last mana item too
     opt.push({ ...s, opt: true });
   }
   // Review 2026-12-14 (Sion: Titanic Hydra -> filler Thornmail -> Warmog's showed «Warmog's بدل Thornmail»): a swap of an item an earlier
@@ -1466,6 +1598,9 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   // T481: a held quest that merges its items frees slots, shown empty; with fill 'win' each gets the best ITEM_WIN item with the cards of
   // the kind of the line item the quest pushed out there. A note naming an item that is back in the build drops.
   const merged: QuestMerge[] = [], extra: string[] = [];
+  // T986 (B1): a freed place takes no crit item that carries crit past 100%
+  const critNow = () => ([...final, ...extra].reduce((s, x) => s + (ITEM_CRIT[x] ?? 0), 0) + [...new Set((win?.held ?? []).map(oneId))].reduce((s, h) => s + critOf(h), 0)) * (ALT_CHAMPS[String(win?.champion)]?.kc?.x2 ? 2 : 1);
+  const overCrit = (x: string) => T986.on && (ITEM_CRIT[x] ?? 0) > 0 && critNow() + (ITEM_CRIT[x] ?? 0) * critTimes(win?.champion) > 100;
   if (T481.on) for (const n of need) {
     const into = n.all ? QUEST_MERGE[n.items.join('|')] : undefined;
     if (!into || !n.items.every((i) => hasItem(final, i))) continue;
@@ -1475,7 +1610,8 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
       const lean = [...new Set(kinds)].sort((a, b) => kinds.filter((k) => k === b).length - kinds.filter((k) => k === a).length)[0];
       for (let k = 0; k < n.items.length - 1; k++) {
         const kind = back[k] !== undefined && !BOOTS.test(back[k]) ? ITEM_KIND[back[k]] ?? '-' : lean;
-        const it = bestWinItem(win?.champion, win?.held ?? [], [...final, ...extra], kind, quest) ?? [...back, ...fill].find((x) => !BOOTS.test(x) && !unused.has(x) && !hasItem([...final, ...extra], x) && ![...final, ...extra].some((y) => clashes(y, x, quest))) /* T877: never an empty place while an item is left */;
+        const own = manaItem && manaRule && ![...final, ...extra].some(manaRule) && !unused.has(manaItem) && ![...final, ...extra].some((y) => clashes(y, manaItem, quest)) ? manaItem : undefined;
+        const it = own ?? bestWinItem(win?.champion, win?.held ?? [], [...final, ...extra], kind, quest, overCrit) ?? [...back, ...fill].find((x) => !BOOTS.test(x) && !overCrit(x) && !unused.has(x) && !hasItem([...final, ...extra], x) && ![...final, ...extra].some((y) => clashes(y, x, quest))) /* T877: never an empty place while an item is left */;
         if (it) { freed.push(it); extra.push(it); }
       }
     }

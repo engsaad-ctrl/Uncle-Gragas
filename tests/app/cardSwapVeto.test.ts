@@ -6,7 +6,7 @@ import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 // Dawn -1.2) swapped Ekko's Dusk and Dawn out, though Dusk and Dawn stands 2.8 points over Lich Bane on Ekko. The champion's own item
 // number now vetoes a card swap (never makes one).
 describe('card swaps: the champion own item number can stop a swap', () => {
-  const ekko = AUGMENT_TREES[245]!, MULTISHOT = 2055, SPELL_SPLIT = 2072, MARKSMAGE = 1129, DIVINE = 1301; // T939: under the RD2 table Spell Split alone shows the veto, Marksmage + Divine Intervention beat the gap
+  const ekko = AUGMENT_TREES[245]!, MULTISHOT = 2055, SPELL_SPLIT = 2072; // T998: the pair that beats the gap is Wee Woo Wee Woo + 1071 under the tables of 1,287,563 games
   it('Ekko keeps Dusk and Dawn after Multishot', () => {
     const line = buildLine(ekko, [MULTISHOT])!;
     expect(line.items).toContain('Dusk and Dawn');
@@ -20,10 +20,10 @@ describe('card swaps: the champion own item number can stop a swap', () => {
     CARD_SWAP.veto = false;
     try { expect(cardSwaps(line.items, 245, [SPELL_SPLIT]).swaps.map((s) => s.in)).toContain('Lich Bane'); } finally { CARD_SWAP.veto = true; }
   });
-  it('two cards that favour Lich Bane by about 5 points still beat the gap, and the shown number is the cards\' own', () => {
-    const held = [MARKSMAGE, DIVINE], line = buildLine(ekko, held)!;
-    const s = cardSwaps(line.items, 245, held).swaps.find((x) => x.in === 'Lich Bane');
-    expect(s?.out).toBe('Dusk and Dawn');
+  it('two cards that favour an item by about 5 points still beat the gap, and the shown number is the cards\' own', () => {
+    const held = [1005, 1071], line = buildLine(ekko, held)!;
+    const s = cardSwaps(line.items, 245, held).swaps.find((x) => x.in === "Zhonya's Hourglass");
+    expect(s?.out).toBe('Stormsurge');
     expect(s?.why).toContain('+5%');
   });
 });

@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, AUG_WEIGHTS, augmentPart, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree } from '../../src/app/augmentTree.js';
+import { adaptItems, neededItems, buildLine, enemyCounts, ENEMY_STEP, STAT_STEP, CRIT_CAP_STEP, critHeld, abilityFits, abilityShift, ABILITY_STEP, fitOffer, fitPercent, AUG_WEIGHTS, augmentPart, fitRaw, heldLine, altLine, buildKind, cardKind, KIND_STEP, KIND_CAP, DESTINY_STEP, WEAPON_OF_DESTINY, NO_MANA_STEP, NO_CRIT_STEP, NO_COND_STEP, treeFor, LINE_STEP, OFF_LINE, strongLine, strongestLine, popularLine, strongEdge, lineStrengthScores, lineTitle, MIN_STRONG_EDGE, type CompactTree, START_ROUTE } from '../../src/app/augmentTree.js';
 import { AUGMENT_TREES } from '../../src/ai/augmentTreesData.js';
 import { AUG_LINKS, CARD_STRENGTH } from '../../src/ai/augmentWeightData.js';
 import { SITE_CARD } from '../../src/ai/siteCardData.js';
-import { SITE_WEIGHTS, STATS_CAP, isSiteWhy, sitePoints, lineRoute, strongTag, DIRECTION, strongShown, ltRows, hiddenIndex, LINE_LOGIC } from '../../src/app/augmentTree.js';
+import { SITE_WEIGHTS, STATS_CAP, statsPoints, isSiteWhy, sitePoints, lineRoute, strongTag, DIRECTION, strongShown, ltRows, hiddenIndex, dirCards, LINE_LOGIC } from '../../src/app/augmentTree.js';
 import { DIRECTION_TWIN } from '../../src/ai/augmentTreesData.js';
 import { LINE_STRENGTH } from '../../src/ai/lineStrengthData.js';
 import { ITEM_ROUTE, STRONG_CARD, STRONG_MAIN } from '../../src/ai/strongCardData.js';
@@ -75,8 +75,8 @@ describe('sites layer (T396)', () => {
     expect(sitePoints(real, -1)).toBe(0);
   });
   it('moves the fit by the site points times the weight, and says why for a clear edge', () => {
-    // T399: the move is weight x points, clamped to STATS_CAP (card strength is 0 in this file)
-    expect(fitAt(30, Number(cardId)).fit - fitAt(0, Number(cardId)).fit).toBeCloseTo(Math.max(-STATS_CAP.points, Math.min(STATS_CAP.points, 30 * pts)), 6);
+    // T399, T998: the move is weight x points, on the gradual way to STATS_CAP (card strength is 0 in this file)
+    expect(fitAt(30, Number(cardId)).fit - fitAt(0, Number(cardId)).fit).toBeCloseTo(statsPoints(30 * pts), 6);
     expect(pts >= 1.5 ? fitAt(30, Number(cardId)).because.some((b) => b.includes('مواقع')) : true).toBe(true);
     expect(fitAt(0, Number(cardId)).because.some((b) => b.includes('مواقع'))).toBe(false);
   });
@@ -101,7 +101,7 @@ describe('champion-free augment part', () => {
     expect(fitWith({ strength: 0, link: 2 }, []).fit).toBe(fitWith({ strength: 0, link: 0 }, []).fit);
   });
   it('the card strength moves the fit by its points times the weight', () => {
-    expect(fitWith({ strength: 1, link: 0 }, []).fit - fitWith({ strength: 0, link: 0 }, []).fit).toBeCloseTo(CARD_STRENGTH[String(id)] ?? 0, 6);
+    expect(fitWith({ strength: 1, link: 0 }, []).fit - fitWith({ strength: 0, link: 0 }, []).fit).toBeCloseTo(statsPoints(CARD_STRENGTH[String(id)] ?? 0), 6);
     expect(augmentPart(id, [partner]).linked).toEqual([partner]);
   });
   it('a partner held as two twin ids counts once, and an unrelated held card adds nothing', () => {
@@ -494,7 +494,8 @@ describe('strongest line with his cards (T349)', () => {
   // T420 Codex review P2 / T421: with no card the shown line is the strongest one when it leads (then the win gap is claimed), else the
   // most built one (no claim)
   it('with no card shows the strongest line only when it leads, else the most built line', () => {
-    for (const tree of Object.values(AUGMENT_TREES)) {
+    for (const [cid, tree] of Object.entries(AUGMENT_TREES)) {
+      if (START_ROUTE.by[cid]) continue; // T998: a common type that two sources put well above it starts instead
       if (strongShown(tree, [])) expect(buildLine(tree, [])!.name).toBe(strongestLine(tree, [])!.name);
       else expect(buildLine(tree, [])!.name).toBe(popularLine(tree, [])!.name);
     }
@@ -540,7 +541,8 @@ describe('strongest line with his cards (T349)', () => {
   it('claims no win gap after a direction switch without strength data', () => {
     let seen = 0;
     for (const tree of Object.values(AUGMENT_TREES)) for (const id of Object.keys(tree.hx?.c ?? {}).slice(0, 40).map(Number)) {
-      if (hiddenIndex(tree, [id]) < 0) continue; seen++; expect(strongShown(tree, [id])).toBe(false); }
+      if (hiddenIndex(tree, dirCards(tree, [id])) < 0) continue; seen++; // T980: a card without a damage kind turns nothing
+      expect(strongShown(tree, [id])).toBe(false); }
     expect(seen).toBeGreaterThan(0);
   });
 });
@@ -595,10 +597,11 @@ describe('stats cap (T399)', () => {
     try {
       STATS_CAP.points = 0; const tree0 = fitOffer(tree, offer, held); expect(top()[0]).toBe(axiom);
       STATS_CAP.points = was; expect(top()[0]).toBe(axiom);
-      // the applied move is exactly the clamped table sum
+      // the applied move is exactly the graded table sum, never past the cap, and a stronger card always gets more
       for (const r of fitOffer(tree, offer, held)) {
         const raw = augmentPart(r.id, held).strength + SITE_WEIGHTS.card * sitePoints(tree, r.id);
-        expect(r.fit - tree0.find((x) => x.id === r.id)!.fit).toBeCloseTo(Math.max(-was, Math.min(was, raw)), 6);
+        expect(r.fit - tree0.find((x) => x.id === r.id)!.fit).toBeCloseTo(statsPoints(raw), 6);
+        expect(Math.abs(statsPoints(raw))).toBeLessThan(was); expect(statsPoints(raw + 10)).toBeGreaterThan(statsPoints(raw));
       }
       STATS_CAP.points = Infinity; expect(top()[2]).toBe(axiom); // the regression the cap fixes
     } finally { STATS_CAP.points = was; }

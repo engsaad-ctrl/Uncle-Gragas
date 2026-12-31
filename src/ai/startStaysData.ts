@@ -1,0 +1,6 @@
+// T998 (12-31): champion -> cards that do not turn his start to another build type. Made by knowledge/codex-claude/T998-all-sources/src/stays.mjs:
+// the card turned the start; with this card on this champion the start's type wins 2+ points more on a second games source (16.24, 19M games, both types
+// 300+ games and 15%+ of them) and 1+ points more in our own games (ROUTE_SWITCH base + first).
+// A card that lives on a stat the start has none of (Eureka on Katarina) is left out: its text comes first. Milio and Kayle are left out: the owner plays Milio
+// as damage, and his case 24 says on-hit matters most on Kayle.
+export const START_STAYS: Record<string, number[]> = {"5":[1310,3121],"22":[1092],"31":[2087],"35":[1004,1092],"37":[1030,1048,1097,1133,1205,1318,1390,1415,2132,3078,3086,3088,3150],"40":[1030,1103,1323,1415,2073,3086,3088],"43":[1072,1314,1349,1373,2087],"48":[1058,58,1071,3088,3134],"53":[1072,1349,1373],"54":[1058,58,1332,1344,1413,3078],"55":[1318],"58":[1029],"64":[1353],"67":[1305,2009,2127],"75":[2087],"79":[2043,3039],"80":[2087],"81":[1151],"86":[1020,1329],"106":[1020,1413,2077,2157,3134,3263,3264],"122":[2099],"131":[1129,129,1205,1314,2009,2062,2127,3078,3088],"150":[2157],"235":[2009,2133,3058],"266":[1020,1053,1136,2091],"350":[1048,1415,3150],"427":[3086],"429":[1328]};

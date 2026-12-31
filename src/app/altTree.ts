@@ -145,6 +145,11 @@ const BASE = new Map<string, AltFit>();
 /** The card's number on this champion with these cards held, and where it takes the build. */
 /** T661: a held card that turns one damage stat into the other (toward the build's side) turns every item's stat; false (default, the owner's choice 12-27): only together with a card that lets abilities crit. */
 export const ALT_T661 = { turnAll: false };
+/** T983: a card that only ability casts set off (Skilled Sniper, Infernal Conduit, Archmage…) and that gives no damage stat of its own. */
+export const ALT_T983 = { on: true, winter: true };
+const castOnly = (c: AltCard): boolean => { const all = [...c.h, ...c.s].flat(); return c.sd < 0 && c.r.includes('caster') && all.includes('ability') && !all.includes('attack') && !c.g.includes('ad') && !c.g.includes('ap'); };
+/** 1 AD costs 35 gold and 1 AP 20: abilities pay as well for AP items as for AD items when their AP ratios times this reach their AD ratios. */
+const AP_PER_AD = 35 / 20;
 /** T579: the most a card loses when the item it needs gives this champion nothing (the size the tree uses for the wrong way of dealing damage). */
 export const ALT_FOREIGN = 12;
 /** At this share of his least own item, or above, the item is his: the card loses nothing. The item scores rank a build; between near items they are not exact, so only an item that gives him next to nothing counts. */
@@ -291,6 +296,13 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   { const hy = H.filter((c) => c.r.includes('hybrid')).length; if (hy && ch.kap !== undefined && Math.abs(ch.kap - (ch.kad ?? 0)) >= 0.5) sideScore += Math.sign(ch.kap - (ch.kad ?? 0)) * 1.5 * Math.min(2, hy); }
   let vote = 0;
   for (const c of H) { const all = [...c.g, ...c.s.flat(), ...c.h.flat()]; if (all.includes('ap') && !all.includes('ad')) vote++; if (all.includes('ad') && !all.includes('ap')) vote--; if (!all.includes('ap') && !all.includes('ad')) { if (c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')) vote++; else if (c.r.includes('lethality') || (c.r.includes('crit') && !all.includes('ability') && !c.r.some((x) => x === 'onhit' || x === 'caster'))) vote--; } }   // a crit card that crits abilities or repeats on-hit effects is no physical vote (review 7)
+  // T983: attack damage also feeds his attacks, AP only his abilities. Cards that only casts set off say he plays by his abilities: two of them more than the attack cards (three on a champion who lives by his attacks) make an AP build where his ratios pay for it
+  let turned983 = false;
+  if (ALT_T983.on && ch.kap && (ch.kad ?? 0) <= ch.kap * AP_PER_AD && vote >= 0) {
+    const casts = H.filter(castOnly).length, hits = H.filter((c) => c.sd > 0 || c.g.includes('ad') || c.g.includes('as')).length;
+    const burn = H.some((c) => !c.r.includes('tank') && (c.d.includes('dot') || c.s.some((x) => x.includes('dot') && !x.includes('ability') && !x.includes('attack'))) && c.r.length + c.d.length + c.cr > 0);   // the burn items (Liandry's Torment, Blackfire Torch) are AP items only: without a card that asks for burning, casts alone keep his AD (owner line 66: Ezreal opens with Manamune)
+    if (burn && casts >= 2 && casts + Math.max(0, vote - H.filter((c) => castOnly(c) && c.r.some((x) => x === 'ap_burst' || x === 'ap_dot')).length) - hits >= (ch.atk >= 3 ? 3 : 2)) { vote = Math.max(vote, 2); turned983 = sideScore < 0; }
+  }
   // two cards more on one damage side than the other decide the side outright, whatever the champion is; his own stats of the other side step back
   const ap = Math.abs(vote) >= 2 ? vote > 0 : sideScore >= 0;
   // T661: the turn counts when what the stat becomes is the build's side (ADAPt on an AP build, escAPADe on an AD build); crit is his own with an ability-crit card
@@ -324,6 +336,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
   if (ch.kc?.noDmg && D.crit > 0) D.crit *= 0.5;
   if (ch.kc?.fixedAS && D.as > 0) D.as *= 0.4;
   // T661: the side (sideScore, vote, ap) is decided above, before the roads; two cards more on one side decide it outright and his own stats of the other side step back
+  if (turned983) { D.ap = Math.max(0, D.ap ?? 0) + 0.7 * Math.max(0, D.ad ?? 0); D.mpen = Math.max(D.mpen ?? 0, D.apen ?? 0); }   // T983: the damage he wanted from AD items he now wants from AP items
   if (Math.abs(vote) >= 2 && (sideScore - 1.5 * vote >= 0) !== ap) for (const k of ap ? ['ad', 'crit', 'apen', 'onhit'].filter((x) => !(x === 'crit' && critOwn661)) : ['ap', 'mpen']) if (D[k] > 0) D[k] *= 0.3;
   if (turn > 0) add(ap ? 'ap' : 'ad', 2 * turn, 'your cards');
   if (tankTurn > 0) { for (const k of ['ap', 'ad', 'mpen', 'apen', 'crit', 'as', 'haste']) if (D[k] > 0) D[k] *= 1 - 0.7 * tankTurn; add('hp', 2 * tankTurn, 'your cards'); add('armor', tankTurn, 'your cards'); add('mr', tankTurn, 'your cards'); }
@@ -359,6 +372,7 @@ export function altBuild(champion: number | undefined, held: readonly number[] =
     if (t.includes(ap ? 'ad' : 'ap') && !t.includes(ap ? 'ap' : 'ad') && !((asked || conv661) && t.some((x, i) => x !== ALT_ITEMS[n][i]))) sc = sc * 0.5 - 2;   // T579: a turned stat is judged by its own demand
     if (ap && t.includes('crit') && !t.includes('ap') && sc > 0 && !critOwn661) sc *= 0.5;   // crit grows only physical hits (T661: unless his abilities crit and the crit items' other stat turns into his)
     if (t.includes('stacking') && sc > 0) sc *= 1.25;
+    if (ALT_T983.winter && ALT_TEAR.includes(n) && !t.includes('ad') && !t.includes('ap') && !(D.hp > 0) && !['tank', 'fighter'].includes(ch.roles[0]) && sc > 0) sc *= 0.5;   // T983: Winter's Approach stacks health; a damage dealer nobody asked health of takes his side's mana item
     if ((ALT_ITEM_DEEP[n]?.nd ?? []).includes('long_fight') && has.has('ranged') && !['tank', 'fighter'].includes(ch.roles[0]) && !ch.sc.includes('hp') && sc > 0) sc *= 0.6;   // a long-fight item on a champion who fights from afar
     const dp = ALT_ITEM_DEEP[n];
     if ((t.includes('mana') || dp?.mana) && !has.has('mana') && !(H.some((c) => c.e.includes('mana')) && !ALT_TEAR.includes(n))) sc -= 6;   // unless a card converts item mana (review 8, No Mana, No Problem); a tear still needs mana spent
