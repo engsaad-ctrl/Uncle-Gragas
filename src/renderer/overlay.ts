@@ -33,7 +33,7 @@ import { destinyOptions } from './destinyOptions.js';
 import { hybridBeta, hybridOffer, hybridScorer } from "../app/augmentHybrid.js";
 import { altTreeOn, beforeMerge, setAltFoes, abilityFits, altLine, boughtFirst, lineForOwned, shopName, offerWinChance, pickCount, routeAlt, adaptItems, neededItems, buildLine, buildName, buildWhy, enemyCounts, fitOffer, fitPercent, fitRaw, shownParts, isChosenAbility, lineTitle, popularOther, strongEdge, strongShown, strongTag, treeFor, type AbilityKey3, type EnemyCounts, ADAPT_FLEX, type ItemSwap, type QuestMerge } from '../app/augmentTree.js';
 import { buildRow, mergeNotes } from './questSlots.js';
-import { buyOrder, DESTINY_SECOND } from '../app/buyOrder.js';
+import { buyOrder, DESTINY_SECOND, withoutDestiny } from '../app/buyOrder.js';
 import { AUGMENT_TREES } from '../ai/augmentTreesData.js';
 import { familyNote } from '../app/augmentFamilies.js';
 import { keyedTo, readFor } from './championKeyed.js';
@@ -1281,8 +1281,9 @@ function partnersSection(): HTMLElement | null {
  *  legendary held. As the 2nd or 3rd card (the 2nd item moves): at most one legendary held. */
 const destinyHeld = (h: number[]) => {
   const bought = destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName);
-  // Codex review 4: the late rule stays off when the item it would move is already bought.
-  return (h[0] === WEAPON_OF_DESTINY ? destinyItem === undefined && bought.length === 0 : bought.length <= 1 && !bought.some((n) => n !== undefined && DESTINY_SECOND.includes(n))) ? h : [];
+  // Codex review 4: the late rule stays off when the item it would move is already bought. T1008: that is Runaan's; an Infinity Edge bought FIRST used to end it too, so the
+  // second item changed right after he bought the first.
+  return (h[0] === WEAPON_OF_DESTINY ? destinyItem === undefined && bought.length === 0 : bought.length <= 1 && !bought.includes(DESTINY_SECOND[0])) ? h : withoutDestiny(h);
 };
 /** T441 (Codex A4): the legendary already bought, kept first by buyOrder when Weapon of Destiny comes 2nd or 3rd. */
 const destinyOwned = () => destinyOptions(data?.live?.items ?? owned, data?.items ?? []).slice(1).map((o) => data?.items?.find((i) => i.id % 10000 === Number(o.value) % 10000)?.enName)[0];

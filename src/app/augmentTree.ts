@@ -1,5 +1,6 @@
-import { ITEM_TAGS } from '../ai/cardStatData.js';
-import { MANA_MAGES } from './buyOrder.js';
+import { CARD_CRIT, ITEM_TAGS } from '../ai/cardStatData.js';
+import { ADAPT, ETHEREAL_WEAPON, HIT_AP, isMage, MANA_MAGES, sniperSivir } from './buyOrder.js';
+import { FIRST_BUY } from '../ai/firstBuyData.js';
 import { FOE_SUSTAIN } from '../ai/foeSustainData.js';
 import { AUGMENT_TAGS } from '../ai/augmentTags.js';
 import { CARD_ITEM_PAIRS } from '../ai/cardItemPairsData.js';
@@ -537,6 +538,27 @@ const helpsAllies = (champ: string, ids: readonly number[]): boolean => HEALS.so
 /** T459/T462: the route is a path decided pick by pick (Codex T460 P1-2): before any switch, the route to beat is the tree line's route for
  *  the cards held so far; once a card switches it, the next cards must beat the new route by min to switch again. The why gives the
  *  margin that made the switch. */
+/** T1004 (owner on Twisted Fate «ركز البناء ap», and the rule beside it: ADAPt does not turn a mage's build to attack damage): ADAPt makes all attack damage ability
+ *  power, so a mage who holds it is not sent to the attack damage or on-hit build by his other cards. */
+export const T1004 = { on: true };
+const adaptMage = (champ: string, held: readonly number[]): boolean => T1004.on && isMage(Number(champ)) && held.includes(ADAPT);
+/** «هارت ستيل كاترينا بلد صحيح» (Katarina with Goliath), and Cho'Gath's endless health («بناء قوي», because Tank Engine and Pressure Cooker grow with health): a tank
+ *  who holds both builds Heartsteel. Any two health cards was tried and dropped: it pushed Warmog's Armor out and cost 0.7 a build on his players' numbers. */
+const KATARINA = 55;
+const heartCard = (champion: number | undefined, held: readonly number[]): string | undefined => {
+  const has = (n: string) => held.some((h) => cardText(h)?.n === n); if (champion === undefined) return undefined;
+  return champion === KATARINA ? (has('Goliath') ? 'Goliath' : undefined) : ALT_CHAMPS[String(champion)]?.roles[0] === 'tank' && has('Tank Engine') && has('Pressure Cooker') ? 'Tank Engine' : undefined;
+};
+/** What the owner's words ask for besides the cards' own needs: see buyOrder's T1004. */
+const ownerNeeds = (champion: number | undefined, held: readonly number[], items: readonly string[]): { card: string; items: string[] }[] => {
+  if (!T1004.on) return [];
+  if (sniperSivir(champion, held)) return [{ card: 'Skilled Sniper', items: ['Essence Reaver'] }];
+  const heart = heartCard(champion, held); if (heart) return [{ card: heart, items: ['Heartsteel'] }];
+  const hits = held.includes(ETHEREAL_WEAPON) ? 'Ethereal Weapon' : champion !== undefined && adaptMage(String(champion), held) && held.some((h) => cardText(h)?.r.includes('attack')) ? 'ADAPt' : undefined;
+  // T1011: «مو شرط لكارثس بس اي تشامبيون»: with Ethereal Weapon any champion on ability power, a healer's build aside
+  const may = isMage(champion) || (T1011.on && hits === 'Ethereal Weapon' && champion !== undefined && ALT_CHAMPS[String(champion)]?.roles[0] !== 'support');
+  return hits && may && items.filter((x) => ITEM_KIND[x] === 'ap').length > items.filter((x) => ITEM_KIND[x] === 'ad').length ? [{ card: hits, items: [...HIT_AP] }] : [];
+};
 export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, min = ROUTE_SWITCH_STEP.min): LineView | undefined {
   if (!held.length || !(min > 0)) return undefined;
   const champ = champOf(tree); if (champ === undefined) return undefined;
@@ -546,7 +568,9 @@ export function routeSwitch(tree: CompactTree, held: number[], base?: LineView, 
     const pre = ids.slice(0, i), inc = cur ?? strictRoute(treeLineAt(tree, pre)?.items ?? []), incS = inc ? routePoints(champ, pre, inc) : 0;
     let top: [string, number] | undefined;
     for (const r of ROUTE_SWITCH_STEP.routes) { if (r === inc || !ROUTE_SWITCH.tpl[`${champ}|${r}`]) continue; const tp = ROUTE_SWITCH.tpl[`${champ}|${r}`]![1]; if (ROUTE_SWITCH_STEP.tplCheck && strictRoute(tp) !== r) continue;
+      if ((r === 'ad' || r === 'onhit') && adaptMage(champ, ids)) continue;
       if (T993.on && r === 'supp' && ALT_CHAMPS[champ] && !helpsAllies(champ, pre)) continue;
+      if (T1011.on && r === 'tank' && champ === PYKE) continue;
       const c = routePoints(champ, pre, r) - incS; if (vetoed(r, c, min)) continue; const g = c + baseGap(champ, r, inc);
       if (ROUTE_BASE.rankCards) { if (g >= min && (!top || c > top[1])) top = [r, c]; } else if (!top || g > top[1]) top = [r, g]; }
     if (top && top[1] >= min) { cur = top[0]; margin = top[1]; }
@@ -1118,11 +1142,30 @@ const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? ITEM_TAGS[canonI
 /** T949: armor or magic resist by the item's own numbers as well: Bandlepipes and Locket of the Iron Solari give both. */
 const defends = (it: string, t: string): boolean => !!ALT_ITEMS[it]?.includes(t) || (ITEM_TAGS[it]?.[t] ?? 0) > 0;
 const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T518.on && isCrit(out[i]!) && !isCrit(it) && out.filter(isCrit).length === 3;
+/** T1011, the owner's two Heartsteel rulings as rules. Sona («لا، خطأ»): a ranged champion who is no front liner does not stand near enemies, so no step brings Heartsteel in
+ *  (one whose cards made the whole build a tank's, a fighter, a tank or a kit that grows with health may; a card that asks for it still gets it). Pyke («لا، خطأ»): his kit keeps no bonus health, so no Heartsteel and no tank build. */
+export const T1011 = { on: true };
+/** T1015: a mana mage whose ability power build holds no mana item at all gets one in place of his weakest free item: the one his players start with most often. Only where a mana
+ *  item is what they start with (Azir's start with Nashor's Tooth), and never in a health build (Heartsteel, Warmog's). */
+export const T1015 = { on: true };
+const addMana = (out: readonly string[], champion: number | undefined, held: readonly number[], hard: ReadonlySet<string>, quest: ReadonlySet<string>): { i: number; in: string } | undefined => {
+  if (!T1015.on || champion === undefined || !MANA_MAGES.has(champion) || out.some((x) => manaIn(x) || /^(Heartsteel|Warmog's Armor)$/.test(x))) return undefined;
+  const core = out.filter((x) => !BOOTS.test(x)), of = (...k: string[]) => core.filter((x) => k.includes(ITEM_KIND[x] ?? '')).length;
+  if (of('ap', 'both') < 3 || of('ap') <= of('ad')) return undefined;
+  const first = Object.entries(FIRST_BUY[String(champion)] ?? {}).sort((a, b) => b[1] - a[1]);
+  if (!first.length || !manaIn(first[0]![0]) || ITEM_KIND[first[0]![0]] !== 'ap') return undefined;
+  const rec = ITEM_WIN[String(champion)], worth = (x: string) => winAt(rec?.c?.[held[0] ?? -1], x) ?? winAt(rec?.b, x) ?? 0;
+  const free = [...out.keys()].filter((i) => !BOOTS.test(out[i]!) && !hard.has(out[i]!) && !quest.has(out[i]!)).sort((a, b) => worth(out[a]!) - worth(out[b]!));
+  for (const [it] of first) { if (!manaIn(it) || ITEM_KIND[it] !== 'ap' || unused.has(it)) continue; const i = free.find((k) => !out.some((y, j) => j !== k && clashes(y, it, quest))); if (i !== undefined) return { i, in: it }; }
+  return undefined;
+};
+const PYKE = '555';
+const noHeart = (champ: string): boolean => { const k = ALT_CHAMPS[champ]; return T1011.on && !!k && (champ === PYKE || (k.has.includes('ranged') && !k.roles.some((r) => r === 'tank' || r === 'fighter') && !k.sc.includes('hp'))); };
 /** T525: items nobody finishes on this champion or with a held card (Draw Your Sword makes him melee, so no Runaan's Hurricane). Set by shownBuild;
  *  no step brings one in, and one standing in the line gives its place. A card's own item and a bought item stay. */
 let unused: ReadonlySet<string> = new Set();
-const unusedFor = (champion: number | undefined, held: readonly number[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? []),
-  ...(MELEE_CARD.on && champion !== undefined && wasRanged(String(champion)) && held.some(takesRange) ? DISTANCE_ITEMS : [])]); // T550: no step brings in an item that pays for distance
+const unusedFor = (champion: number | undefined, held: readonly number[], items: readonly string[]): Set<string> => new Set([...championUnused(champion), ...held.flatMap((h) => CARD_UNUSED[String(oneId(h))] ?? CARD_UNUSED[String(h)] ?? []),
+  ...(MELEE_CARD.on && champion !== undefined && wasRanged(String(champion)) && held.some(takesRange) ? DISTANCE_ITEMS : []), ...(champion !== undefined && noHeart(String(champion)) && (String(champion) === PYKE || strictRoute([...items]) !== 'tank') ? ['Heartsteel'] : [])]); // T550: no step brings in an item that pays for distance
 /** T977 (owner: «كل ساحر يبدأ بغرض مانا سحري», Ezreal starts with Manamune): no swap takes a mage's last mana item for one without mana while the build
  *  is on ability power, nor Ezreal's Manamune. The buy order can only put first what the swaps left. manaKeep: whose rule holds, set for the swaps. */
 export const T977 = { on: true };
@@ -1136,11 +1179,29 @@ const losesMana = (out: readonly string[], i: number, it: string): boolean => {
   const kinds = out.filter((x) => !BOOTS.test(x)).map((x) => ITEM_KIND[x]), n = (k: string) => kinds.filter((x) => x === k || x === 'both').length;
   return n('ap') > n('ad');
 };
+/** T1011 (owner, 2026-12-20: crit is bought only where the kit grows with it or a card asks for it): Infinity Edge pays for crit, so no swap brings it in with fewer
+ *  than two other crit items (the swaps after it often take a single one away) in a build whose champion and cards have none. Set by shownBuild. */
+let noCrit = false;
+const hitsWith = (it: string): boolean => (ITEM_TAGS[it]?.onhit ?? 0) > 0;
+/** T1011: an item that is mostly ability power does nothing for a kit without it. His cards' buyers bring it in only when its own effect works without ability power
+ *  (Liandry's burn, Imperial Mandate's mark, a strike item), it heals or shields allies, or a held card gives ability power. */
+const WORKS_BARE: readonly string[] = ["Liandry's Torment", 'Imperial Mandate'];
+const deadPower = (champion: number | undefined, held: readonly number[], it: string, out: readonly string[]): boolean => {
+  const k = ALT_CHAMPS[String(champion)]; if (!T1011.on || !k || k.sc.includes('ap') || ITEM_KIND[it] !== 'ap') return false;
+  const n = (z: string): number => out.filter((x) => ITEM_KIND[x] === z || ITEM_KIND[x] === 'both').length; if (n('ap') > n('ad')) return false; // his build is on ability power already
+  if (WORKS_BARE.includes(it) || ITEM_ROUTE[it] === 'supp' || ALT_ITEMS[it]?.includes('spellblade')) return false;
+  return !held.some((h) => { const c = cardText(h); return !!c && [...c.g, ...c.h.flat(), ...c.s.flat()].includes('ap'); });
+};
+const growsWithCrit = (champion: number | undefined, held: readonly number[]): boolean => champion === undefined || !ALT_CHAMPS[String(champion)] || ALT_CHAMPS[String(champion)]!.sc.includes('crit')
+  || held.some((h) => { const c = cardText(h); return !!CARD_CRIT[String(h)] || !!CARD_CRIT[String(oneId(h))] || (!!c && [...c.g, ...c.e, ...c.h.flat(), ...c.s.flat()].includes('crit')); });
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (noCrit && it === 'Infinity Edge' && out.filter((x, j) => j !== i && isCrit(x)).length < 2) return true;
   if (losesMana(out, i, it)) return true;
   if (unused.has(it)) return true;
   if (breaksCrit(out, i, it)) return true;
   if (MERGED_ITEMS.has(it)) return true;
+  // T1011 (owner on Kayle: the build is on-hit above all): an on-hit build does not give an on-hit item away for plain ability power (Nashor's Tooth for Shadowflame)
+  if (T1011.on && swapRoute === 'onhit' && hitsWith(out[i]!) && ITEM_KIND[it] === 'ap' && !hitsWith(it)) return true;
   if (!swapRoute) return false;
   const r = strictRoute(out.map((x, j) => (j === i ? it : x)));
   return r !== undefined && r !== swapRoute;
@@ -1193,6 +1254,16 @@ export function cardSwaps(items: string[], champion: number | undefined, held: n
  *  same group (ap / atk / tank) that no held card pulls and that has the lowest champion number, never one above CARD_PULL_STEP.keep,
  *  never boots, never a locked item. On unseen games owners of the pulled item beat owners of the replaced one by about 1.9 points. */
 export const CARD_PULL_STEP = { swaps: 2, keep: 1, cross: true };
+/** T1003: a pull from attack damage to ability power or back needs more than "his holders buy it": Jeweled Bracelet's holders include Ezreal's magic players, and
+ *  their Rabadon's landed in his attack build. It is stopped when, on this champion's own numbers with that card (else without), the item it replaces or another
+ *  item of that damage kind he buys does better in the place. An item without numbers is not stopped (ADAPt, Ethereal Weapon). */
+export const T1003 = { on: true };
+const worseAcross = (row: (typeof ITEM_WIN)[string], champion: number | undefined, card: number, out: readonly string[], i: number, it: string, quest: ReadonlySet<string>): boolean => {
+  const a = ITEM_KIND[out[i]!], b = ITEM_KIND[it]; if (!T1003.on || !((a === 'ad' && b === 'ap') || (a === 'ap' && b === 'ad'))) return false;
+  const r = row.c[String(card)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === oneId(card))?.[1];
+  const better = (x: string): boolean => { const n = winAt(r, it), o = winAt(r, x), pair = n !== undefined && o !== undefined ? [n, o] : [winAt(row.b, it), winAt(row.b, x)]; return pair[0] !== undefined && pair[1] !== undefined && pair[1] > pair[0]; };
+  return [out[i]!, ...buys(row, champion).filter((x) => ITEM_KIND[x] === a && !hasItem([...out], x) && !out.some((y, j) => j !== i && clashes(y, x, quest)) && !badSwap(out, i, x) && !mixesSupport(x))].some(better);
+};
 export function pullSwaps(items: string[], champion: number | undefined, held: number[], lock: ReadonlySet<string> = new Set(), quest: ReadonlySet<string> = new Set()): { items: string[]; swaps: ItemSwap[] } {
   const out = [...items], swaps: ItemSwap[] = [];
   const row = champion === undefined ? undefined : ITEM_WIN[String(champion)], cp = champion === undefined ? undefined : CARD_PULL[String(champion)];
@@ -1203,7 +1274,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
   const wanted = new Set(pulls.map((p) => p.it)), used = new Set<number>();
   for (const p of pulls) {
     if (swaps.length >= CARD_PULL_STEP.swaps) break;
-    if (used.has(p.by) || hasItem(out, p.it) || (routeKeep && ITEM_ROUTE[p.it] !== routeKeep)) continue;
+    if (used.has(p.by) || hasItem(out, p.it) || (routeKeep && ITEM_ROUTE[p.it] !== routeKeep) || deadPower(champion, held, p.it, out)) continue;
     let best: { i: number; b: number } | undefined;
     // T495: same group first; when the build has no item of the card's group (Lillia's all-AP build and Jak'Sho from Titan's Resolve),
     // the pulled item may take the place of the weakest item of another group.
@@ -1211,7 +1282,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
       out.forEach((cur, i) => {
         if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
         const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
-        if ((!best || b < best.b) && !mixesSupport(p.it) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it)) best = { i, b };
+        if ((!best || b < best.b) && !mixesSupport(p.it) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it) && !worseAcross(row, champion, p.by, out, i, p.it, quest)) best = { i, b };
       });
       if (best) break;
     }
@@ -1297,7 +1368,7 @@ export function adaptItems(items: string[], me: { damage: string; frontline: boo
   // T880: a merged item whose card he did not add: the alternate line is made again with that card, so it has room for the parts
   const silent = made.filter((m) => !needAll.some((n) => isQuest(n, m)));
   if (silent.length && win && ALT_BUILT.has(items)) items = altLineFor(win.champion, [...win.held, ...silent.map((m) => QUEST_CARD[m.into])])?.items ?? items;
-  if (made.length && (ALT_BUILT.has(items) || Number.isFinite(flexSlots))) return afterMerge(made, needAll, owned, [...items, ...FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical']].filter((x) => !unusedFor(win?.champion, win?.held ?? []).has(x)), (need, own) => adaptItems(items, me, enemy, need, win, flexSlots, own));
+  if (made.length && (ALT_BUILT.has(items) || Number.isFinite(flexSlots))) return afterMerge(made, needAll, owned, [...items, ...FILLERS[me.frontline ? 'tank' : me.damage === 'magic' ? 'magic' : 'physical']].filter((x) => !unusedFor(win?.champion, win?.held ?? [], items).has(x)), (need, own) => adaptItems(items, me, enemy, need, win, flexSlots, own));
   if (ALT_BUILT.has(items)) return altShown(items, needAll, owned);
   if (Number.isFinite(flexSlots)) return shownBuild(items, me, enemy, needAll, win, owned);
   const first = win ? winItems(items, win.champion, win.held) : { items, swaps: [] };
@@ -1500,11 +1571,11 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
 }
 function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
-  unused = unusedFor(win?.champion, win?.held ?? []);
-  try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; unused = new Set(); }
+  unused = unusedFor(win?.champion, win?.held ?? [], items); noCrit = T1011.on && !growsWithCrit(win?.champion, win?.held ?? []);
+  try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; unused = new Set(); noCrit = false; }
 }
 function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
-  const need = needAll.filter((n) => !n.soft);
+  const need: typeof needAll = [...needAll.filter((n) => !n.soft), ...ownerNeeds(win?.champion, win?.held ?? [], items)];
   const quest = new Set(need.flatMap((n) => (n.all ? n.items : [])));
   questItems = quest;
   const out = [...items], applied: ItemSwap[] = [], hard = new Set<string>(), pushed = new Map<string, string[]>();
@@ -1560,6 +1631,8 @@ function shownBuildIn(items: string[], me: { damage: string; frontline: boolean 
   });
   // T515: what he already bought is in the build before any swap, and no later step replaces it.
   for (const it of placeOwned(out, owned, win?.champion, hard, quest)) hard.add(it);
+  const mana1015 = addMana(out, win?.champion, win?.held ?? [], hard, quest);
+  if (mana1015) { applied.push({ out: out[mana1015.i]!, in: mana1015.in, why: 'ساحر يبدأ بغرض مانا:' }); out[mana1015.i] = mana1015.in; }
   let cur = out;
   swapRoute = strictRoute(cur);
   manaKeep = win?.champion === 81 ? 'ezreal' : win?.champion !== undefined && MANA_MAGES.has(win.champion) ? 'mage' : undefined;
