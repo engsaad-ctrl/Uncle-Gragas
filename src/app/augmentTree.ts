@@ -1138,7 +1138,10 @@ const MERGED_ITEMS = new Set(Object.values(QUEST_MERGE));
 const buyable = (xs: string[]): string[] => { const l = xs.filter((x) => !MERGED_ITEMS.has(x)); return l.length ? l : xs; };
 /** T518: crit items need each other: a swap never leaves a crit build (3+ crit items) with fewer than 3. */
 export const T518 = { on: true };
+export const T1024 = { on: true };
 const isCrit = (it: string): boolean => (ITEM_TAGS[it]?.crit ?? ITEM_TAGS[canonItem(it)]?.crit ?? 0) > 0;
+/** T1024: Yun Tal Wildarrows earns its crit by attacks, so the tags have none for it; the item's own crit list does. Read only by this rule: the crit cap counts by itself. */
+const critItem = (it: string): boolean => isCrit(it) || (ITEM_CRIT[it] ?? 0) > 0;
 /** T949: armor or magic resist by the item's own numbers as well: Bandlepipes and Locket of the Iron Solari give both. */
 const defends = (it: string, t: string): boolean => !!ALT_ITEMS[it]?.includes(t) || (ITEM_TAGS[it]?.[t] ?? 0) > 0;
 const breaksCrit = (out: readonly string[], i: number, it: string): boolean => T518.on && isCrit(out[i]!) && !isCrit(it) && out.filter(isCrit).length === 3;
@@ -1194,7 +1197,21 @@ const deadPower = (champion: number | undefined, held: readonly number[], it: st
 };
 const growsWithCrit = (champion: number | undefined, held: readonly number[]): boolean => champion === undefined || !ALT_CHAMPS[String(champion)] || ALT_CHAMPS[String(champion)]!.sc.includes('crit')
   || held.some((h) => { const c = cardText(h); return !!CARD_CRIT[String(h)] || !!CARD_CRIT[String(oneId(h))] || (!!c && [...c.g, ...c.e, ...c.h.flat(), ...c.s.flat()].includes('crit')); });
+/** T1022: Infinity Edge pays for crit, so it needs at least one other crit item beside it: no free swap brings it in alone and none takes the last one away. Not for a champion
+ *  whose own kit gives crit chance (Yasuo, Yone, Tryndamere, Senna's souls) or with a card that gives it. Set by shownBuild. */
+export const T1022 = { on: true };
+const OWN_CRIT: readonly number[] = [157, 777, 23, 235];
+let edgeNeeds = false;
+const loneEdge = (out: readonly string[]): boolean => out.includes('Infinity Edge') && out.filter(isCrit).length < 2;
+/** T1024 (owner: a crit build carries Infinity Edge and Lord Dominik's Regards): the tables weigh each item by itself, so a swap could take Infinity Edge out and leave the crit items it pays for. No free
+ *  swap ends with three or more crit items and no Infinity Edge, unless his players do not buy it, and none takes the last armor penetration out of such a build. */
+const noEdge = (out: readonly string[]): boolean => !out.includes('Infinity Edge') && out.filter(critItem).length >= 3;
+const ARMOR_PEN: readonly string[] = ["Lord Dominik's Regards", 'Mortal Reminder', "Serylda's Grudge"];
+const losesPen = (out: readonly string[], i: number, it: string): boolean => ARMOR_PEN.includes(out[i]!) && !ARMOR_PEN.includes(it) && !unused.has(out[i]!) && out.filter((x, j) => j !== i && critItem(x)).length + (critItem(it) ? 1 : 0) >= 3;
 const badSwap = (out: readonly string[], i: number, it: string): boolean => {
+  if (T1024.on && !unused.has('Infinity Edge') && !noEdge(out) && noEdge(out.map((x, j) => (j === i ? it : x)))) return true;
+  if (T1024.on && losesPen(out, i, it)) return true;
+  if (edgeNeeds && !loneEdge(out) && loneEdge(out.map((x, j) => (j === i ? it : x)))) return true;
   if (noCrit && it === 'Infinity Edge' && out.filter((x, j) => j !== i && isCrit(x)).length < 2) return true;
   if (losesMana(out, i, it)) return true;
   if (unused.has(it)) return true;
@@ -1258,9 +1275,13 @@ export const CARD_PULL_STEP = { swaps: 2, keep: 1, cross: true };
  *  their Rabadon's landed in his attack build. It is stopped when, on this champion's own numbers with that card (else without), the item it replaces or another
  *  item of that damage kind he buys does better in the place. An item without numbers is not stopped (ADAPt, Ethereal Weapon). */
 export const T1003 = { on: true };
-const worseAcross = (row: (typeof ITEM_WIN)[string], champion: number | undefined, card: number, out: readonly string[], i: number, it: string, quest: ReadonlySet<string>): boolean => {
-  const a = ITEM_KIND[out[i]!], b = ITEM_KIND[it]; if (!T1003.on || !((a === 'ad' && b === 'ap') || (a === 'ap' && b === 'ad'))) return false;
+/** T1022: the damage kind by either of an item's names (Muramana, Manamune), and an item of attacks without attack damage (Runaan's Hurricane) is an attack item here. */
+const kindSide = (it: string): string | undefined => { const k = ITEM_KIND[it] ?? ITEM_KIND[canonItem(it)], t = ITEM_TAGS[it] ?? ITEM_TAGS[canonItem(it)]; return T1022.on && k !== 'ap' && k !== 'both' && k !== 'ad' && !((t?.ap ?? 0) > 0) && ITEM_ROUTE[it] !== 'supp' && (isCrit(it) || (t?.as ?? 0) > 0) ? 'ad' : k; };
+const worseAcross = (row: (typeof ITEM_WIN)[string], champion: number | undefined, card: number, out: readonly string[], i: number, it: string, quest: ReadonlySet<string>, held: readonly number[] = []): boolean => {
+  const a = T1022.on ? kindSide(out[i]!) : ITEM_KIND[out[i]!], b = T1022.on ? kindSide(it) : ITEM_KIND[it]; if (!T1003.on || !((a === 'ad' && b === 'ap') || (a === 'ap' && b === 'ad'))) return false;
   const r = row.c[String(card)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === oneId(card))?.[1];
+  // T1022: his other cards have a say too: worse than what it replaces on the average of the held cards with numbers for both
+  if (T1022.on && held.length > 1) { const d = held.flatMap((h) => { const q = row.c[String(h)] ?? Object.entries(row.c).find(([k]) => oneId(Number(k)) === oneId(h))?.[1], n = winAt(q, it), o = winAt(q, out[i]!); return n !== undefined && o !== undefined ? [n - o] : []; }); if (d.length > 1 && d.reduce((x, y) => x + y, 0) < 0) return true; }
   const better = (x: string): boolean => { const n = winAt(r, it), o = winAt(r, x), pair = n !== undefined && o !== undefined ? [n, o] : [winAt(row.b, it), winAt(row.b, x)]; return pair[0] !== undefined && pair[1] !== undefined && pair[1] > pair[0]; };
   return [out[i]!, ...buys(row, champion).filter((x) => ITEM_KIND[x] === a && !hasItem([...out], x) && !out.some((y, j) => j !== i && clashes(y, x, quest)) && !badSwap(out, i, x) && !mixesSupport(x))].some(better);
 };
@@ -1282,7 +1303,7 @@ export function pullSwaps(items: string[], champion: number | undefined, held: n
       out.forEach((cur, i) => {
         if (BOOTS.test(cur) || lock.has(cur) || wanted.has(cur) || swaps.some((s) => s.in === cur) || (PULL_GROUP[cur] === PULL_GROUP[p.it]) !== same) return;
         const b = winAt(row.b, cur) ?? 0; if (b > CARD_PULL_STEP.keep || out.some((x, j) => j !== i && clashes(x, p.it, quest))) return;
-        if ((!best || b < best.b) && !mixesSupport(p.it) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it) && !worseAcross(row, champion, p.by, out, i, p.it, quest)) best = { i, b };
+        if ((!best || b < best.b) && !mixesSupport(p.it) && !badSwap(out, i, p.it) && !tankGuard939(champion, held, out, i, p.it) && !worseAcross(row, champion, p.by, out, i, p.it, quest, held)) best = { i, b };
       });
       if (best) break;
     }
@@ -1571,7 +1592,7 @@ function altShown(items: string[], needAll: { card: string; items: string[]; all
 }
 function shownBuild(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
   routeKeep = ROUTE_KEEP.on ? SWITCHED.get(items) : undefined;
-  unused = unusedFor(win?.champion, win?.held ?? [], items); noCrit = T1011.on && !growsWithCrit(win?.champion, win?.held ?? []);
+  unused = unusedFor(win?.champion, win?.held ?? [], items); noCrit = T1011.on && !growsWithCrit(win?.champion, win?.held ?? []); edgeNeeds = T1022.on && win?.champion !== undefined && !OWN_CRIT.includes(win.champion) && !win.held.some((h) => !!CARD_CRIT[String(h)] || !!CARD_CRIT[String(oneId(h))]);
   try { return shownBuildIn(items, me, enemy, needAll, win, owned); } finally { routeKeep = undefined; swapRoute = undefined; unused = new Set(); noCrit = false; }
 }
 function shownBuildIn(items: string[], me: { damage: string; frontline: boolean }, enemy: EnemyCounts | undefined, needAll: { card: string; items: string[]; all?: boolean; soft?: boolean }[], win?: { champion?: number; held: number[] }, owned: readonly string[] = []): { items: string[]; swaps: ItemSwap[]; merged?: QuestMerge[] } {
