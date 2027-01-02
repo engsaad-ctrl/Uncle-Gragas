@@ -854,7 +854,10 @@ handle('web:firewall', () =>
     return { ok: true };
   }),
 );
-const updates = appUpdater(() => mainWindow);
+const updateKey = aiKeyStore(app.getPath('userData'), 'update-key.bin', 'هذا لا يبدو مفتاح تحديث: الصقه كاملاً بلا مسافات.');
+const updates = appUpdater(() => mainWindow, SHARE_URL, updateKey.get);
+handle('update:key:has', async () => (await updateKey.get().catch(() => null)) !== null);
+handle('update:key:set', (_e, key: unknown) => reply(() => updateKey.set(key)));
 handle('update:status', () => ({ version: app.getVersion(), status: updates.status }));
 handle('update:check', () => updates.check());
 handle('update:install', () => updates.install());

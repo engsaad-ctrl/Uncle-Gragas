@@ -26,6 +26,10 @@ export interface Env {
   DB: { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<{ meta?: { changes?: number } }[]> };
   /** Secret (wrangler secret put ADMIN_KEY): reading reports needs it; with none set, nobody can read them. */
   ADMIN_KEY?: string;
+  /** Secret: who may download updates, one `name:key` per word. Taking a word out ends that person's updates; with none set, nobody gets any. */
+  UPDATE_KEYS?: string;
+  /** Secret: a GitHub token that can only read this repository's contents. It stays here; no app ever sees it. */
+  GITHUB_TOKEN?: string;
 }
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
@@ -134,8 +138,38 @@ async function offers(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ error: 'method not allowed' }, 405);
 }
 
+const REPO = 'https://api.github.com/repos/engsaad-ctrl/Uncle-Gragas';
+const UPDATE_FILE = /^(?:latest\.yml|Uncle-Gragas-Setup-(\d{1,4}\.\d{1,4}\.\d{1,6})\.exe(?:\.blockmap)?)$/;
+/** T1036 (owner 2027-01-02: nobody else downloads the app, he and his friends keep their updates): the releases of the private repository, handed only
+ *  to an app that holds one of the keys. The file is passed through as it comes, with the part asked for (Range), so an update downloads only what changed. */
+async function update(req: Request, env: Env, name: string): Promise<Response> {
+  if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+  const auth = req.headers.get('authorization') ?? '';
+  let ok = false;
+  for (const word of (env.UPDATE_KEYS ?? '').split(/\s+/)) { const key = word.slice(word.indexOf(':') + 1); if (key.length >= 20 && sameKey(auth, `Bearer ${key}`)) ok = true; }
+  if (!ok) return json({ error: 'not allowed' }, 403);
+  const file = UPDATE_FILE.exec(name);
+  if (!file) return json({ error: 'not found' }, 404);
+  if (!env.GITHUB_TOKEN) return json({ error: 'not set up' }, 503);
+  const headers = { authorization: `Bearer ${env.GITHUB_TOKEN}`, 'user-agent': 'uncle-gragas-updates', 'x-github-api-version': '2022-11-28' };
+  const found = await fetch(`${REPO}/releases/${file[1] ? `tags/v${file[1]}` : 'latest'}`, { headers: { ...headers, accept: 'application/vnd.github+json' } });
+  if (!found.ok) return json({ error: 'release not found' }, found.status === 404 ? 404 : 502);
+  const asset = ((await found.json()) as { assets?: { id: number; name: string }[] }).assets?.find((a) => a.name === name);
+  if (!asset) return json({ error: 'not found' }, 404);
+  const range = req.headers.get('range');
+  // GitHub answers with a signed link to its storage, which refuses a second sign-in: follow it without the token.
+  const link = await fetch(`${REPO}/releases/assets/${asset.id}`, { headers: { ...headers, accept: 'application/octet-stream' }, redirect: 'manual' });
+  const to = link.headers.get('location');
+  const body = to ? await fetch(to, { headers: range ? { range } : {} }) : link;
+  if (!body.ok) return json({ error: 'download failed' }, 502);
+  const out = new Headers({ 'cache-control': 'no-store', 'content-type': 'application/octet-stream' });
+  for (const h of ['content-length', 'content-range', 'accept-ranges']) { const v = body.headers.get(h); if (v) out.set(h, v); }
+  return new Response(body.body, { status: body.status, headers: out });
+}
+
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
+  if (url.pathname.startsWith('/updates/')) return update(req, env, url.pathname.slice('/updates/'.length));
   if (url.pathname === '/reports') return reports(req, env, url);
   if (url.pathname === '/offers') return offers(req, env, url);
   if (url.pathname !== '/games') return json({ error: 'not found' }, 404);

@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld('lolh', {
   updateStatus: () => ipcRenderer.invoke('update:status'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  hasUpdateKey: () => ipcRenderer.invoke('update:key:has'),
+  setUpdateKey: (key) => ipcRenderer.invoke('update:key:set', key),
   onUpdateStatus: (callback) => ipcRenderer.on('update:status', (_event, status) => callback(status)),
   onOverlayShow: (callback) => ipcRenderer.on('overlay:show', (_event, tab) => callback(tab)),
   onOverlayState: (callback) => ipcRenderer.on('overlay:state', (_event, state) => callback(state)),

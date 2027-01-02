@@ -122,6 +122,8 @@ declare global {
       updateStatus(): Promise<{ version: string; status: UpdateStatus }>;
       checkUpdate(): Promise<UpdateStatus>;
       installUpdate(): Promise<void>;
+      hasUpdateKey(): Promise<boolean>;
+      setUpdateKey(key: string): Promise<Reply<void>>;
       onUpdateStatus(callback: (status: UpdateStatus) => void): void;
       onLcuState(callback: (state: LcuState) => void): void;
       exportDiagnostics(): Promise<Reply<{ saved: string | null }>>;

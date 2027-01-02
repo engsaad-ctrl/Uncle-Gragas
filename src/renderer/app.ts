@@ -185,6 +185,25 @@ updateButton.addEventListener('click', async () => {
   showUpdate(await window.lolh.checkUpdate());
 });
 const versionNote = el('p', 'hint');
+// T1036: the key that lets this install download updates; saved encrypted, never shown again. A saved key is tried at once.
+const updateKeyInput = el('input', 'key-input');
+updateKeyInput.type = 'password';
+updateKeyInput.placeholder = 'الصق مفتاح التحديث هنا';
+updateKeyInput.autocomplete = 'off';
+const updateKeySave = el('button', 'pill', 'حفظ');
+updateKeySave.type = 'button';
+const updateKeyNote = el('p', 'hint');
+const showUpdateKey = async () => {
+  updateKeyNote.textContent = (await window.lolh.hasUpdateKey()) ? 'مفتاح التحديث محفوظ على هذا الجهاز.' : 'التحديثات لمن معه مفتاح من صاحب البرنامج.';
+};
+updateKeySave.addEventListener('click', async () => {
+  const r = await window.lolh.setUpdateKey(updateKeyInput.value);
+  updateKeyInput.value = '';
+  if (isError(r)) return void (updateKeyNote.textContent = r.error);
+  await showUpdateKey();
+  if (!updateReady) showUpdate(await window.lolh.checkUpdate());
+});
+void showUpdateKey();
 void window.lolh.updateStatus().then((r) => {
   versionNote.textContent = `الإصدار ${r.version}`;
   showUpdate(r.status);
@@ -412,7 +431,7 @@ settings.append(
     }),
     el('p', 'hint', 'الشرح بالعربي دائماً.'),
   ),
-  section('التحديثات', updateButton, updateNote, versionNote),
+  section('التحديثات', updateButton, updateNote, updateKeyInput, updateKeySave, updateKeyNote, versionNote),
   section('مفتاح Gemini', aiKeyInput, aiKeySave, aiKeyNote),
   section('عند وجود مشكلة', exportButton, exportNote),
   section('مصادر البيانات', el('p', 'hint', 'AramHex (github.com/czgreat/aramhex-data، رخصة CC BY-NC 4.0) وARAMKit (aramkit.com)، مخلوطة بمبارياتنا. البرنامج غير تجاري.')),
